@@ -25,7 +25,12 @@ GENERIC = re.compile(
     r"definitions?|summary|questions?|answers?|topics?|slides?|page|overview)\s*\d*$",
     re.I,
 )
-LEAD = re.compile(r"^\s*(?:[（(]?\d+(?:[.．]\d+)*(?:[)）.、]|\s+)|[一二三四五六七八九十]+[、.])\s*")
+LEAD = re.compile(
+    # Keep a standalone 3NF or 2D, but strip the whole section number in
+    # "3.10.2创建视图". Consuming only "3." turns the suffix into a spurious term.
+    r"^\s*(?:\d+(?:[.．]\d+)+(?=[一-龥]{2}|[A-Za-z]{3,}\s*[:：])|"
+    r"[（(]?\d+(?:[.．]\d+)*(?:[)）、]|\.(?!\d)|\s+)|[一二三四五六七八九十]+[、.])\s*"
+)
 DEFINITION = re.compile(
     r"^(?P<name>[^，。；！？：:=<>{}]{2,45}?)(?:[（(](?P<alias>[A-Za-z][\w\- ]+)[)）])?\s*"
     r"(?:[：:]\s*(?:是指|指的是|指|是)?|[，,]\s*(?:指的是|指|是指)|[，,]?(?:又称为?|也称为?)|(?:指的是|是指|定义为|是一种|是|就是)|\s+(?:is|refers to|means)\s+)"
@@ -915,6 +920,7 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
             if (
                 _incomplete(explanation)
                 or _illustration(name, explanation)
+                or term_evidence.comparison_caption(name, explanation, page["title"])
                 or term_evidence.not_definition(name, explanation)
             ):
                 # Paired symbolic labels are good lookup targets even
@@ -1086,6 +1092,8 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
                     offer(name, explanation, 3.6, page, deck)
                 for name, alias, explanation, defined in _inline_glosses(native, page):
                     offer(name, explanation, 5 if defined else 3.55, page, deck, alias, defined)
+                for name, alias, explanation in term_evidence.attached_glosses(native, page["title"]):
+                    offer(name, explanation, 4.25, page, deck, alias)
                 for name, explanation in _small_headings(native, page):
                     offer(name, explanation, 3, page, deck)
             body = [s for s in lines if len(s) >= 5 and page["title"] != s]

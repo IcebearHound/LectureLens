@@ -9,6 +9,106 @@ import { quickPractice, sourcePages } from '../src/focus.ts'
 import { folderPlan, folderOf, prepareFiles } from '../src/importPlan.ts'
 import { corrected, withReadings } from '../src/pageMarks.ts'
 import { inlineTerms, termMatch } from '../src/termTokens.ts'
+import { currentLesson, lessonPlace, placeKey, readRoute, resolvePlace, routeHash } from '../src/model.ts'
+import { review, totals } from '../src/studio/review.ts'
+import { lessonTerms } from '../src/studio/types.ts'
+
+test('worked steps outrank mentions and ranges; one stable article keeps its notes across steps', () => {
+  const article = {
+    id: 'stable',
+    pages: [1, 2, 3, 4],
+    steps: [{ page: 3 }, { page: 1 }, { page: 4 }],
+    terms: [{ name: '缓存', basis: 'inferred', page: 3 }],
+    cited: [1, 3, 4],
+    doubts: [],
+  }
+  const shorter = {
+    ...article,
+    id: 'short',
+    pages: [1, 2],
+    steps: [{ page: 2 }],
+    terms: [{ name: '缓存', basis: 'named', page: 1 }],
+    cited: [1, 2],
+  }
+  const deck = {
+    id: 'slides',
+    kind: 'lecture',
+    count: article.pages.length,
+    guides: [],
+    pages: article.pages.map((n) => ({ n, terms: [] })),
+    lessons: [shorter, article],
+  }
+  assert.equal(currentLesson(deck, 1), 2)
+  assert.equal(currentLesson(deck, 2), 1)
+  assert.equal(lessonTerms([deck])[0].article, 'short')
+  assert.equal(lessonTerms([{ ...deck, lessons: [article, shorter] }])[0].article, 'short')
+  const place = lessonPlace(deck, 2, 1)
+  const hash = routeHash({ cid: 'sample', stage: 'study', place, term: '缓存/命中' })
+  assert.ok(hash.includes('/lesson/stable~2/'))
+  assert.equal(placeKey(place), placeKey(lessonPlace(deck, 2, 4)))
+  const original = globalThis.location
+  try {
+    globalThis.location = { hash }
+    const route = readRoute()
+    assert.equal(route.term, '缓存/命中')
+    const book = { decks: [deck] }
+    assert.equal(resolvePlace(book, route.place).page.n, 1)
+    assert.equal(resolvePlace(book, { ...route.place, step: 100 }).page.n, 3)
+    const stale = { ...route.place, article: 'hidden' }
+    assert.equal(resolvePlace(book, stale).place.mode, 'page')
+    const withGuide = { ...deck, guides: [{ start: 1, end: 4, anchor: 2, terms: [] }] }
+    assert.equal(resolvePlace({ decks: [withGuide] }, stale).place.mode, 'guide')
+  } finally {
+    if (original === undefined) delete globalThis.location
+    else globalThis.location = original
+  }
+})
+
+test('coverage counts actual step citations, labels term-only pages and flags unworked methods', () => {
+  const deck = {
+    id: 'd',
+    kind: 'lecture',
+    guides: [{ kind: 'extract', start: 1, end: 4 }],
+    pages: [],
+    lessons: [
+      {
+        pages: [1, 2, 3],
+        steps: [{ page: 1 }],
+        terms: [{ page: 2 }],
+        cited: [1, 2],
+        title: '例子',
+        doubts: [],
+      },
+    ],
+  }
+  const pages = [1, 2, 3, 4].map((n) => ({
+    n,
+    guide: 1,
+    cards: [],
+    note: '',
+    issues: [],
+    targets: n === 2 ? [0] : [],
+    metrics: { native: 40 },
+    priority: 'key',
+    role: 'method',
+    coverage: n === 4 ? 'context' : 'source',
+  }))
+  const atlas = { course: 'sample', decks: [{ id: 'd', pages }], roles: {}, objectives: [{ label: '练习' }] }
+  const rows = review({ id: 'sample', decks: [deck] }, atlas)
+  assert.deepEqual(totals(rows), {
+    total: 4,
+    body: 3,
+    raw: 1,
+    baseline: 0,
+    cited: 2,
+    steps: 1,
+    focus: 2,
+    tasks: 1,
+  })
+  assert.ok(rows[1].term && !rows[1].step && rows[1].signal.includes('任务关联页未逐步引证'))
+  assert.ok(rows[2].signal.includes('在分组内，但未被直接引用'))
+  assert.deepEqual(review({ id: 'wrong', decks: [deck] }, atlas), [])
+})
 
 test('literal formula aliases and code are distinct from tables or conceptual labels', () => {
   const words = new Map()

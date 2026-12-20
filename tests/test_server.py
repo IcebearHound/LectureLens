@@ -403,6 +403,82 @@ class CoursePack(TestCase):
         quiz = cloze(dict(pages[-3], terms=list(glossary)), glossary)
         self.assertIn("A⇒⁺β", quiz["q"])
 
+    def test_colon_headings_and_lists_remain_searchable_not_quiz_answers(self):
+        from server.indexer import clean_label
+
+        captions = {
+            "Detector": "Detector: A Primal Form",
+            "Model": "Model: a compact three-layer network trained by backpropagation",
+            "Rendering": "Rendering: geometric intuition becomes difficult beyond two dimensions.",
+            "LAN": "LAN：WAN还可以跨越多个城市",
+            "资料格式": "资料格式：SVG, JPEG, PNG",
+            "常见协议": "常见协议：HTTP、FTP、SMTP",
+            "早期版本": "早期版本：Vendor:System A (1981); Sample B",
+            "网络性能": "2.1网络性能：光纤 vs 铜缆",
+            "insert": "3.10.2insert：两种格式",
+            "数据格式": "数据格式：M(x,y,z)",
+        }
+        valid = {
+            "流量整形": "1.23.8流量整形：用于使输出速率符合约定的流量特征。",
+            "Battery": "Battery: A device that stores chemical energy.",
+            "UDP": "UDP：一种无连接的数据报传输协议。",
+            "3NF": "3NF：一种关系模式的规范化形式。",
+            "变换规则": "变换规则：A f:X→Y vs. B f:X→Z。",
+        }
+        pages = [
+            dict(text=s, n=i, title="专题", outline=False, emphasis=[])
+            for i, s in enumerate([*captions.values(), *valid.values()], 1)
+        ]
+        terms = {t["name"]: t for t in discover([dict(id="other", kind="lecture", raw=pages)], [])}
+        for name, text in captions.items():
+            self.assertEqual(terms[name]["source"], "excerpt", name)
+            self.assertEqual(terms[name]["meaning"], text)
+        self.assertEqual({k for k, v in terms.items() if v["source"] == "definition"}, valid.keys())
+        self.assertEqual(clean_label("1.2V"), "1.2V")
+        self.assertEqual(clean_label("2D"), "2D")
+        # A contrast can still provide actual criteria for each side.
+        page = dict(
+            n=1,
+            title="对称关系与反对称关系的区别",
+            text="对称关系：如果任意相关的两个元素交换顺序后仍相关，则称这种关系是对称的。",
+            emphasis=[],
+            outline=False,
+        )
+        relation = discover([dict(id="r", kind="lecture", raw=[page])], [])
+        self.assertEqual(next(t["source"] for t in relation if t["name"] == "对称关系"), "definition")
+
+    def test_primary_gloss_beats_comparison_and_acronym_footer(self):
+        def pg(n, title, *body):
+            return dict(text="\n".join([title, *body]), n=n, title=title, outline=False, emphasis=[])
+
+        pages = [
+            pg(1, "IPC vs RPC", "IPC：开销相对较低，服务更加灵活", "RPC：需要额外处理通信超时"),
+            pg(2, "组件", "– 不同进程之间传递数据的机制(IPC, Interprocess Communication)"),
+            pg(3, "AIO: A New Form", "Optimization Background"),
+            pg(4, "Asynchronous Input Output", "A mechanism that avoids blocking the caller.", "AIO"),
+            pg(
+                5,
+                "What is flow control?",
+                "A sender is said to obey flow control when it prevents",
+                "buffer overrun.",
+            ),
+            pg(6, "What is concurrency?", "Example 1", "This is only an example.", "RPC"),
+            pg(7, "Fast Packet Router", "A component that forwards packets."),
+            pg(8, "FPR", "A different abbreviation."),
+            pg(9, "词名", "– 与括号内英文完全不对应的名称(XYZ, Example List)"),
+        ]
+        items = {t["name"]: t for t in discover([dict(id="d", kind="lecture", raw=pages)], [])}
+        self.assertEqual(items["IPC"]["en"], "Interprocess Communication")
+        self.assertEqual(items["IPC"]["page"], 2)
+        self.assertEqual(items["RPC"]["source"], "excerpt")
+        self.assertEqual(items["AIO"]["page"], 4)
+        self.assertIn("avoids blocking", items["AIO"]["meaning"])
+        self.assertIn("prevents buffer overrun.", items["flow control"]["meaning"])
+        self.assertNotIn("concurrency", items)
+        self.assertNotIn("forwards packets", items.get("FPR", {}).get("meaning", ""))
+        self.assertFalse(items.get("XYZ", {}).get("aliases"))
+        self.assertFalse(any(t["source"] == "definition" for t in items.values()))
+
     def test_labels_inside_sentences_and_interrupted_enumerations(self):
         def lecture(*lines):
             return dict(
@@ -2150,6 +2226,16 @@ class StudioFlow(TestCase):
             self.assertEqual(store.snapshot(self.course), raw)
             unit = request(prefix).json()["decks"][0]["lessons"][0]
             self.assertEqual(unit["cited"], [3, 4, 5])
+            self.assertEqual(unit["tables"], self.story["tables"])
+            # The first worked step is not necessarily the captioned illustration.
+            for i, step in enumerate(unit["steps"], 1):
+                focused = dict(deck=self.did, page=step["page"], lesson=unit["id"], lessonStep=i)
+                ans = tutor.ask(self.course, dict(focused, question="这一步为什么成立？"))
+                self.assertIn(step["why"], ans["text"])
+                self.assertEqual(ans["mode"], "local")
+            for invalid in [0, 4, 1, "3", True]:
+                with self.assertRaisesRegex(tutor.TutorError, "步骤与原稿页不对应"):
+                    tutor.ask(self.course, dict(focused, lessonStep=invalid, question="本讲重点"))
             self.assertEqual([t["basis"] for t in unit["terms"]], ["named", "inferred"])
             self.assertEqual(job["lessons"], [unit["id"]])
             body = dict(deck=self.did, page=unit["figure"]["page"], lesson=unit["id"])
@@ -2211,6 +2297,20 @@ class StudioFlow(TestCase):
                 self.assertFalse(
                     db.execute("SELECT 1 FROM answers WHERE course=?", (self.course,)).fetchone()
                 )
+
+    def test_tables_require_complete_rows_and_existing_steps_but_old_writers_still_work(self):
+        from server import lessons
+
+        preview = self.plan()
+        task = preview["tasks"][0]
+        packet = self.writer.get(self.course, preview["token"]).packets[task["key"]]
+        sample = self.story.copy()
+        table = sample.pop("tables")[0]
+        self.assertEqual(lessons.validate(json.dumps(sample), packet)["tables"], [])
+        for row in [dict(step=4, cells=["甲", "乙", "丙"]), dict(step=1, cells=["缺一列", "乙"])]:
+            sample["tables"] = [dict(table, rows=[table["rows"][0], row])]
+            with self.assertRaisesRegex(lessons.BadOutput, "推导表"):
+                lessons.validate(json.dumps(sample), packet)
 
     def test_focus_must_be_taught_and_attachments_are_only_the_disclosed_sources(self):
         body = dict(deck=self.did, n=6)

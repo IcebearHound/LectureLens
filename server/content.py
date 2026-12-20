@@ -1,9 +1,9 @@
 """Read the local course pack. Every concept and guide links to actual source pages."""
 
 from pathlib import Path
-from .config import ROOT
 
-MATERIALS = ROOT / "materials"
+# Public builds use these static files without initialising the local library.
+MATERIALS = Path(__file__).resolve().parents[1] / "materials"
 TITLES = {
     "01": "编译器概述",
     "02": "文法与语言设计",

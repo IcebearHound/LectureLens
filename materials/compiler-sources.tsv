@@ -1,5 +1,12 @@
 # 仅引用已核读的课程资料。页面加载时不请求这些地址。
+01|37|ECMA-262 第六版 · 14.5 类定义|https://262.ecma-international.org/6.0/#sec-class-definitions
 01|45|Microsoft Learn · 取址与间接访问|https://learn.microsoft.com/en-us/cpp/c-language/indirection-and-address-of-operators?view=msvc-170
+01|87|x86 指令参考 · FINIT / FNINIT|https://www.felixcloutier.com/x86/finit:fninit
+01|88|x86 指令参考 · FST / FSTP|https://www.felixcloutier.com/x86/fst:fstp
 01|89|Intel · FINIT 初始控制字|https://intel.github.io/SDM/instruction/FINIT-FNINIT.html
 01|89|Intel · FIST 指令（PDF）|https://users.ece.utexas.edu/~patt/20s.382N/handouts/x86%20Instruction%20Set%20Reference.pdf#page=283
+01|94|x86 指令参考 · FCOMP 比较结果|https://www.felixcloutier.com/x86/fcom:fcomp:fcompp
+01|94|x86 指令参考 · FNSTSW 读取状态字|https://www.felixcloutier.com/x86/fstsw:fnstsw
+01|94|x86 指令参考 · SAHF 传递标志|https://www.felixcloutier.com/x86/sahf
+01|94|x86 指令参考 · 对照 JAE、JGE 与 JP|https://www.felixcloutier.com/x86/jcc
 03|15|Intel Fortran · 相等比较|https://www.intel.com/content/www/us/en/docs/fortran-compiler/developer-guide-reference/2026-1/relational-expressions.html

@@ -20,7 +20,10 @@ _META = re.compile(
     r"(?:lecture|lesson|chapter|class|part|unit|appendix|figure|table|eq\.?|slide|page|week|section|example|exercise|assignment|question)\s*[\dIVX]+[a-z]?|"
     r"office hours?|instructor|schedule|research interests?|teaching assistants?|recommended reading|"
     r"(?:course|lecture) (?:staff|overview|outline|schedule|materials|description|information)|e-?mail|fax|grading|"
-    r"learning objectives?|last time|today's lecture|prerequisites|copyright|takeaways?)$",
+    r"learning objectives?|last time|today's lecture|prerequisites|copyright|takeaways?|"
+    r"(?:chapter|section|part)\s*\d+(?:[.-]\d+)+|(?:alternative|option|case|claim)\s*\d*|"
+    r"(?:one|better|another) solution|typical goal|justification|"
+    r"目标|动机|基本步骤|改进方法|主要区别|高级话题|一般情况下|迄今|上表|下表|除非|替代方案\s*\d+)$",
     re.I,
 )
 _CLAUSE = re.compile(
@@ -36,7 +39,9 @@ _BROKEN = re.compile(
 )
 _FORWARD = re.compile(
     r"^(?:[^。;:]{0,8})?(?:如下(?:所示)?|见下图|问题|思考题|问题描述|示意图|如图.{0,6}|见表.{0,6}|略)[。.]*$|"
-    r"^(?:what|why|where|how|when|who|which|explain|discuss|suppose|compare|overview|example|motivation|exercise|references?)\b|"
+    r"^[一二三四五六七八九十两\d]+[种个类](?:格式|形式|写法|例子|问题|步骤|方法|情形|情况|阶段|条件)[。.]?$|"
+    r"^(?:what|why|where|how|when|who|which|explain|discuss|suppose|compare|consider|find|given|assume|"
+    r"overview|example|motivation|exercise|references?)\b|"
     r"[?？]$|^(?:不同的|相关的|一个)?(?:技术性|重要的)?问题",
     re.I,
 )
@@ -93,7 +98,7 @@ def noise_label(name):
     if re.fullmatch("[A-Z]{2,5}", name):
         return False
     if re.search(
-        r"^[一-龥]{1,7}是[一-龥]|^(?:教学|课程)(?:教材|内容|特点|目标|组织|平台)|^第?[一二三四\d]+次签到|^(?:用法|形式|例|方法|条件|情况|版本|优点|缺点|常用|初始|版本|对.+后)\d*$|^对.+进行|^源于",
+        r"^[一-龥A-Za-z]{1,7}是[一-龥]|^(?:教学|课程)(?:教材|内容|特点|目标|组织|平台)|^第?[一二三四\d]+次签到|^(?:用法|形式|例|方法|条件|情况|版本|优点|缺点|常用|初始|版本|对.+后)\d*$|^对.+进行|^源于",
         name,
     ):
         return True
@@ -119,19 +124,93 @@ def noise_label(name):
     return False
 
 
+def comparison_caption(name, text, title):
+    """A repeated row label in an X vs Y slide often introduces an attribute."""
+    if not re.search(r"(?i)\b(?:vs\.?|versus)\s|比较|对比|区别", title):
+        return False
+    left, colon, right = normalize(text).partition(":")
+    if not colon or _flat(name) not in _flat(left) or _flat(name) not in _flat(title):
+        return False
+    return not re.match(
+        r"(?i)^(?:是|指的是|全称|即|定义为|一种|一类|(?:如果|若|当|对任意).+(?:则|满足|称)|"
+        r"an? |the |defined as |refers to |[a-z]{3,}ing (?:an? |the ))",
+        right.strip(),
+    )
+
+
+def _caption_only(name, body):
+    """A colon is common in headings, contrasts and lists of instances.
+
+    Preserve those entries for retrieval, but don't label them as facts or
+    mask them for self-tests. Evaluate the *right hand side*, not a leading
+    bullet, page number, uppercase typography or frequency.
+    """
+    body = body.rstrip(" ;")
+    if re.search(r"\.{3}$|示例$|^(?:[12]\d{3}年|\d{2}年代)", body):
+        return True
+    contrast = re.split(r"(?i)\b(?:vs\.?|versus)\s+", body)
+    if len(contrast) > 1:
+        # Two names alone give no definition. Two fully specified function
+        # signatures or equations still describe each alternative.
+        return not all(re.search(r"\S\s*[=→↦]\s*\S", side) for side in contrast)
+    if re.match(r"^[A-Z][\w -]{1,20}:", body) and re.search(r"\b(?:19|20)\d\d\b", body):
+        return True  # Name: product (release year)
+    if not re.search("[一-龥]", body):
+        # Compact formulae (including inequalities and set builders) follow
+        # their own checks; never confuse a list of proper names with prose.
+        if re.search(r"[=<>≥≤∈{}⇒→]", body):
+            return False
+        if re.fullmatch(r"(?:[a-zA-Z_]\w*\s*\([^()]+\)\s*)+[a-zA-Z_]*", body):
+            return True
+        if re.fullmatch(r"[A-Za-z][\w.+-]*(?:\s*[,/;、]\s*[\w.+-]+)*[.]?", body):
+            return True
+        if len(body.split(",")) >= 3 and all(
+            re.fullmatch(r"\s*[\w.+-]+(?:\s+[\w.+-]+)?\s*", v) for v in body.split(",")
+        ):
+            return True
+        if re.match(r"(?i)^(?:an?|the)\s", body):
+            # "A Primal Form" and a description of a particular fitted
+            # example don't tell the learner what the label means.
+            if (
+                len(body.split()) < 4
+                or re.fullmatch(r"(?:An?|The)(?: [A-Z][A-Za-z-]+){2,}", body)
+                or re.search(r"(?i)\b(?:trained|tested|evaluated) (?:by|on|with)\b", body)
+            ):
+                return True
+        return bool(re.search(r"(?i)\b(?:becomes?|remains?) (?:difficult|hard|impossible|unclear)\b", body))
+
+    if re.fullmatch(r"[A-Z]{2,}", name) and (other := re.match(r"([A-Z]{2,})\s*[一-龥]", body)):
+        if name != other[1] and not re.search(r"简称|称为|是指|全称", body):
+            return True
+    if re.match(r"^(?:是|指|由|即|为|将|把|在|若|当|对|用|以|凡|负责|设|表示|给定|定义|一个|一种)", body):
+        return False
+    if re.search(r"[、,]", body) and not re.search(
+        r"[。!()=→]|[一-龥]{9}|是|表示|称为|得到|组成|负责|分别|包括|可以|用于|用来|记录|保存|具有|发生|满足|指向|执行|如果|则|默认|采用|属于",
+        body,
+    ):
+        return True
+    return False
+
+
 def not_definition(name, text):
     """Clues which rule out a standalone explanation regardless of its rank."""
     if _BROKEN.search(text) or _FRAGMENT.search(text.rstrip()):
         return True
     # A use case, one implementation, or a formula with quantified side
     # conditions is not a safe fill-in-the-blank definition on its own.
-    if re.search(r"是根据.{1,42}(?:因此|然后|从而)|[∀∃].{0,36}⇒|[:：]\s*由.+组成的[一-龥]{2,10}。?$", text):
+    if re.search(
+        r"是根据.{1,42}(?:因此|然后|从而)|[∀∃].{0,36}⇒|[:：]\s*由.+组成的[一-龥]{2,10}。?$|"
+        r"是.{1,15}(?:必须具备的性质|的一种手段|的一部分)[。.]?$",
+        text,
+    ):
         return True
     body = normalize(text).partition(":")[2].strip()
     if re.match(r"^\s*[A-Za-z][A-Za-z0-9_]*:\s*(?:19|20)\d{2}\b", normalize(text)):
         return True  # standard edition number, not a defining colon
     if body and (
-        _FORWARD.search(body) or re.match(r"^(?:如[^(果)]|e\.g\.|such as\b|including\b)", body, re.I)
+        _caption_only(name, body)
+        or _FORWARD.search(body)
+        or re.match(r"^(?:如[^(果)]|e\.g\.|such as\b|including\b)", body, re.I)
     ):
         return True
     if re.search("技术性问题|是一个值得|可以分为以下|见下[图表]|如图所示|…+\\s*$", text) or text.endswith(
@@ -290,6 +369,8 @@ def _support(text, key):
         and len(re.findall("[一-龥]", text)) < 6
     ):
         return "mention"
+    if (body := short.partition(":")[2]) and "→" in body and not re.search("[一-龥]{2}", body):
+        return "mention"  # A symbolic demonstration alone is not prose about the name.
     if key not in short or _direct(key, short):
         return "context"
     if key + ",包括" in short:
@@ -310,6 +391,52 @@ def english_name(value, line):
     if not re.match(r"^(?:A|An|The)\s+[A-Za-z]", value):
         return value
     return value.split(" ", 1)[1].strip()
+
+
+def attached_glosses(lines, title):
+    """Prefer an adjacent explanation to a repeated slide header.
+
+    These are excerpts, not synthetic definitions. Do not pool an acronym's
+    initials across pages or use OCR to create a new synonym.
+    """
+    for i, raw in enumerate(lines):
+        line = normalize(raw)
+        if match := re.search(
+            r"[一-龥]{5,}\s*\(([A-Z]{2,8}),\s*([A-Za-z][A-Za-z -]{2,55})(?:,[^()]{1,40})?\)\s*[。;]?$",
+            line,
+        ):
+            short, full = match.groups()
+            # Some names are compounds. Demand the letters in order, starting
+            # at the same character, and an explicit short/long pair.
+            letters = iter(full.upper()[1:])
+            if full[0].upper() == short[0] and all(c in letters for c in short[1:]):
+                yield short, full, raw
+        if i + 1 >= len(lines):
+            continue
+        after = lines[i + 1]
+        if re.fullmatch(r"[A-Z]{2,8}\([A-Za-z -]{4,50}\)", line):
+            parts = lines[i + 1 : i + 3]
+            if len(parts) == 2 and all(
+                re.match(r"^[-–•]\s*[一-龥]{5,}.*\([A-Z]+,", normalize(v)) for v in parts
+            ):
+                yield line.split("(")[0], "", " ".join([raw, *parts])
+        if _flat(line) != _flat(title):
+            continue
+        if question := re.fullmatch(r"(?i)what (?:is|are) ([A-Za-z][A-Za-z -]{2,46}?)\s*\?", line):
+            # Only take an uninterrupted, complete explanatory first sentence.
+            if _EXAMPLE.match(after) or _FORWARD.search(after):
+                continue
+            passage = " ".join(lines[i + 1 : i + 5])
+            answer = re.match(r"^[^:?!;•\[\]]{25,235}?\.(?=\s|$)", passage)
+            if answer and re.search(r"(?i)\b(?:is|are|means?|refers? to)\b", answer[0]):
+                yield question[1], "", raw + " " + answer[0]
+        if re.fullmatch(r"[A-Z][A-Za-z]+(?: [A-Z][A-Za-z]+){1,5}", line) and re.match(
+            r"^(?:An?|The) .{5,90}\b(?:defined by|that|which|used to|of)\b.{4,}", after
+        ):
+            yield line, "", raw + " " + after
+            abbr = "".join(w[0] for w in line.split())
+            if len(abbr) >= 3 and abbr in lines:
+                yield abbr, "", raw + " " + after
 
 
 def _plus(lines, i, quote):
@@ -542,7 +669,7 @@ def improve(terms, lectures):
                 t["aligned"] = True
     for key, t in names.items():
         if t["source"] == "definition":
-            if _support(t["meaning"], key) == "fragment":
+            if _support(t["meaning"], key) == "fragment" or not_definition(t["name"], t["meaning"]):
                 t["source"] = "excerpt"
             else:
                 continue

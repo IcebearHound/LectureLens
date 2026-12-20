@@ -314,7 +314,7 @@ export const isBusy = (job: Job) =>
 export const imgUrl = (did: string, n: number, small = false) =>
   '/api/files/' + did + '/' + n + (small ? '.webp' : '.png')
 export const pad = (n: number) => String(n).padStart(2, '0')
-export { norm } from './termTokens'
+export { norm } from './termTokens.ts'
 // Keep symbols, case and subscripts: A→a and a→A differ, as do x² and x₂.
 export const literal = (value: string) => value.normalize('NFC').replace(/\s+/gu, '')
 export const flatten = (s: string) => s.replace(/\s+/gu, ' ').trim()
@@ -364,7 +364,10 @@ export function resolvePlace(book: Book, place?: Place) {
         ? 'lesson'
         : place?.mode === 'lesson' && deck.lessons?.length && (!place.article || pos >= 0)
           ? 'lesson'
-          : place?.mode === 'page' || place?.mode === 'parallel' || deck.kind !== 'lecture'
+          : place?.mode === 'page' ||
+              place?.mode === 'parallel' ||
+              deck.kind !== 'lecture' ||
+              !deck.guides.length
             ? 'page'
             : 'guide'
   const limit = sequenceSize(deck, mode)

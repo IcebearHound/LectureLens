@@ -1,12 +1,29 @@
 """The public edition must build without a database or any course originals."""
 
 import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 from server.web_course import build
 
 
 class PublicEdition(unittest.TestCase):
+    def test_build_does_not_initialise_the_private_library(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "private"
+            subprocess.run(
+                [sys.executable, "-X", "utf8", "-m", "server.web_course"],
+                cwd=Path(__file__).resolve().parents[1],
+                env={**os.environ, "LECTURELENS_HOME": str(home)},
+                stdout=subprocess.DEVNULL,
+                check=True,
+            )
+            self.assertFalse(home.exists())
+
     def test_published_course(self):
         course = build()
         lessons = [g for c in course["chapters"] for g in c["guides"]]
