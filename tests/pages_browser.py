@@ -1,0 +1,143 @@
+"""Open a real static build at its project subpath, without a local API."""
+
+from argparse import ArgumentParser
+from pathlib import Path
+from urllib.parse import urlparse
+from playwright.sync_api import sync_playwright, expect
+
+
+def verify(base, output=None, sweep=False):
+    problems = []
+    requests = []
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        page.set_default_timeout(20000)
+        page.on("pageerror", lambda e: problems.append(str(e)))
+        page.on("response", lambda r: problems.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+        page.on("request", lambda r: requests.append(r.url))
+        element = page.locator
+
+        def button(name):
+            return page.get_by_role("button", name=name, exact=True)
+
+        def shot(name):
+            if output:
+                output.mkdir(parents=True, exist_ok=True)
+                page.evaluate("document.fonts.ready")
+                page.wait_for_timeout(240)
+                page.screenshot(path=output / f"{name}.png", animations="disabled")
+
+        page.goto(base, wait_until="domcontentloaded", timeout=60000)
+        expect(element(".lesson h1")).to_have_text("什么是编译器？")
+        expect(element(".brand img")).to_have_js_property("complete", True)
+        assert element(".brand img").evaluate("img => img.naturalWidth>0")
+        shot("reader")
+        element(".scene-captions button").first.click()
+        expect(element(".term-title h2")).to_have_text("源程序")
+        button("收藏术语").click()
+        button("收藏本讲").click()
+        button("写笔记").click()
+        note = page.get_by_label("本讲笔记")
+        note.fill("比较同一输入在两个阶段的含义")
+        button("术语解析").click()
+        element(".choice").filter(has_text="运行结果").click()
+        expect(element(".quiz-result")).to_contain_text("已加入错题")
+        button("学习记录").click()
+        expect(element("dialog .web-list")).to_contain_text("重新答题")
+        with page.expect_download() as download:
+            button("导出 Markdown").click()
+        assert "比较同一输入" in Path(download.value.path()).read_text("utf-8")
+        element("dialog .web-list>button").first.click()
+        element(".choice").filter(has_text="目标程序").click()
+        expect(element(".quiz-result")).to_contain_text("答对了")
+        expect(element(".side-footer b")).to_contain_text("1 / 92")
+        element(".web-extras>details>summary").first.click()
+        element(".think summary").first.click()
+        expect(element(".think details p").first).to_be_visible()
+        button("下一讲").click()
+        expect(element(".lesson h1")).to_contain_text("编译器本身")
+        button("下一步").click()
+        expect(element(".trace-output")).to_contain_text("ARM")
+        page.reload(wait_until="domcontentloaded")
+        expect(element(".lesson h1")).to_contain_text("编译器本身")
+        page.keyboard.press("ArrowLeft")
+        expect(element(".quiz-result")).to_contain_text("答对了")
+        button("写笔记").click()
+        expect(note).to_have_value("比较同一输入在两个阶段的含义")
+        page.keyboard.press("Control+k")
+        field = page.get_by_role("searchbox")
+        field.fill("DFA")
+        field.press("Enter")
+        expect(element(".term-title h2")).to_have_text("DFA")
+        button("术语库").click()
+        expect(element(".web-list>button")).to_have_count(315)
+        button("已收藏").click()
+        expect(element(".web-list>button")).to_have_count(1)
+        page.keyboard.press("Escape")
+        page.goto(base + "#/03/6")
+        expect(element(".lesson h1")).to_contain_text("子集")
+        shot("subset")
+        button("推演练习").click()
+        element(".lab-picker .spread").nth(2).click()
+        expect(element(".work-tabs")).to_be_visible()
+        expect(element(".work-results")).to_contain_text("5 个状态")
+        page.keyboard.press("Escape")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.goto(base + "#/01/1")
+        expect(element(".scene-captions")).to_be_visible()
+        shot("phone")
+        element(".scene-captions button").last.click()
+        expect(element("dialog .term-title h2")).to_have_text("目标程序")
+        page.keyboard.press("Escape")
+        button("课程目录").click()
+        element("dialog .chapter-row").nth(3).click()
+        element("dialog .sections button").first.click()
+        expect(element(".lesson h1")).to_be_visible()
+        assert page.url.endswith("#/04/1"), page.url
+        button("本机完整版").click()
+        expect(element(".about-site")).to_contain_text("API 或 MCP")
+        page.keyboard.press("Escape")
+        if sweep:
+            check_layout(page, problems)
+        origin = urlparse(base)
+        for address in requests:
+            url = urlparse(address)
+            if url.scheme in ("http", "https") and (
+                url.netloc != origin.netloc or not url.path.startswith(origin.path) or "/api/" in url.path
+            ):
+                problems.append(f"unexpected request: {address}")
+        browser.close()
+    if problems:
+        raise AssertionError(problems[:35])
+    print(
+        "PASS:",
+        base,
+        "study, terms, records, export, review, steps, worker, mobile navigation, project paths",
+    )
+
+
+def check_layout(page, problems):
+    for width, height in [(360, 800), (1280, 850)]:
+        page.set_viewport_size({"width": width, "height": height})
+        page.goto(page.url.split("#")[0] + "#/01/1")
+        for n in range(1, 93):
+            expect(page.locator(".page-target b")).to_have_text(f"{n:02}")
+            dimensions = page.evaluate("""() => ['body','.topbar','.reading','.lesson','.checkpoint','.slide-controls','.web-extras'].flatMap(k=>{
+              const el=document.querySelector(k);
+              return el&&el.scrollWidth>el.clientWidth+2?[[k,el.scrollWidth-el.clientWidth]]:[];
+            })""")
+            if dimensions:
+                problems.append((page.url, width, dimensions))
+            if n != 92:
+                page.keyboard.press("ArrowRight")
+    print("Checked 92 lessons at 360px and 1280px")
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("url", nargs="?", default="http://127.0.0.1:7415/LectureLens/")
+    parser.add_argument("--screens", type=Path)
+    parser.add_argument("--sweep", action="store_true")
+    args = parser.parse_args()
+    verify(args.url.rstrip("/") + "/", args.screens, args.sweep)

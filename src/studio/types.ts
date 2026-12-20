@@ -1,0 +1,154 @@
+import type { Deck, Quiz, Term } from '../model'
+
+export type Engine = 'api' | 'mcp' | 'codex'
+export type Provider = Engine | 'offline' | 'editor'
+export type Topic = 'lessons' | 'translate'
+export type Depth = 'balanced' | 'compact' | 'deep'
+export type Citation = { page: number; quote: string; source: 'text' | 'ocr' | 'figure' }
+export type LessonTerm = Citation & {
+  name: string
+  en: string
+  meaning: string
+  example: string
+  basis: 'named' | 'inferred'
+}
+export type LessonStep = Citation & { title: string; mark: string; body: string; why: string }
+export type Article = {
+  id: string
+  provider: Provider
+  start: number
+  end: number
+  pages: number[]
+  cited: number[]
+  images: number[]
+  title: string
+  question: string
+  bridge: string
+  takeaway: string
+  kind: 'flow' | 'compare' | 'cycle' | 'trace'
+  figure: { page: number; caption: string }
+  steps: LessonStep[]
+  tables?: { title: string; columns: string[]; rows: { step: number; cells: string[] }[] }[]
+  terms: LessonTerm[]
+  example: { given: string; work: string[]; result: string }
+  trap: string
+  quiz: Quiz
+  doubts: { page: number; reason: string }[]
+}
+export type Translation = {
+  title: string
+  count: number
+  pages: {
+    n: number
+    provider: Provider
+    issues: number
+    noText: boolean
+    mixed?: boolean
+    parts: {
+      en: string
+      zh?: string
+      ocr?: boolean
+      broken?: boolean
+      type: 'text' | 'keep'
+      method?: string
+      flag?: string
+      continues?: number
+      fromPage?: number
+    }[]
+  }[]
+}
+export type TaskPreview = {
+  deck: string
+  start: number
+  end: number
+  pages: number[]
+  eligible: boolean
+  key: string
+  title: string
+  titles: string[]
+  chars: number
+  figures: number[]
+  unpictured: number[]
+  saved?: { id: string; hidden: boolean }
+}
+export type Preview = { token: string; what: Topic; calls: number; provider: Provider } & (
+  | {
+      what: 'lessons'
+      tasks: TaskPreview[]
+      excluded: Record<string, { other: number[]; private: number[] }>
+    }
+  | {
+      what: 'translate'
+      repair: boolean
+      batches: number
+      unique: number
+      chars: number
+      documents: {
+        deck: string
+        pages: number
+        memory: number
+        repeat: number
+        direct: number
+        unread: number[]
+        retained: number
+        updates: number
+      }[]
+    }
+)
+export type JobInfo = {
+  id: string
+  course: string
+  provider: Provider
+  what: Topic
+  message: string
+  total: number
+  current: number
+  finished: number
+  status: 'running' | 'queued' | 'done' | 'stopped' | 'failed' | 'partial'
+  models: number
+  hits: number
+  errors: { title: string; index: number; message: string }[]
+  lessons: string[]
+}
+export type StudioState = {
+  jobs: JobInfo[]
+  hidden: { id: string; deck: string; title: string }[]
+  available: boolean
+  usage: { calls: number; hits: number }
+}
+export const live = (j?: JobInfo) => j?.status === 'running' || j?.status === 'queued'
+export const engineNames = {
+  api: '模型 API',
+  mcp: 'MCP',
+  codex: 'Codex',
+  offline: '本机翻译',
+  editor: '核读补讲',
+}
+export const origin = (p: Provider) => (p === 'editor' ? '核读补讲' : engineNames[p] + ' · AI 精讲')
+export const span = (a: number, b: number) => 'P' + a + (a === b ? '' : '–' + b)
+// A lesson's definitions stay in context until the reader confirms them.
+export function lessonTerm(t: LessonTerm, deck: string, article: string): Term {
+  return { ...t, deck, source: 'excerpt', aliases: t.en ? [t.en] : [], tip: '', lesson: t, article }
+}
+export function lessonTerms(decks: Deck[], scope = '') {
+  const items = new Map<string, Term>()
+  for (const d of decks)
+    if (!scope || scope === d.id) {
+      for (const a of d.lessons || [])
+        for (const t of a.terms) {
+          const prev = items.get(t.name)
+          if (!prev || (prev.lesson?.basis === 'inferred' && t.basis === 'named'))
+            items.set(t.name, lessonTerm(t, d.id, a.id))
+        }
+    }
+  return [...items.values()]
+}
+export const ranges = (numbers: number[]) => {
+  const groups: [number, number][] = []
+  for (const n of numbers) {
+    const end = groups.at(-1)
+    if (end && end[1] + 1 === n) end[1] = n
+    else groups.push([n, n])
+  }
+  return groups.map(([a, b]) => span(a, b)).join('、')
+}

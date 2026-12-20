@@ -1,0 +1,37 @@
+{
+  "name": "lecturelens",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "build:pages": "tsc --noEmit && vite build --config vite.pages.config.ts",
+    "dev:pages": "vite --config vite.pages.config.ts --host 127.0.0.1",
+    "preview:pages": "vite preview --config vite.pages.config.ts --host 127.0.0.1",
+    "check": "tsc --noEmit",
+    "format": "prettier --write src site scripts tests/practice.test.mjs vite*.ts index.html package.json tsconfig.json",
+    "test": "node --test tests/practice.test.mjs",
+    "start": "node scripts/run.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/noto-sans-sc": "5.3.2",
+    "@fontsource/ibm-plex-mono": "5.2.7",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "katex": "0.19.1",
+    "lucide-react": "1.24.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "@types/react": "19.2.17",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "6.1.2",
+    "prettier": "3.9.6",
+    "typescript": "5.9.3",
+    "vite": "8.3.5"
+  }
+}

@@ -1,0 +1,169 @@
+/* Original-page selection. The same coordinates drive hit testing and the image payload. */
+.modal.region-modal {
+  width: min(1020px, 95vw);
+  max-height: 96dvh;
+}
+.region-modal > header {
+  padding-block: 16px 13px;
+}
+.region-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--paper);
+  padding: 15px;
+  border-bottom: 1px solid var(--line);
+}
+.region-paper {
+  position: relative;
+  cursor: crosshair;
+  background: white;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    var(--shadow);
+}
+.region-paper > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.region-paper > p {
+  margin: 16px;
+  color: var(--orange);
+}
+.region-rectangle {
+  position: absolute;
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 0 0 200vmax #1316336b;
+  cursor: move;
+}
+.region-rectangle i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  touch-action: none;
+}
+.region-rectangle i::after {
+  content: '';
+  width: 11px;
+  height: 11px;
+  border: 2px solid white;
+  background: var(--accent);
+  box-shadow: 0 0 3px #29203f88;
+  border-radius: 50%;
+}
+.region-rectangle [data-corner^='n'] {
+  top: -12px;
+}
+.region-rectangle [data-corner^='s'] {
+  bottom: -12px;
+}
+.region-rectangle [data-corner$='e'] {
+  right: -12px;
+}
+.region-rectangle [data-corner$='w'] {
+  left: -12px;
+}
+.region-rectangle [data-corner='nw'],
+.region-rectangle [data-corner='se'] {
+  cursor: nwse-resize;
+}
+.region-rectangle [data-corner='ne'],
+.region-rectangle [data-corner='sw'] {
+  cursor: nesw-resize;
+}
+.region-footer {
+  padding: 14px 25px 18px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.region-footer .spread {
+  gap: 14px;
+}
+.region-footer .link-quiet,
+.region-submit .row {
+  flex-shrink: 0;
+}
+.region-info {
+  color: var(--accent-ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+}
+.region-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.region-submit .row {
+  gap: 9px;
+}
+.chat-context span {
+  flex: 1;
+}
+.chat-context button + button {
+  margin-left: 0;
+}
+.chat-context button:hover {
+  color: var(--accent-ink);
+  background: var(--light);
+}
+.open-crop {
+  display: block;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid #dcd8f3;
+  cursor: zoom-in;
+}
+.region-preview {
+  display: block;
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+}
+.region-preview img {
+  max-width: none;
+  position: absolute;
+}
+@container (max-width: 393px) {
+  .raw-card .reader-actions .region-trigger {
+    display: none;
+  }
+}
+@media (max-width: 665px) {
+  .region-stage {
+    padding: 10px;
+  }
+  .region-footer {
+    padding: 14px 16px 17px;
+  }
+  .region-submit {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .region-submit .row {
+    flex-wrap: wrap;
+  }
+  .region-submit .row button {
+    flex: 1;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 358px) {
+  .region-submit button svg {
+    display: none;
+  }
+}

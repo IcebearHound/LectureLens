@@ -1,0 +1,79 @@
+[
+  {
+    "key": "尾终结符集",
+    "names": ["LASTVT", "尾终结符集"],
+    "group": { "title": "首尾终结符集", "members": ["首终结符集", "尾终结符集"] },
+    "before": "首$",
+    "target": ""
+  },
+  {
+    "key": "连接",
+    "names": ["连接"],
+    "when": "符号串|串按|串联在一起|连接[-·]?闭包|闭包[-·]?连接",
+    "after": "^(?:主义|硬件|软件)",
+    "before": "(?:用|沿|通过)(?:[εϵ∊]|空|一条)?(?:弧|边|线)$",
+    "target": ""
+  },
+  {
+    "key": "if",
+    "names": ["IF"],
+    "when": "中断使能|中断标志|标志寄存器",
+    "after": "^(?![：:]|标志)",
+    "except": "中断使能|eflags|标志位|标志寄存器",
+    "target": ""
+  },
+  {
+    "key": "of",
+    "names": ["OF"],
+    "when": "溢出标志|标志寄存器",
+    "after": "^(?![：:]|标志)",
+    "except": "溢出标志|eflags|标志位|标志寄存器",
+    "target": ""
+  },
+  {
+    "key": "gs",
+    "names": ["GS"],
+    "when": "段寄存器",
+    "after": "^(?:的)?(?:文法|产生式|推导)",
+    "context": "产生式|文法|推导",
+    "except": "段寄存器|寄存器gs",
+    "target": ""
+  },
+  {
+    "key": "goto",
+    "names": ["GOTO", "goto 语句"],
+    "after": "^(?:[0-9]|\\([0-9]|b[0-9]|l(?:[0-9]|[;:,。]|$|[^a-z_])|id(?:[^a-z0-9_]|$)|e[0-9]?\\.?next|语句|标号|跳转|指令|语法|的目标)",
+    "context": "标号[-—]goto|gotoid;|goto[（(][0-9]|关键字包括|关键字[^。]{0,40}goto|goto语句|跳转标号|三地址代码",
+    "target": "goto 语句",
+    "unless": "^([（(][^0-9]|表|函数|\\[|方法)",
+    "except": "actiongoto|lr\\([01]\\)分析表"
+  },
+  {
+    "key": "set",
+    "names": ["集合", "set 操作"],
+    "after": "^(?:\\(|函数|调用|操作)",
+    "target": "set 操作",
+    "fallback": "集合"
+  },
+  {
+    "key": "gen",
+    "names": ["gen"],
+    "after": "^(?:b(?:\\d|[^a-z_]|$)|\\(b[a-z0-9]*\\)|(?:集合|集|和kill|与kill|、kill|[-+∩∪]kill))",
+    "context": "killed|kill\\(b|传递方程|数据流分析|流分析|定值前引用变量|到达定值分析|活跃变量分析",
+    "unless": "^\\([^()]{0,18},",
+    "target": "GEN 集",
+    "alternate": "gen(B)"
+  },
+  {
+    "key": "move",
+    "names": ["move 运算"],
+    "after": "^,r(?:[0-9]+|[xy])",
+    "target": ""
+  },
+  {
+    "key": "killed",
+    "names": ["KILL 集"],
+    "after": "^b(?:\\d|[^a-z_]|$)",
+    "target": "KILL 集"
+  }
+]

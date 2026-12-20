@@ -1,0 +1,230 @@
+.modal.net-modal.lr-dialog {
+  width: min(910px, 96vw);
+}
+.lr-inspector {
+  font-size: 14px;
+  line-height: 1.65;
+}
+.lr-inspector code,
+.lr-states button,
+.lr-jump {
+  font-family: var(--code);
+  font-weight: 500;
+  font-variant-ligatures: none;
+}
+.lr-inspector .fg-sources button:disabled {
+  opacity: 1;
+}
+.lr-family {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 24px;
+  align-items: center;
+  border-block: 1px solid var(--line);
+  margin: 16px 0;
+  padding: 16px 0;
+}
+.lr-grammar,
+.lr-lines {
+  display: grid;
+  gap: 3px;
+}
+.lr-grammar {
+  max-width: 330px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.lr-states,
+.lr-line,
+.lr-line button,
+.lr-between,
+.lr-states button,
+.lr-jump,
+.lr-pairs > div {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.lr-between {
+  justify-content: space-between;
+}
+.lr-line {
+  color: var(--text);
+}
+.lr-states button,
+.lr-line button,
+.lr-jump button {
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--edge);
+  line-height: 1.5;
+  min-height: 34px;
+}
+.lr-states button {
+  justify-content: center;
+  min-width: 48px;
+}
+.lr-states button[data-alert] {
+  color: var(--orange);
+  background: #fff6ed;
+  border-color: #f1d7c1;
+}
+.lr-inspector :is(.lr-states, .lr-line, .lr-jump) button:hover {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: var(--wash);
+}
+.lr-inspector :is(.lr-states, .lr-line) button[aria-pressed='true'] {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.lr-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.lr-transition,
+.lr-focus {
+  padding: 17px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+.lr-transition {
+  border-radius: 14px;
+  background: var(--wash);
+}
+.lr-focus {
+  padding-inline: 0 8px;
+}
+.lr-inspector :is(.lr-between, .lr-focus) > strong {
+  font-size: 16px;
+  color: var(--heading);
+}
+.lr-jump {
+  justify-content: center;
+  margin-top: 10px;
+  font-size: 21px;
+}
+.lr-jump button {
+  font-size: 19px;
+}
+.lr-jump > b {
+  padding: 4px 11px;
+  border-radius: 8px;
+  background: var(--light);
+  color: var(--accent-ink);
+}
+.lr-jump span {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding-inline: 8px;
+  color: var(--accent-ink);
+}
+.lr-pairs {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0 4px;
+}
+.lr-pairs > div {
+  justify-content: center;
+  column-gap: 12px;
+  color: var(--dim);
+}
+.lr-inspector code {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+.lr-lines code,
+.lr-pairs code {
+  font-size: 16px;
+}
+.lr-inspector code b {
+  color: var(--accent-ink);
+  font-size: 1.35em;
+  line-height: 0.6;
+  vertical-align: -0.05em;
+}
+.lr-inspector p {
+  margin: 0;
+  color: var(--text);
+}
+.lr-inspector p.lr-alert {
+  padding: 10px 12px;
+  background: #fff3e7;
+  border-radius: 9px;
+  color: #974d1e;
+}
+.lr-inspector p.lr-clear {
+  color: var(--mint);
+  font-weight: 600;
+}
+.lr-merge {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding: 16px 0 0;
+}
+.lr-merge .lr-line {
+  margin-bottom: 4px;
+}
+.lr-merge strong {
+  color: var(--ink);
+  margin-right: 4px;
+}
+.lr-merge .lr-line span {
+  margin-left: 6px;
+  color: var(--accent-ink);
+}
+.lr-inspector p.lr-help {
+  margin-top: 18px;
+  color: var(--dim);
+  font-size: 13px;
+}
+@media (max-width: 740px) {
+  .lr-detail,
+  .lr-family {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .lr-family {
+    margin: 10px 0;
+    padding: 10px 0;
+  }
+  .lr-grammar {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 14px;
+    max-width: none;
+  }
+  .lr-states button {
+    min-width: 41px;
+    padding-inline: 7px;
+  }
+  .lr-transition {
+    padding: 14px;
+  }
+  .lr-jump,
+  .lr-pairs {
+    margin-top: 2px;
+  }
+  .lr-focus {
+    padding: 2px 0 5px;
+  }
+  .lr-merge {
+    margin-top: 10px;
+  }
+  .lr-merge .lr-line span {
+    margin-left: 0;
+  }
+  .lr-pairs > div {
+    column-gap: 6px;
+  }
+}

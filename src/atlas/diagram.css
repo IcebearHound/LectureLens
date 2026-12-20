@@ -1,0 +1,336 @@
+.modal.net-modal {
+  width: min(1080px, 95vw);
+}
+.modal.net-modal.proof-reader {
+  width: min(840px, 95vw);
+}
+.net-modal .modal-content {
+  padding-top: 12px;
+  padding-bottom: 18px;
+}
+.net-launch {
+  margin-bottom: 10px;
+}
+.net-head,
+.net-tabs,
+.net-delta,
+.net-direction button,
+.net-next button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.net-head,
+.net-delta,
+.net-tabs {
+  flex-wrap: wrap;
+}
+.net-head {
+  justify-content: space-between;
+  margin: 10px 0;
+}
+.net-modal button {
+  font-size: 14px;
+}
+.net-modal .link-btn {
+  font-size: 13px;
+}
+.net-diff {
+  display: grid;
+  gap: 7px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 14px 0 16px;
+}
+.net-diff .net-head {
+  margin: 0;
+}
+.net-diff b {
+  color: var(--ink);
+  font-size: 14px;
+}
+.net-diff p,
+.net-tally {
+  color: var(--dim);
+  line-height: 1.55;
+  font-size: 13px;
+}
+.net-delta {
+  gap: 8px 28px;
+}
+.net-delta span,
+.net-score {
+  font-size: 15px;
+  color: var(--mint);
+  font-weight: 630;
+}
+.net-modal [data-wrong] {
+  color: var(--orange);
+}
+.net-tabs button {
+  color: var(--dim);
+  font-size: 13px;
+  border-radius: 6px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+}
+.net-tabs button[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--light);
+  border-color: transparent;
+}
+.net-scroll,
+.drawing-scroll,
+.net-focus {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.net-scroll {
+  background: var(--paper);
+}
+.net-projection {
+  position: relative;
+  margin: auto;
+  container-type: inline-size;
+}
+.net-projection svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.net-projection button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  aspect-ratio: 1;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  line-height: 1.1;
+  gap: 2px;
+}
+.net-projection button:hover,
+.net-tabs button:hover {
+  border-color: var(--accent);
+}
+.net-projection span {
+  font:
+    italic clamp(16px, 3.1cqw, 25px)/1.1 'Cambria Math',
+    Cambria,
+    serif;
+}
+.net-projection small {
+  color: inherit;
+  font-size: clamp(11px, 1.8cqw, 14px);
+  font-weight: 580;
+}
+.net-projection sub {
+  font:
+    normal 0.7em 'Cambria Math',
+    Cambria,
+    serif;
+}
+.net-projection button[data-near] {
+  border-color: var(--accent-ink);
+  color: var(--accent-ink);
+  background: var(--light);
+}
+.net-projection button[data-wrong] {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: #fff4eb;
+}
+.net-projection button[aria-pressed='true'] {
+  color: white;
+  background: var(--accent-ink);
+  border-color: transparent;
+}
+.net-modal .fg-guide {
+  margin: 11px 0;
+}
+.net-counts summary {
+  font-size: 14px;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.net-counts .native-grid td {
+  min-width: 30px;
+  height: 32px;
+}
+.net-counts .native-grid th {
+  white-space: nowrap;
+  font-size: 13px;
+}
+.net-counts td[data-wrong] {
+  color: var(--orange);
+  background: #fff3ed;
+}
+.drawing-reader {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) minmax(230px, 27%);
+  align-items: start;
+}
+.drawing-scroll,
+.net-focus {
+  max-height: 60dvh;
+}
+.drawing-page {
+  position: relative;
+  margin: auto;
+  background: white;
+}
+.drawing-page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.node-hit {
+  position: absolute;
+  background: #6366c00a;
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 1px;
+  border-radius: 5px;
+}
+.node-hit:hover,
+.node-hit:focus-visible {
+  background: #787bf031;
+  z-index: 1;
+}
+.node-hit[aria-pressed='true'] {
+  background: #6f69fd26;
+  outline: 3px solid var(--accent);
+  z-index: 1;
+}
+.node-hit[data-near] {
+  outline: 2px solid var(--orange);
+  background: #fc8b2029;
+}
+.node-hit[data-near][aria-pressed='true'] {
+  box-shadow: 0 0 0 5px var(--accent);
+}
+.net-focus {
+  padding: 0 14px 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  background: var(--paper);
+}
+.net-current,
+.net-next button:first-child {
+  white-space: pre-line;
+  text-align: left;
+  line-height: 1.47;
+}
+.net-current {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.net-path-title {
+  color: var(--dim);
+  font-size: 13px;
+  margin: 15px 0 7px;
+}
+.net-next {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px 10px;
+  margin-top: 8px;
+}
+.net-next button:first-child {
+  justify-content: space-between;
+  color: var(--text);
+  width: 100%;
+}
+.net-next button:first-child:hover {
+  color: var(--accent-ink);
+}
+.net-next svg {
+  flex-shrink: 0;
+}
+.net-next .link-btn {
+  margin-top: 6px;
+}
+.step-arrow p {
+  white-space: pre-line;
+}
+@container (max-width: 485px) {
+  .net-projection button {
+    gap: 0;
+  }
+  .net-projection span {
+    font-size: clamp(12px, 3.8cqw, 16px);
+    line-height: 1;
+  }
+  .net-projection small {
+    font-size: 10px;
+    line-height: 1;
+  }
+  .net-projection sub {
+    line-height: 0;
+  }
+}
+@media (max-width: 550px) {
+  .net-diff .net-tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    width: 100%;
+    gap: 3px;
+  }
+  .net-diff .net-tabs button {
+    font-size: 12px;
+    padding-inline: 0;
+    min-height: 32px;
+  }
+  .net-modal .net-delta span {
+    font-size: 14px;
+  }
+  .net-diff .net-delta {
+    gap: 5px 12px;
+  }
+}
+@media (max-width: 780px) {
+  .net-modal .modal-content {
+    padding: 6px 14px 15px;
+  }
+  .net-modal .net-scroll {
+    margin: 0 -4px;
+  }
+  .drawing-reader {
+    grid-template-columns: 100%;
+    gap: 9px;
+  }
+  .net-focus {
+    max-height: 35dvh;
+  }
+  .net-diff {
+    padding: 10px 12px;
+  }
+  .net-tabs {
+    gap: 5px;
+  }
+  .net-tabs button {
+    padding: 5px 6px;
+  }
+  .net-modal .fg-sources button {
+    font-size: 13px;
+  }
+  .net-tally {
+    font-size: 12px;
+  }
+  .net-launch > button {
+    padding-inline: 10px;
+  }
+  .net-launch > button span {
+    padding-left: 0;
+    font-size: 12px;
+  }
+}

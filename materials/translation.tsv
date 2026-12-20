@@ -1,0 +1,550 @@
+# 英文→简体中文。只用于翻译，不参与概念发现或课程评估。
+introduction	引言
+overview	概述
+lecture notes	讲义
+example	例子
+motivation	动机
+definition	定义
+proof	证明
+theorem	定理
+corollary	推论
+remark	说明
+discussion	讨论
+solution	解法
+exercise	练习
+observation	观测值
+recall	回顾
+outline	提纲
+notation	符号约定
+summary	小结
+intuition	直观理解
+basic idea	基本思路
+step	步骤
+goal	目标
+input	输入
+output	输出
+pseudo-code	伪代码
+algorithm	算法
+time complexity	时间复杂度
+space complexity	空间复杂度
+running time	运行时间
+worst case	最坏情况
+best case	最好情况
+average case	平均情况
+recurrence relation	递推关系
+recursion	递归
+data structure	数据结构
+binary search	二分查找
+binary tree	二叉树
+decision tree	决策树
+tree traversal	树的遍历
+directed graph	有向图
+undirected graph	无向图
+connected component	连通分量
+shortest path	最短路径
+minimum spanning tree	最小生成树
+dynamic programming	动态规划
+divide and conquer	分治
+greedy algorithm	贪心算法
+hash table	哈希表
+linked list	链表
+memory access	内存访问
+operating system	操作系统
+computer network	计算机网络
+computer architecture	计算机体系结构
+computer science	计算机科学
+distributed system	分布式系统
+source code	源代码
+programming language	程序设计语言
+software engineering	软件工程
+design pattern	设计模式
+relational database	关系数据库
+relational algebra	关系代数
+relational model	关系模型
+database system	数据库系统
+database management system	数据库管理系统
+data model	数据模型
+data mining	数据挖掘
+database schema	数据库模式
+relation schema	关系模式
+primary key	主键
+foreign key	外键
+candidate key	候选键
+functional dependency	函数依赖
+query optimization	查询优化
+query processing	查询处理
+transaction management	事务管理
+concurrency control	并发控制
+deadlock	死锁
+normal form	范式
+atomicity	原子性
+durability	持久性
+signal processing	信号处理
+sampling rate	采样率
+fourier transform	傅里叶变换
+transfer function	传递函数
+frequency domain	频域
+time domain	时域
+random variable	随机变量
+random vector	随机向量
+sample space	样本空间
+conditional probability	条件概率
+joint probability	联合概率
+marginal probability	边缘概率
+posterior probability	后验概率
+prior probability	先验概率
+prior distribution	先验分布
+posterior distribution	后验分布
+probability distribution	概率分布
+joint probability distribution	联合概率分布
+conditional distribution	条件分布
+marginal distribution	边缘分布
+joint distribution	联合分布
+probability mass function	概率质量函数
+probability density function	概率密度函数
+cumulative distribution function	累积分布函数
+central limit theorem	中心极限定理
+law of large numbers	大数定律
+uniform distribution	均匀分布
+normal distribution	正态分布
+gaussian distribution	高斯分布
+multivariate gaussian distribution	多元高斯分布
+bernoulli distribution	伯努利分布
+binomial distribution	二项分布
+standard deviation	标准差
+expected value	期望值
+expectation	期望
+covariance	协方差
+variance	方差
+covariance matrix	协方差矩阵
+correlation coefficient	相关系数
+conditional independence	条件独立性
+independent and identically distributed	独立同分布
+bayes' theorem	贝叶斯定理
+bayes’ theorem	贝叶斯定理
+bayes' rule	贝叶斯公式
+maximum likelihood	极大似然
+maximum likelihood estimation	极大似然估计
+maximum a posteriori	最大后验
+maximum-a-posteriori estimation	最大后验估计
+log likelihood	对数似然
+log-likelihood	对数似然
+likelihood function	似然函数
+likelihood	似然
+bias	偏差
+estimator	估计量
+confidence interval	置信区间
+hypothesis testing	假设检验
+null hypothesis	原假设
+linear algebra	线性代数
+eigenvector	特征向量
+eigenvalue	特征值
+singular value decomposition	奇异值分解
+singular value	奇异值
+matrix multiplication	矩阵乘法
+identity matrix	单位矩阵
+inverse matrix	逆矩阵
+diagonal matrix	对角矩阵
+positive definite	正定
+positive semidefinite	半正定
+inner product	内积
+dot product	点积
+outer product	外积
+orthogonal projection	正交投影
+linear transformation	线性变换
+linear combination	线性组合
+linear function	线性函数
+basis vector	基向量
+vector space	向量空间
+norm	范数
+distance metric	距离度量
+euclidean distance	欧氏距离
+differentiable	可微
+continuous function	连续函数
+objective function	目标函数
+convex function	凸函数
+affine function	仿射函数
+gradient	梯度
+gradient vector	梯度向量
+partial derivative	偏导数
+directional derivative	方向导数
+derivative	导数
+second derivative	二阶导数
+chain rule	链式法则
+differential equation	微分方程
+ordinary differential equation	常微分方程
+optimization problem	优化问题
+convex optimization	凸优化
+global optimum	全局最优解
+local optimum	局部最优解
+optimal solution	最优解
+optimal value	最优值
+local minimum	局部极小值
+global minimum	全局最小值
+closed-form solution	闭式解
+normal equation	正规方程
+primal problem	原问题
+dual problem	对偶问题
+dual function	对偶函数
+strong duality	强对偶性
+weak duality	弱对偶性
+lagrange multiplier	拉格朗日乘子
+lagrangian	拉格朗日函数
+machine learning	机器学习
+deep learning	深度学习
+artificial intelligence	人工智能
+computer vision	计算机视觉
+natural language processing	自然语言处理
+pattern recognition	模式识别
+digit recognition	数字识别
+face detection	人脸检测
+face recognition	人脸识别
+handwritten digit recognition	手写数字识别
+supervised learning	监督学习
+unsupervised learning	无监督学习
+semi-supervised learning	半监督学习
+reinforcement learning	强化学习
+active learning	主动学习
+bayesian learning	贝叶斯学习
+learning algorithm	学习算法
+learning rate	学习率
+training set	训练集
+training dataset	训练数据集
+training data	训练数据
+training error	训练误差
+training example	训练样本
+training experience	训练经验
+training sample	训练样本
+validation set	验证集
+test set	测试集
+test data	测试数据
+test error	测试误差
+dataset	数据集
+data set	数据集
+data point	数据点
+positive sample	正样本
+negative sample	负样本
+feature space	特征空间
+feature vector	特征向量
+feature selection	特征选择
+feature extraction	特征提取
+target function	目标函数
+ground truth	真实标签
+class label	类别标签
+target value	目标值
+generalization	泛化
+generalization error	泛化误差
+overfitting	过拟合
+underfitting	欠拟合
+regularization	正则化
+regularization term	正则项
+regularization parameter	正则化参数
+early stopping	提前停止
+hypothesis space	假设空间
+hypothesis class	假设类
+hypothesis function	假设函数
+hypothesis	假设
+parametric model	参数模型
+non-parametric model	非参数模型
+linear model	线性模型
+model complexity	模型复杂度
+model capacity	模型容量
+model selection	模型选择
+model assessment	模型评估
+bias-variance tradeoff	偏差与方差的权衡
+cross validation	交叉验证
+cross-validation	交叉验证
+empirical risk	经验风险
+empirical risk minimization	经验风险最小化
+loss function	损失函数
+cost function	代价函数
+squared loss	平方损失
+mean squared error	均方误差
+sum of squared errors	误差平方和
+logistic regression	逻辑回归
+linear regression	线性回归
+polynomial regression	多项式回归
+linear hypothesis	线性假设
+least squares	最小二乘法
+least square	最小二乘法
+least square method	最小二乘法
+least squares method	最小二乘法
+candidate function	候选函数
+discrete random variable	离散随机变量
+continuous random variable	连续随机变量
+discrete value	离散值
+continuous value	连续值
+numerical value	数值
+first-order	一阶
+second-order	二阶
+lagrange dual function	拉格朗日对偶函数
+lagrange dual problem	拉格朗日对偶问题
+log-likelihood function	对数似然函数
+linear classifier	线性分类器
+classification task	分类任务
+training objective	训练目标
+training procedure	训练过程
+probabilistic interpretation	概率解释
+cost	代价
+input variable	输入变量
+output variable	输出变量
+function	函数
+feature	特征
+parameter	参数
+feature mapping	特征映射
+stopping criterion	停止条件
+regression problem	回归问题
+regression	回归
+classification	分类
+classification problem	分类问题
+classification error	分类误差
+binary classification	二分类
+positive class	正类
+negative class	负类
+classifier	分类器
+decision boundary	决策边界
+sigmoid function	Sigmoid 函数
+logistic function	逻辑斯谛函数
+gradient descent	梯度下降
+stochastic gradient descent	随机梯度下降
+batch gradient descent	批量梯度下降
+gradient ascent	梯度上升
+gradient descent algorithm	梯度下降算法
+learning system	学习系统
+naive bayes	朴素贝叶斯
+naïve bayes	朴素贝叶斯
+naive bayes classifier	朴素贝叶斯分类器
+generative model	生成模型
+discriminative model	判别模型
+expectation maximization	期望最大化
+support vector machine	支持向量机
+support vector	支持向量
+maximum margin	最大间隔
+hyperplane	超平面
+separating hyperplane	分离超平面
+decision function	决策函数
+kernel function	核函数
+kernel trick	核技巧
+kernel method	核方法
+slack variable	松弛变量
+soft margin	软间隔
+hard margin	硬间隔
+geometric margin	几何间隔
+functional margin	函数间隔
+matrix completion	矩阵补全
+clustering	聚类
+flat clustering	扁平聚类
+hierarchical clustering	层次聚类
+k-means	K 均值
+k-means clustering	K 均值聚类
+cluster center	聚类中心
+centroid	质心
+principal component analysis	主成分分析
+principal component	主成分
+dimensionality reduction	降维
+curse of dimensionality	维度灾难
+reconstruction error	重构误差
+data sparsity	数据稀疏性
+neural network	神经网络
+hidden layer	隐藏层
+input layer	输入层
+output layer	输出层
+activation function	激活函数
+backpropagation	反向传播
+back propagation	反向传播
+forward propagation	前向传播
+convolutional neural network	卷积神经网络
+recurrent neural network	循环神经网络
+cross entropy	交叉熵
+cross-entropy	交叉熵
+VC dimension	VC 维
+shattering	打散
+# 常用的数学、统计与技术材料表述
+learning theory	学习理论
+normal vector	法向量
+decision hyperplane	决策超平面
+hyper plane	超平面
+linearly separable	线性可分
+linearly independent	线性无关
+linearly dependent	线性相关
+half-space	半空间
+half-spaces	半空间
+margin	间隔
+signed distance	有符号距离
+unsigned distance	无符号距离
+geometric distance	几何距离
+bias term	偏置项
+positive data sample	正样本
+negative data sample	负样本
+test data sample	测试样本
+separating plane	分离平面
+lossy compression	有损压缩
+coordinate system	坐标系
+row vector	行向量
+column vector	列向量
+unit vector	单位向量
+outer product matrix	外积矩阵
+positive definite matrix	正定矩阵
+kernel matrix	核矩阵
+matrix inverse	矩阵的逆
+orthogonal matrix	正交矩阵
+matrix transpose	矩阵转置
+diagonal element	对角元素
+inverse	逆
+transpose	转置
+invertible	可逆
+matrix	矩阵
+matrices	矩阵
+vector	向量
+polynomial	多项式
+basis	基
+linear subspace	线性子空间
+angle	夹角
+convex	凸的
+concave	凹的
+convexity	凸性
+convex set	凸集
+convex combination	凸组合
+convex optimization problem	凸优化问题
+concave function	凹函数
+affine	仿射
+constraint	约束
+constraint function	约束函数
+equality constraint	等式约束
+inequality constraint	不等式约束
+equality constraint function	等式约束函数
+inequality constraint function	不等式约束函数
+strictly feasible	严格可行
+feasible	可行
+feasible solution	可行解
+feasible region	可行域
+feasible domain	可行域
+feasibility	可行性
+primal	原始
+dual	对偶
+primal optimal point	原问题的最优点
+dual optimal point	对偶问题的最优点
+primal optimal value	原问题的最优值
+dual optimal value	对偶问题的最优值
+primal feasibility	原始可行性
+dual feasibility	对偶可行性
+constraint qualification	约束规范
+stationarity condition	驻点条件
+complementary slackness	互补松弛性
+upper bound	上界
+lower bound	下界
+infimum	下确界
+supremum	上确界
+dual variable	对偶变量
+duality gap	对偶间隙
+Slater’s condition	斯莱特条件
+Jensen’s inequality	詹森不等式
+primal objective	原始目标
+weighted sum	加权和
+unconstrained	无约束
+constrained optimization	约束优化
+minimize	最小化
+minimizing	最小化
+maximizing	最大化
+maximize	最大化
+minimizer	最小值点
+maximizer	最大值点
+minimum value	最小值
+maximum value	最大值
+formulation	问题建模
+problem formulation	问题表述
+density function	密度函数
+density	密度
+mean value	均值
+mean square error	均方误差
+label	标签
+target	目标
+continuous	连续
+discrete	离散
+sample	样本
+probability	概率
+random distribution	随机分布
+random experiment	随机试验
+data distribution	数据分布
+regularized	正则化
+prediction	预测
+predicted	预测的
+predicted value	预测值
+feature engineering	特征工程
+standardization	标准化
+normalization	归一化
+hidden variable	隐变量
+latent variable	潜变量
+latent class	潜在类别
+bernoulli	伯努利
+gaussian	高斯
+gaussian mixture model	高斯混合模型
+kernel k-means	核 K 均值
+gaussian discriminant analysis	高斯判别分析
+perceptron	感知机
+likelihood ratio	似然比
+naive bayesian classifier	朴素贝叶斯分类器
+conditional expectation	条件期望
+Bayes' law	贝叶斯定理
+confusion matrix	混淆矩阵
+reconstruction	重构
+backward search	后向搜索
+forward search	前向搜索
+backward propagation	反向传播
+activation	激活
+weight vector	权重向量
+fully connected layer	全连接层
+weight decay	权重衰减
+representation	表示
+evaluation	评估
+optimization	优化
+theory	理论
+lemma	引理
+denote	表示
+defined as	定义为
+is defined as	定义为
+where	其中
+we have	可得
+since	由于
+otherwise	否则
+assume	假设
+therefore	因此
+and thus	因此
+warm up	热身
+takeaway	要点
+references	参考文献
+conclusion	结论
+questions	问题
+thanks!	谢谢！
+bibliography	参考文献
+probability theory	概率论
+independent variable	自变量
+dependent variable	因变量
+living area	居住面积
+price	价格
+initial state	初始状态
+final state	终态
+next state	下一状态
+state transition	状态转移
+performance metric	性能指标
+execution time	执行时间
+time series	时间序列
+binary tree traversal	二叉树遍历
+workload	工作负载
+database transaction	数据库事务
+waiting time	等待时间
+memory allocation	内存分配
+cache hit	缓存命中
+virtual memory	虚拟内存
+availability	可用性
+round robin	轮转调度
+access control	访问控制
+finite state machine	有限状态机
+context-free grammar	上下文无关文法
+regular expression	正则表达式
+lexical analysis	词法分析
+syntax analysis	语法分析
+semantic analysis	语义分析
+compiler	编译器
+interpreter	解释器
+machine code	机器代码

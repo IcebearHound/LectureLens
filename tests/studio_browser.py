@@ -1,0 +1,188 @@
+"""End-to-end import to article, recovery and PDF; synthetic files and loopback only."""
+
+from argparse import ArgumentParser
+from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+import json
+
+from playwright.sync_api import expect, sync_playwright
+
+from e2e import CHECKS, isolated_app
+from fixtures import studio_story, teaching_pdf
+
+
+class Writer(BaseHTTPRequestHandler):
+    requests = []
+
+    def do_POST(self):
+        assert self.path == "/v1/chat/completions"
+        req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert req["model"] == "test-only"
+        assert self.headers.get("Authorization") == "Bearer temporary-key"
+        self.requests.append(req)
+        source = json.loads(req["messages"][-1]["content"])
+        if "slides" in source:
+            answer = studio_story()
+        else:
+            answer = {"items": ["测试译文：" + s for s in source["items"]]}
+        body = json.dumps({"choices": [{"message": {"content": json.dumps(answer)}}]}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_):
+        pass
+
+
+def run(page, base, endpoint):
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("response", lambda res: errors.append((res.url, res.status)) if res.status >= 400 else None)
+    page.set_default_timeout(10000)
+    loc = page.locator
+
+    def button(s):
+        return page.get_by_role("button", name=s, exact=True)
+
+    def close():
+        page.keyboard.press("Escape")
+
+    def field(label, value):
+        page.get_by_label(label, exact=True).fill(value)
+
+    page.goto(base)
+    button("导入资料").first.click()
+    field("课程名称", "操作系统")
+    loc(".dropzone input").first.set_input_files(
+        {"name": "01 存储系统.pdf", "mimeType": "application/pdf", "buffer": teaching_pdf()}
+    )
+    loc(".import-enhance input").check()
+    button("导入 1 份资料").click()
+    expect(loc(".studio-modal")).to_be_visible(timeout=70000)
+    expect(loc(".recent-import")).to_contain_text("操作系统")
+    expect(loc(".studio-pick input:checked")).to_have_count(1)
+    button("模型 API").click()
+    field("接口地址", endpoint)
+    field("模型名称", "test-only")
+    field("API 密钥", "temporary-key")
+    field("每日调用上限", "0")
+    button("预览处理范围").click()
+    expect(button("制作 1 节")).to_be_disabled()
+    button("预览").first.click()
+    expect(loc(".studio-peek")).to_contain_text("存储最近访问的数据副本")
+    close()
+    button("修改").click()
+    field("每日调用上限", "3")
+    button("预览处理范围").click()
+    button("先试一节").click()
+    assert len(Writer.requests) == 0
+    button("制作 1 节").click()
+    unit = studio_story()
+    first = loc(".finished-line").filter(has_text=unit["title"])
+    expect(first).to_be_visible(timeout=25000)
+    assert len(Writer.requests) == 1
+    assert "temporary-key" not in page.evaluate("JSON.stringify(localStorage)")
+    first.locator("button").first.click()
+    expect(loc(".studio-lesson h1")).to_have_text(unit["title"])
+    address = page.url
+    assert "/lesson/" in address
+    button("下一步").click()
+    expect(loc(".logic-prose")).to_contain_text(unit["steps"][1]["why"])
+    button("放大第 3 页").first.click()
+    expect(loc(".article-zoom img")).to_be_visible()
+    close()
+    button("连起来读").click()
+    expect(loc(".read-all li")).to_have_count(3)
+    loc(".lesson-chips button").last.click()
+    expect(loc(".term-body")).to_contain_text("容量不够")
+    loc(".quiz-choices button").nth(1).click()
+    expect(loc(".quiz-result.pass")).to_contain_text("第二次才命中")
+    button("收藏本页").click()
+    button("笔记").click()
+    field("本页笔记", "独立用例的笔记")
+    button("精讲工坊").click()
+    button("核查遗漏").click()
+    expect(loc(".audit-counts")).to_contain_text("逐步引证")
+    loc(".audit-counts button").nth(2).click()
+    expect(loc(".audit-result")).to_have_count(3)
+    button("制作精讲").click()
+    button("预览处理范围").click()
+    expect(loc(".planned")).to_contain_text("已保存")
+    expect(loc(".planned-line input:checked")).to_have_count(0)
+    button("学习成果").click()
+    button("隐藏这节精讲").click()
+    expect(loc(".finished-deck")).to_contain_text("已隐藏")
+    loc(".finished-deck summary").last.click()
+    button("恢复").click()
+    expect(first).to_be_visible()
+    first.locator("button").first.click()
+    expect(page).to_have_url(address)
+    button("笔记").click()
+    expect(page.get_by_label("本页笔记")).to_have_value("独立用例的笔记")
+    button("术语库").click()
+    loc(".term-sources button").filter(has_text="精讲词表").click()
+    expect(loc(".term-list")).to_contain_text("替换策略")
+    loc(".term-list button").filter(has_text="替换策略").click()
+    button("回到这节精讲").click()
+    expect(loc(".term-title")).to_contain_text("替换策略")
+    button("搜索课程内容").click()
+    loc(".search-input input").fill("替换策略")
+    expect(loc(".search-modal")).to_contain_text("精讲词表")
+    close()
+    assert len(Writer.requests) == 1
+    button("精讲工坊").click()
+    button("全文翻译").click()
+    loc(".depth-options button").last.click()
+    button("预览处理范围").click()
+    expect(button("开始翻译")).to_be_visible()
+    assert len(Writer.requests) == 1
+    button("开始翻译").click()
+    expect(loc(".work-progress").first).to_contain_text("翻译 · 已完成", timeout=25000)
+    expect(loc(".finished-line a")).to_have_text("双语 PDF")
+    expect(button("阅读中英对照")).to_be_visible(timeout=25000)
+    assert len(Writer.requests) == 2
+    button("阅读中英对照").click()
+    expect(loc(".parallel-reader")).to_be_visible()
+    page.get_by_placeholder("搜全文中英文").fill("测试译文")
+    loc(".parallel-hits button").last.click()
+    expect(loc(".parallel-part.match").first).to_be_visible()
+    page.set_viewport_size(dict(width=375, height=820))
+    expect(button("精讲工坊")).to_be_visible()
+    expect(loc(".parallel-part.match").first).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    with page.expect_download() as pending:
+        page.get_by_label("下载双语 PDF").click()
+    assert pending.value.path().read_bytes().startswith(b"%PDF")
+    page.goto(address)
+    expect(loc(".studio-lesson")).to_be_visible()
+    page.reload()
+    expect(loc(".studio-lesson")).to_be_visible()
+    expect(loc(".quiz-result.pass")).to_be_visible()
+    button("回顾这一讲的推理与例子").click()
+    expect(loc(".formatted").last).to_contain_text("第二次访问")
+    assert len(Writer.requests) == 2
+    assert not errors, errors
+
+
+if __name__ == "__main__":
+    parser = ArgumentParser()
+    parser.add_argument("--dist", type=Path)
+    with (
+        isolated_app(parser.parse_args().dist, seed=False, handler=Writer) as (base, endpoint, home),
+        sync_playwright() as pw,
+    ):
+        browser = pw.chromium.launch()
+        page = browser.new_page(viewport={"width": 1366, "height": 865})
+        try:
+            run(page, base, endpoint)
+            print(
+                "Studio: upload, opt-in, article, reuse, hide/restore, glossary, notes, quiz, local tutor, translation and PDF passed."
+            )
+        except BaseException:
+            print("Page:", page.url)
+            page.screenshot(path=str(CHECKS / "studio-error.png"))
+            raise
+        finally:
+            browser.close()

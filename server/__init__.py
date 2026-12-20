@@ -1,0 +1,1 @@
+"""LectureLens local study server."""

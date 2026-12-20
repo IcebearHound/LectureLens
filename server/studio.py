@@ -1,0 +1,598 @@
+"""Course-scoped plans, resumable page translation and evidence-bound lessons.
+
+A preview grants no network capability. A start must match the exact preview,
+course revision and provider. Secrets only live in the worker's in-memory queue.
+After shutdown only checked results are kept; continuing needs fresh consent.
+"""
+
+from dataclasses import dataclass, field
+import json
+from queue import Empty, Queue
+import threading
+import time
+
+from . import atlas_store, lessons, providers, store, studio_plan, translation, tutor
+from .config import ASSETS
+from .render import page_png
+from .store import database, dumps, uid
+
+
+def decorate(course):
+    book = json.loads(store.snapshot(course))
+    with database() as db:
+        by_deck = {d["id"]: d for d in book["decks"] if not d["sourceCode"]}
+        for d in by_deck.values():
+            d["english"] = translation.english(d)
+        for r in db.execute(
+            """SELECT s.id,s.deck,s.body,s.provider FROM studio_lessons s
+                    JOIN decks d ON d.id=s.deck WHERE d.course=? AND s.hidden=0 AND d.archived=0
+                    ORDER BY s.anchor,s.rowid""",
+            (course,),
+        ):
+            d = by_deck.get(r["deck"])
+            if d and d["kind"] == "lecture":
+                d.setdefault("lessons", []).append(
+                    dict(json.loads(r["body"]), id=r["id"], provider=r["provider"])
+                )
+        for r in db.execute(
+            """SELECT t.deck,count(*) AS total,
+                  sum(json_extract(t.body,'$.issues')) AS issues
+                  FROM studio_translations t JOIN decks d ON d.id=t.deck
+                  WHERE d.course=? AND d.archived=0 GROUP BY t.deck""",
+            (course,),
+        ):
+            if r["deck"] in by_deck:
+                by_deck[r["deck"]]["translation"] = dict(total=r["total"], issues=r["issues"])
+    return book
+
+
+def _check_deck(db, course, did):
+    row = db.execute(
+        """SELECT d.* FROM decks d JOIN courses c ON c.id=d.course
+                WHERE d.id=? AND d.course=? AND d.archived=0 AND c.archived=0""",
+        (did, course),
+    ).fetchone()
+    if not row:
+        raise ValueError("课件已归档或不在当前课程。")
+    return row
+
+
+def translation_pages(course, did):
+    with database() as db:
+        row = _check_deck(db, course, did)
+        pages = [
+            dict(json.loads(r["body"]), provider=r["provider"])
+            for r in db.execute(
+                "SELECT body,provider FROM studio_translations WHERE deck=? ORDER BY n", (did,)
+            )
+        ]
+    return dict(title=row["title"], count=row["count"], pages=pages)
+
+
+def hide(course, ident, hidden):
+    with database() as db:
+        r = db.execute("SELECT deck FROM studio_lessons WHERE id=?", (ident,)).fetchone()
+        if not r:
+            raise ValueError("找不到这节精讲。")
+        _check_deck(db, course, r[0])
+        db.execute("UPDATE studio_lessons SET hidden=? WHERE id=?", (int(hidden), ident))
+
+
+def save_lesson(course, did, provider, spec, lesson):
+    with database() as db:
+        _check_deck(db, course, did)
+        row = db.execute(
+            """INSERT INTO studio_lessons(id,deck,anchor,provider,spec,body)
+                     VALUES (?,?,?,?,?,?) ON CONFLICT(deck,spec) DO UPDATE SET
+                     body=excluded.body,hidden=0,anchor=excluded.anchor RETURNING id""",
+            (uid(), did, lesson["start"], provider, spec, dumps(lesson)),
+        ).fetchone()
+    return row[0]
+
+
+def stamp(course):
+    with database() as db:
+        return atlas_store._stamp(db, course, True)
+
+
+def _identity(config):
+    return providers.identity(config) if config is not None else ["offline", translation.VERSION]
+
+
+def _batches(items, offline):
+    batch = []
+    size = 0
+    for item in items:
+        length = len(item[1])
+        if batch and (len(batch) >= (64 if offline else 45) or (not offline and size + length > 3100)):
+            yield batch
+            batch = []
+            size = 0
+        batch.append(item)
+        size += length
+    if batch:
+        yield batch
+
+
+@dataclass
+class TranslationPlan:
+    course: str
+    identity: list
+    provider: str
+    documents: dict = field(default_factory=dict)
+    known: dict = field(default_factory=dict)
+    pending: list = field(default_factory=list)
+    repair: bool = False
+    editions: dict = field(default_factory=dict)
+
+    @property
+    def engine(self):
+        return dumps([translation.VERSION, self.identity])
+
+    def prepare(self, decks, glossary, *, repair=False):
+        offline = self.provider == "offline"
+        self.repair = repair
+        if offline and repair:
+            raise ValueError("定向重译需选择 AI 连接。")
+        rules = translation.Rules(glossary, not offline)
+        fresh = {}
+        details = []
+        with database() as db:
+            memory = {
+                r["prompt"]: (r["result"], r["flag"])
+                for r in db.execute(
+                    "SELECT prompt,result,flag FROM studio_memory WHERE course=? AND engine=?",
+                    (self.course, self.engine),
+                )
+            }
+        for deck in decks:
+            did = deck["id"]
+            with database() as db:
+                self.editions[did] = _edition(db, did)
+            if repair:
+                pages = translation_pages(self.course, did)["pages"]
+                if len(pages) != deck["count"]:
+                    raise ValueError("请先完成一次全文翻译，再选择只重译待核句段。")
+            else:
+                pages = translation.read_deck(deck)
+            used = repeat = direct = retained = 0
+            unread = []
+            for page in pages:
+                if repair:
+                    page["mixed"] = True
+                    page.pop("provider", None)
+                page_changed = False
+                if not any(x["type"] == "text" for x in page["parts"]):
+                    unread.append(page["n"])
+                for part in page["parts"]:
+                    if part["type"] != "text":
+                        continue
+                    if repair:
+                        if not part.get("flag"):
+                            retained += 1
+                            continue
+                        # Only send original source, never existing machine prose.
+                        for k in ("zh", "method", "flag"):
+                            part.pop(k, None)
+                        page_changed = True
+                    text = part["en"]
+                    template, values, value = rules.prepare(text)
+                    if value:
+                        part.update(zh=value, method="glossary" if text != value else "keep")
+                        direct += 1
+                        continue
+                    key = dumps([text, template, values])
+                    part["key"] = key
+                    if key in memory:
+                        self.known[key] = memory[key]
+                        used += 1
+                    elif key in fresh:
+                        repeat += 1
+                    else:
+                        fresh[key] = (key, template, values)
+                if repair and page_changed:
+                    self.documents.setdefault(did, []).append(page)
+            if not repair:
+                self.documents[did] = pages
+            details.append(
+                dict(
+                    deck=did,
+                    pages=len(pages),
+                    memory=used,
+                    repeat=repeat,
+                    direct=direct,
+                    unread=unread,
+                    retained=retained,
+                    updates=len(self.documents.get(did, [])),
+                )
+            )
+        self.pending = list(_batches(fresh.values(), offline))
+        return dict(
+            documents=details,
+            repair=repair,
+            unique=len(fresh),
+            calls=0 if offline else len(self.pending),
+            batches=len(self.pending),
+            chars=sum(len(v[1]) for v in fresh.values()),
+        )
+
+    def flush(self):
+        """Materialize only complete pages; never replace good work by half a page."""
+        records = []
+        for did, pages in self.documents.items():
+            wait = []
+            for p in pages:
+                if any("key" in x and x["key"] not in self.known for x in p["parts"]):
+                    wait.append(p)
+                    continue
+                missing = True
+                issues = 0
+                for x in p["parts"]:
+                    if key := x.pop("key", None):
+                        zh, flag = self.known[key]
+                        if zh:
+                            x["zh"] = zh
+                        if flag:
+                            x["flag"] = flag
+                    if x.get("zh") and x["zh"] != x["en"]:
+                        missing = False
+                    if x.get("flag") or x.get("broken") or x.get("ocr"):
+                        issues += 1
+                p.update(issues=issues + int(missing), noText=missing)
+                records.append((did, p["n"], self.provider, dumps(p)))
+            self.documents[did] = wait
+        if records:
+            with database() as db:
+                for did in {v[0] for v in records}:
+                    _check_deck(db, self.course, did)
+                db.executemany("INSERT OR REPLACE INTO studio_translations VALUES (?,?,?,?)", records)
+        return len(records)
+
+    def check_editions(self):
+        # A second preview may remain open while another tab publishes a better
+        # translation. Never put an older edition back over it.
+        with database() as db:
+            if any(_edition(db, did) != revision for did, revision in self.editions.items()):
+                raise ValueError("译文已经更新，请重新预览。")
+
+    def execute(self, batch, model):
+        if model is None:
+            values = translation.local().translate(batch)
+            mode = "offline"
+        else:
+            prompts = translation.messages([v[1] for v in batch])
+            values, mode = tutor.complete(
+                self.course,
+                model,
+                prompts,
+                scope=("translate", translation.VERSION),
+                schema=translation.SCHEMA,
+                parse=lambda s: translation.validate(s, batch),
+            )
+        with database() as db:
+            for item, (text, flag) in zip(batch, values, strict=True):
+                self.known[item[0]] = (text, flag)
+                db.execute(
+                    "INSERT OR REPLACE INTO studio_memory VALUES (?,?,?,?,?)",
+                    (self.course, self.engine, item[0], text, flag),
+                )
+        return mode
+
+
+def _edition(db, did):
+    return db.execute("SELECT max(rowid) FROM studio_translations WHERE deck=?", (did,)).fetchone()[0]
+
+
+@dataclass
+class Plan:
+    course: str
+    what: str
+    identity: list
+    version: str
+    provider: str
+    token: str = field(default_factory=uid)
+    time: float = field(default_factory=time.monotonic)
+    packets: dict = field(default_factory=dict)
+    translation: TranslationPlan | None = None
+
+    def preview(self, decks, body):
+        result = dict(token=self.token, what=self.what, provider=self.provider)
+        if self.what == "translate":
+            self.translation = TranslationPlan(self.course, self.identity, self.provider)
+            result.update(
+                self.translation.prepare(decks, body.get("glossary", ""), repair=bool(body.get("repair")))
+            )
+            return result
+        overview = {d["id"]: d for d in atlas_store.load(self.course)["decks"]}
+        images = bool(body.get("images"))
+        if images and self.provider == "mcp":
+            raise ValueError("MCP 连接只支持文字。")
+        with database() as db:
+            saved = {
+                (r["deck"], r["spec"]): dict(id=r["id"], hidden=bool(r["hidden"]))
+                for r in db.execute(
+                    """SELECT s.id,s.deck,s.spec,s.hidden FROM studio_lessons s JOIN decks d
+                 ON d.id=s.deck WHERE d.course=?""",
+                    (self.course,),
+                )
+            }
+        tasks = []
+        excluded = {}
+        target = body.get("target") or {}
+        for d in decks:
+            did = d["id"]
+            if did not in overview:
+                raise ValueError("精讲只处理课程课件。")
+            packets, excluded[did] = studio_plan.plan(
+                d,
+                overview[did],
+                body.get("depth", "balanced"),
+                images,
+                focus_page=target.get("n") if target.get("deck") == did else None,
+            )
+            for packet in packets:
+                key = uid()
+                spec = dumps([lessons.VERSION, self.identity, packet["material"]])
+                packet.update(spec=spec, saved=saved.get((did, spec)))
+                self.packets[key] = packet
+                data = {k: v for k, v in packet.items() if k not in ("spec", "material", "evidence")}
+                tasks.append(dict(data, key=key))
+        result.update(
+            tasks=tasks, excluded=excluded, calls=sum(1 for p in tasks if p["eligible"] and not p["saved"])
+        )
+        return result
+
+    def peek(self, key):
+        if self.translation:
+            i = int(key)
+            if not 0 <= i < len(self.translation.pending):
+                raise ValueError("没有这批译文。")
+            return dict(messages=translation.messages([v[1] for v in self.translation.pending[i]]))
+        return dict(messages=lessons.messages(self.packets[key]))
+
+    def validate(self, keys, model):
+        if _identity(model) != self.identity:
+            raise ValueError("连接已改变，请重新预览。")
+        if self.version != stamp(self.course):
+            raise ValueError("课程已改变，请重新预览。")
+        if self.translation:
+            if model is None and self.translation.pending and not translation.available():
+                raise ValueError("请先安装离线译包，或选择 AI 翻译后重新预览。")
+            self.translation.check_editions()
+            if self.translation.repair and not self.translation.documents:
+                raise ValueError("当前没有可重译的待核句段。")
+            return len(self.translation.pending)
+        if (
+            not keys
+            or len(set(keys)) != len(keys)
+            or not all(k in self.packets and self.packets[k]["eligible"] for k in keys)
+        ):
+            raise ValueError("请选择有效的讲解小节。")
+        return len(keys)
+
+    def write(self, key, model):
+        p = self.packets[key]
+        did = p["deck"]
+        if p["saved"]:
+            hide(self.course, p["saved"]["id"], False)
+            return p["saved"]["id"], "reuse"
+        images = [page_png(ASSETS / did, n) for n in p["figures"]]
+        lesson, mode = tutor.complete(
+            self.course,
+            model,
+            lessons.messages(p),
+            scope=("lesson", lessons.VERSION, did, p["figures"]),
+            attach=images,
+            parse=lambda s: lessons.validate(s, p),
+            schema=lessons.SCHEMA,
+        )
+        return save_lesson(self.course, did, self.provider, p["spec"], lesson), mode
+
+
+def _persist(info, *, create=False):
+    args = (info["status"], dumps(info), info["id"])
+    with database() as db:
+        if create:
+            db.execute(
+                "INSERT INTO studio_jobs(status,info,id,course) VALUES (?,?,?,?)", (*args, info["course"])
+            )
+        else:
+            db.execute("UPDATE studio_jobs SET status=?,info=? WHERE id=?", args)
+
+
+def history(course):
+    with database() as db:
+        stamp_value = atlas_store._stamp(db, course, True)
+        jobs = [
+            json.loads(r[0])
+            for r in db.execute(
+                "SELECT info FROM studio_jobs WHERE course=? ORDER BY rowid DESC LIMIT 15", (course,)
+            )
+        ]
+        hidden = [
+            dict(r)
+            for r in db.execute(
+                """SELECT s.id,s.deck,json_extract(s.body,'$.title') AS title
+                  FROM studio_lessons s JOIN decks d ON d.id=s.deck WHERE d.course=? AND d.archived=0
+                  AND s.hidden=1 ORDER BY s.rowid DESC""",
+                (course,),
+            )
+        ]
+    return dict(
+        jobs=jobs, hidden=hidden, available=translation.available(), usage=tutor.usage(), revision=stamp_value
+    )
+
+
+class Studio:
+    def __init__(self):
+        self.plans = {}
+        self.guard = threading.RLock()
+        self.queue = Queue()
+        self.events = {}
+        self.shutdown = threading.Event()
+        self.worker = threading.Thread(target=self._loop, name="lecture-writer", daemon=True)
+
+    def start(self):
+        with database() as db:
+            db.execute("""UPDATE studio_jobs SET status='stopped',
+                       info=json_set(info,'$.status','stopped','$.message','服务已重启。重新预览即可接着处理。')
+                       WHERE status IN ('queued','running','stopping')""")
+        self.worker.start()
+
+    def stop(self):
+        self.shutdown.set()
+        with self.guard:
+            for event in self.events.values():
+                event.set()
+        self.worker.join(timeout=2)
+
+    def preview(self, course, body):
+        version = stamp(course)
+        what = body.get("what")
+        model = body.get("model")
+        if what not in ("lessons", "translate") or what == "lessons" and not model:
+            raise ValueError("请选择生成方式和模型。")
+        book = json.loads(store.snapshot(course))
+        by_id = {d["id"]: d for d in book["decks"] if not d["sourceCode"]}
+        selection = list(dict.fromkeys(body["decks"]))
+        if not selection or any(key not in by_id for key in selection):
+            raise ValueError("请先选择此课程的资料。")
+        selected = [by_id[k] for k in selection]
+        if (
+            model is not None
+            and what == "translate"
+            and any(d["kind"] in {"homework", "lab"} for d in selected)
+        ):
+            raise ValueError("作业和实验只支持离线翻译。")
+        plan = Plan(
+            course,
+            what,
+            _identity(model),
+            version,
+            model.get("provider", "api") if model is not None else "offline",
+        )
+        result = plan.preview(selected, body)
+        with self.guard:
+            self.plans = {k: p for k, p in self.plans.items() if time.monotonic() - p.time < 1800}
+            while len(self.plans) >= 8:
+                self.plans.pop(next(iter(self.plans)))
+            self.plans[plan.token] = plan
+        return result
+
+    def get(self, course, token):
+        with self.guard:
+            plan = self.plans.get(token)
+            if plan is None or plan.course != course or time.monotonic() - plan.time > 1800:
+                raise ValueError("预览已失效，请重新查看范围。")
+            return plan
+
+    def submit(self, course, body):
+        with self.guard:
+            plan = self.get(course, body["token"])
+            keys = body.get("keys", [])
+            model = body.get("model")
+            total = plan.validate(keys, model)
+            limit = body.get("limit")
+            if limit is not None:
+                if not plan.translation or model is None or type(limit) is not int or not 1 <= limit <= total:
+                    raise ValueError("请选择预览范围内的翻译批次。")
+                total = limit
+            if any(cid == course for cid, _ in self.events):
+                raise ValueError("这门课已有任务在进行。可在后台进度中暂停。")
+            ident = uid()
+            info = dict(
+                id=ident,
+                course=course,
+                what=plan.what,
+                provider=plan.provider,
+                status="queued",
+                current=0,
+                total=total,
+                finished=0,
+                models=0,
+                hits=0,
+                errors=[],
+                message="等待处理",
+                lessons=[],
+            )
+            event = threading.Event()
+            _persist(info, create=True)
+            self.events[course, ident] = event
+            del self.plans[plan.token]
+            self.queue.put((plan, keys, model, info, event))
+            return dict(id=ident)
+
+    def cancel(self, course, ident):
+        with self.guard:
+            event = self.events.get((course, ident))
+            if event:
+                event.set()
+        return dict(ok=True)
+
+    def _loop(self):
+        while not self.shutdown.is_set():
+            try:
+                job = self.queue.get(timeout=0.4)
+            except Empty:
+                continue
+            try:
+                self._execute(*job)
+            finally:
+                with self.guard:
+                    self.events.pop((job[0].course, job[3]["id"]), None)
+                self.queue.task_done()
+                del job
+
+    def _execute(self, plan, keys, model, info, event):
+        tr = plan.translation
+        try:
+            info.update(status="running", message="准备原页")
+            _persist(info)
+            if tr and not event.is_set():
+                if stamp(plan.course) != plan.version:
+                    raise ValueError("课程资料已经改变，请重新预览。")
+                info["finished"] += tr.flush()
+            for i, item in enumerate(tr.pending[: info["total"]] if tr else keys):
+                if event.is_set():
+                    break
+                if stamp(plan.course) != plan.version:
+                    raise ValueError("课程或页面分类已改变，任务暂停。请重新预览。")
+                info["message"] = f"翻译第 {i + 1} 批" if tr else plan.packets[item]["title"]
+                _persist(info)
+                try:
+                    if tr:
+                        mode = tr.execute(item, model)
+                        info["finished"] += tr.flush()
+                    else:
+                        ident, mode = plan.write(item, model)
+                        info["lessons"].append(ident)
+                        info["finished"] += 1
+                    if mode == "model":
+                        info["models"] += 1
+                    if mode in ("cache", "reuse"):
+                        info["hits"] += 1
+                except lessons.BadOutput as exc:
+                    # A bad section doesn't replace the reader or trigger
+                    # another paid attempt. Stop on systematic bad responses.
+                    info["errors"].append(dict(index=i + 1, title=info["message"], message=str(exc)))
+                    if len(info["errors"]) >= 2 and info["errors"][-2]["index"] == i:
+                        raise ValueError("连续两组结果未通过核对，已暂停以节省额度。") from exc
+                info["current"] = i + 1
+                _persist(info)
+            if event.is_set():
+                info.update(status="stopped", message="已暂停。重新预览即可复用完成的部分。")
+            elif info["errors"]:
+                info.update(status="partial", message="部分内容未通过核对，可以单独重试。")
+            elif tr and info["total"] < len(tr.pending):
+                info.update(status="stopped", message="本次选择的批次已完成。重新预览可从未译段落继续。")
+            else:
+                info.update(status="done", message="完成")
+        except ValueError as exc:
+            info.update(status="failed", message=str(exc))
+        except Exception:
+            # No exception body, request headers or tool output in job history.
+            info.update(
+                status="failed", message="本机处理失败，请检查模型文件和可用空间。已完成的部分仍可使用。"
+            )
+        finally:
+            _persist(info)
