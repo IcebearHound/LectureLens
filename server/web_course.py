@@ -55,15 +55,18 @@ def build():
             raise ValueError(f"重复补讲：{key}")
         changes[key] = [title, body, question, answer]
     for code, span, index, *fields in rows(MATERIALS / "compiler-notes.tsv"):
-        key = code + ":" + span.split("-")[0]
+        # Keep shared links stable when the notes in a lesson are reordered.
+        anchor = span.split("-")[0]
+        key = code + ":" + anchor
         title, body, question, answer = changes.pop(key, fields)
         # The standalone note on renumbering instructions belongs with basic blocks.
         number = 1 if key == "08:45" else int(index)
         if not 1 <= number <= len(chapters[code]["guides"]):
             raise ValueError(f"补讲没有对应的主题：{key}")
-        chapters[code]["guides"][number - 1]["extras"].append(
-            dict(title=title, body=body, question=question, answer=answer)
-        )
+        extras = chapters[code]["guides"][number - 1]["extras"]
+        if not anchor.isdecimal() or any(e["anchor"] == anchor for e in extras):
+            raise ValueError(f"补讲链接无效或重复：{key}")
+        extras.append(dict(anchor=anchor, title=title, body=body, question=question, answer=answer))
     if changes:
         raise ValueError(f"找不到原主题：{list(changes)}")
     for chapter in chapters.values():

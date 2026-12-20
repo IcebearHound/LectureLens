@@ -14,6 +14,7 @@ import {
   FlaskConical,
   History,
   Layers,
+  Link2,
   List,
   MonitorDown,
   NotebookPen,
@@ -27,11 +28,13 @@ import { TeachingContext, pad, useTeaching, type Activity, type Study } from '..
 import { Checkpoint, LessonSurface } from '../src/Teaching'
 import {
   CatalogContext,
+  address,
   builtIn,
   catalog,
   chapterLabel,
   pinKey,
   repo,
+  resolveReading,
   useCatalog,
   type Item,
   type Jump,
@@ -80,6 +83,7 @@ function initial(key: string): Study {
 
 function Extras({ current }: { current: Item }) {
   const extras = current.guide.extras
+  const { notice } = useTeaching()
   if (!extras.length) return null
   return (
     <section className="web-extras raw-extras">
@@ -88,10 +92,30 @@ function Extras({ current }: { current: Item }) {
         再想一步 <small>{extras.length}</small>
       </h3>
       {extras.map((e) => (
-        <details key={e.title}>
+        <details key={e.anchor} id={'note-' + e.anchor}>
           <summary>
             <ChevronRight size={16} />
-            {e.title}
+            <span>{e.title}</span>
+            <a
+              className="extra-link"
+              title="复制补讲链接"
+              aria-label={'复制补讲链接：' + e.title}
+              href={address({ item: current, extra: e })}
+              onClick={async (event) => {
+                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                const url = event.currentTarget.href
+                try {
+                  await navigator.clipboard.writeText(url)
+                  notice('已复制这条补讲的链接')
+                } catch {
+                  window.location.href = url
+                  notice('请复制地址栏里的补讲链接')
+                }
+              }}
+            >
+              <Link2 size={16} />
+            </a>
           </summary>
           <p>
             <Marked text={e.body} />
@@ -215,8 +239,9 @@ function Reader() {
   const [state, update] = useState(() => initial(storage))
   const [stored, ok] = useState(true)
   const find = () =>
-    paths.get(location.hash.slice(2)) || (!location.hash && paths.get(String(state.position))) || items[0]
-  const [current, move] = useState(find)
+    resolveReading(paths, location.hash ? location.hash.slice(2) : String(state.position || ''), items[0])
+  const [reading, move] = useState(find)
+  const { item: current, extra } = reading
   const [sheet, open] = useState<Sheet>('study')
   const [mobile, setMobile] = useState(mobileQuery.matches)
   const [left, outline] = useState(true)
@@ -234,15 +259,14 @@ function Reader() {
   }
   const { guide, chapter, index, place } = current
   const close = () => open('study')
-  const jump: Jump = (item, highlight) => {
+  const jump: Jump = (item, highlight, extra) => {
     if (!item) return
-    const hash = '#/' + item.path
+    const hash = address({ item, extra })
     if (hash !== location.hash) window.history.pushState(null, '', hash)
-    move(item)
+    move({ item, extra })
     setTrail(highlight ? [highlight] : [])
     close()
     if (highlight) choose('terms')
-    if (main.current) main.current.scrollTop = 0
   }
   const side = (name: 'terms' | 'notes') => {
     choose(name)
@@ -281,15 +305,27 @@ function Reader() {
     return () => mobileQuery.removeEventListener('change', resize)
   }, [])
   useLayoutEffect(() => {
-    document.title = guide.title + ' · ' + course.name + ' | LectureLens'
-    if (location.hash !== '#/' + current.path) window.history.replaceState(null, '', '#/' + current.path)
-    if (main.current) main.current.scrollTop = 0
-  }, [current, course, guide])
+    document.title = (extra?.title || guide.title) + ' · ' + course.name + ' | LectureLens'
+    const hash = address(reading)
+    if (location.hash !== hash) window.history.replaceState(null, '', hash)
+    if (extra) {
+      const section = document.getElementById('note-' + extra.anchor)
+      if (section instanceof HTMLDetailsElement) {
+        section.open = true
+        section.querySelector('summary')?.focus({ preventScroll: true })
+        section.scrollIntoView({ block: 'start' })
+      }
+    } else if (main.current) main.current.scrollTop = 0
+  }, [reading, course, guide, extra])
   useLayoutEffect(() => {
     document.querySelector('.side-scroll .active')?.scrollIntoView({ block: 'nearest' })
   }, [current, left, sheet])
   useEffect(() => {
-    const follow = () => jump(find())
+    const follow = () => {
+      move(find())
+      setTrail([])
+      close()
+    }
     const key = (e: KeyboardEvent) => {
       if (sheet !== 'study' || e.isComposing || e.defaultPrevented) return
       const c = e.key.toLowerCase()

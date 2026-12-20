@@ -249,8 +249,17 @@ try {
   assert.equal(goals.items.length, 3)
   const queue = await read('review_queue')
   assert.equal(queue.total, overview.stats.pending + overview.stats.cautions)
+  const cautions = [...queue.items]
+  while (cautions.length < queue.total) {
+    const next = await read('review_queue', { offset: cautions.length })
+    assert.equal(next.offset, cautions.length)
+    assert(next.items.length > 0)
+    cautions.push(...next.items)
+  }
+  assert.equal(cautions.length, queue.total)
+  assert.equal(new Set(cautions.map((row) => row.link)).size, queue.total)
   assert(
-    queue.items.some((row) => row.deck === 'compiler-03' && row.page === 106 && row.caution.includes('S₀')),
+    cautions.some((row) => row.deck === 'compiler-03' && row.page === 106 && row.caution.includes('S₀')),
   )
   await read('read_page', { deck: 'compiler-01', n: 2 }, true)
   await read('read_page', { deck: 'compiler-03', n: 9999 }, true)

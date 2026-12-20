@@ -98,6 +98,7 @@
 .web-extras > details {
   border-top: 1px solid var(--line);
   padding: 8px 0;
+  scroll-margin-top: 18px;
 }
 .web-extras > details:last-child {
   padding-bottom: 0;
@@ -118,8 +119,22 @@
 .web-extras > details > summary:hover {
   color: var(--accent-ink);
 }
-.web-extras > details[open] > summary svg {
+.web-extras > details[open] > summary > svg {
   transform: rotate(90deg);
+}
+.extra-link {
+  display: inline-grid;
+  place-items: center;
+  margin: -6px 0 -6px auto;
+  flex: 0 0 34px;
+  height: 34px;
+  color: var(--dim);
+  border-radius: 8px;
+}
+.extra-link:hover,
+.extra-link:focus-visible {
+  color: var(--accent-ink);
+  background: var(--light);
 }
 .web-extras > details > p {
   margin: 6px 0 14px 25px;

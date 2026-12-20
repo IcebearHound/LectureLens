@@ -31,6 +31,9 @@ class PublicEdition(unittest.TestCase):
         self.assertEqual(len(course["terms"]), 315)
         self.assertEqual(sum(len(g["extras"]) for g in lessons), 229)
         for guide in lessons:
+            anchors = [note["anchor"] for note in guide["extras"]]
+            self.assertEqual(len(anchors), len(set(anchors)))
+            self.assertTrue(all(n.isdecimal() for n in anchors))
             quiz = guide["quiz"]
             self.assertEqual(len(set(quiz["options"])), 3)
             self.assertIn(quiz["answer"], range(3))
@@ -40,7 +43,7 @@ class PublicEdition(unittest.TestCase):
         body = json.dumps(course, ensure_ascii=False)
         self.assertNotRegex(
             body,
-            r"(?i)(?:\.(?:docx?|pptx?|pdf|sqlite)\b|[A-Z]:[\\/]|@[a-z0-9.-]+\.[a-z]{2,}|/api/|(?:原稿|第\s*\d+\s*页|必考))",
+            r"(?i)(?:\.(?:docx?|pptx?|pdf|sqlite)\b|[A-Z]:[\\/]|@[a-z0-9.-]+\.[a-z]{2,}|/api/|(?:原稿|原页|第\s*\d+\s*页|必考))",
         )
         self.assertNotIn("作业", body)
         self.assertNotIn("provider", body)

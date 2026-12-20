@@ -23,7 +23,17 @@ import { Blank, Marked, Modal } from '../src/common'
 import { download, useTeaching, type Activity } from '../src/model'
 import { norm, termMatch } from '../src/termTokens'
 import { paths as routes } from '../src/practice/Paths'
-import { chapterLabel, noteKey, starKey, pinKey, useCatalog, type Item, type Jump } from './catalog'
+import {
+  address,
+  chapterLabel,
+  noteKey,
+  searchPassages,
+  starKey,
+  pinKey,
+  useCatalog,
+  type Item,
+  type Jump,
+} from './catalog'
 
 type ListProps = { current: Item; jump: Jump }
 type Close = { close: () => void }
@@ -240,7 +250,7 @@ export function Finder({
   glossary,
   select,
 }: { glossary: boolean; select: (name: string) => void; jump: Jump } & Close) {
-  const { items, course } = useCatalog()
+  const { passages, course } = useCatalog()
   const { state } = useTeaching()
   const [input, change] = useState('')
   const [only, set] = useState(false)
@@ -249,7 +259,7 @@ export function Finder({
     (t) =>
       (!only || state[starKey(t.name)]) && (!query || termMatch(t, query) || norm(t.meaning).includes(query)),
   )
-  const matches = glossary ? [] : items.filter((it) => !query || it.search.includes(query))
+  const matches = glossary ? [] : searchPassages(passages, query)
   const [view, show] = useState<'lessons' | 'words'>(glossary ? 'words' : 'lessons')
   const exact =
     query && words.some((t) => [t.name, t.en, ...t.aliases].some((label) => norm(label) === query))
@@ -277,6 +287,8 @@ export function Finder({
             placeholder={glossary ? '搜索中文名、别名、英文或释义' : '搜索主题、推演、补讲和术语'}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.key !== 'Enter') return
+              // The selected passage moves focus to a summary. Don't toggle it shut with this Enter.
+              e.preventDefault()
               if (terms && words.length)
                 select(
                   (exact
@@ -284,7 +296,7 @@ export function Finder({
                     : undefined
                   )?.name || words[0].name,
                 )
-              else if (matches.length) jump(matches[0])
+              else if (matches.length) jump(matches[0].item, undefined, matches[0].extra)
             }}
           />
         </div>
@@ -342,15 +354,16 @@ export function Finder({
           )
         ) : (
           matches.map((t) => (
-            <button key={t.id} onClick={() => jump(t)}>
+            <button key={address(t)} onClick={() => jump(t.item, undefined, t.extra)}>
               <span>
                 <small>
-                  {chapterLabel(t.chapter)} · {t.chapter.title}
+                  {chapterLabel(t.item.chapter)} · {t.extra ? '补讲' : t.item.chapter.title}
                 </small>
-                <b>{t.guide.title}</b>
+                <b>{t.title}</b>
                 <p>
-                  {t.guide.extras.find((e) => query && norm(e.title).includes(query))?.title ||
-                    t.guide.summary}
+                  {t.extra && !norm(t.text).includes(query) && norm(t.extra.question).includes(query)
+                    ? t.extra.question
+                    : t.text}
                 </p>
               </span>
               <ChevronRight size={16} />

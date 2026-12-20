@@ -4,7 +4,7 @@ import { placeKey, type Guide, type Term, type Place } from '../src/model'
 import { norm } from '../src/termTokens'
 
 export const repo = 'https://github.com/IcebearHound/LectureLens'
-export type Extra = { title: string; body: string; question: string; answer: string }
+export type Extra = { anchor: string; title: string; body: string; question: string; answer: string }
 export type LessonGuide = Guide & { extras: Extra[] }
 export type Chapter = { code: string; title: string; guides: LessonGuide[] }
 export type Course = { id: string; name: string; chapters: Chapter[]; terms: Term[] }
@@ -17,29 +17,47 @@ export type Item = {
   index: number
   search: string
 }
-export type Jump = (item: Item, highlight?: string) => void
+export type Reading = { item: Item; extra?: Extra }
+export type Jump = (item: Item, highlight?: string, extra?: Extra) => void
+export const address = ({ item, extra }: Reading) => '#/' + item.path + (extra ? '/note/' + extra.anchor : '')
+export function resolveReading(paths: Map<string, Item>, path: string, fallback: Item): Reading {
+  const [base, anchor] = path.split('/note/')
+  const item = paths.get(base)
+  if (!item) return { item: fallback }
+  return { item, extra: item.guide.extras.find((e) => e.anchor === anchor) }
+}
+type Passage = Reading & { title: string; text: string; search: string }
+
+export function searchPassages(passages: Passage[], query: string) {
+  if (!query) return passages.filter((p) => !p.extra)
+  const rank = (p: Passage) => {
+    const title = norm(p.title)
+    return title === query ? 0 : title.includes(query) ? 1 : 2
+  }
+  return passages.filter((p) => p.search.includes(query)).sort((a, b) => rank(a) - rank(b))
+}
 export const builtIn: Course = { ...data, id: 'compiler', name: '编译原理' }
 export function catalog(course: Course) {
   const terms = new Map(course.terms.map((t) => [t.name, t]))
   const groups = new Map<string, Item[]>()
   const items: Item[] = []
+  const passages: Passage[] = []
   const paths = new Map<string, Item>()
   for (const chapter of course.chapters) {
     const { code, guides } = chapter
     const group: Item[] = []
     for (const [i, guide] of guides.entries()) {
       const place: Place = { deck: code, mode: 'guide', n: i + 1 }
-      const search = norm(
-        [
-          guide.title,
-          guide.section,
-          guide.summary,
-          ...guide.terms,
-          ...guide.steps.flat(),
-          guide.tip,
-          ...guide.extras.flatMap((e) => [e.title, e.body, e.question, e.answer]),
-        ].join('\n'),
-      )
+      const content = [
+        guide.title,
+        guide.section,
+        guide.summary,
+        ...guide.terms,
+        ...guide.steps.flat(),
+        guide.tip,
+      ]
+      const main = content.map(norm).join('\n')
+      const notes = guide.extras.map((e) => [e.title, e.body, e.question, e.answer].map(norm).join('\n'))
       const row = {
         guide,
         chapter,
@@ -47,8 +65,12 @@ export function catalog(course: Course) {
         id: placeKey(place),
         path: code + '/' + (i + 1),
         index: items.length,
-        search,
+        search: [main, ...notes].join('\n'),
       }
+      passages.push({ item: row, title: guide.title, text: guide.summary, search: main })
+      guide.extras.forEach((extra, j) => {
+        passages.push({ item: row, extra, title: extra.title, text: extra.body, search: notes[j] })
+      })
       group.push(row)
       items.push(row)
       paths.set(row.path, row)
@@ -72,7 +94,7 @@ export function catalog(course: Course) {
     }
     links.set(t.name, refs)
   }
-  return { course, items, paths, groups, terms, links }
+  return { course, items, passages, paths, groups, terms, links }
 }
 type Catalog = ReturnType<typeof catalog>
 export const CatalogContext = createContext<Catalog | null>(null)

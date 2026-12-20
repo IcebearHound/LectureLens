@@ -168,7 +168,9 @@ function Reasoning({ unit }: { unit: Article }) {
             <div className="logic-prose">
               <h3>
                 <i>{at + 1}</i>
-                <Prose text={step.title} terms={false} />
+                <span>
+                  <Prose text={step.title} terms={false} />
+                </span>
               </h3>
               <p>
                 <Prose text={step.body} />

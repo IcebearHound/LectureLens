@@ -75,6 +75,32 @@ def verify(base, output=None, sweep=False):
         button("已收藏").click()
         expect(element(".web-list>button")).to_have_count(1)
         page.keyboard.press("Escape")
+        page.keyboard.press("Control+k")
+        field.fill("一轮分组为什么不够")
+        expect(element(".web-list>button").first).to_contain_text("补讲")
+        field.press("Enter")
+        linked = base + "#/03/7/note/71"
+        expect(page).to_have_url(linked)
+        note_section = element(".web-extras > details#note-71")
+        expect(note_section.locator(":scope > summary")).to_be_in_viewport()
+        expect(note_section.locator(":scope > p")).to_be_in_viewport(ratio=0.95)
+        expect(note_section.locator(".think p")).not_to_be_visible()
+        expect(note_section.locator("a")).to_have_attribute("href", "#/03/7/note/71")
+        shot("supplement")
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=base)
+        note_section.locator("a").click()
+        expect(element(".toast")).to_contain_text("已复制")
+        assert page.evaluate("navigator.clipboard.readText()") == linked
+        page.go_back()
+        expect(element(".quiz-result")).to_contain_text("答对了")
+        page.go_forward()
+        expect(note_section.locator(":scope > p")).to_be_visible()
+        page.reload(wait_until="domcontentloaded")
+        expect(note_section.locator(":scope > summary")).to_be_in_viewport()
+        expect(note_section.locator(":scope > p")).to_be_in_viewport(ratio=0.95)
+        page.goto(base + "#/03/7/note/99999")
+        expect(page).to_have_url(base + "#/03/7")
+        expect(element(".lesson h1")).to_be_in_viewport()
         page.goto(base + "#/03/6")
         expect(element(".lesson h1")).to_contain_text("子集")
         shot("subset")
@@ -90,6 +116,15 @@ def verify(base, output=None, sweep=False):
         element(".scene-captions button").last.click()
         expect(element("dialog .term-title h2")).to_have_text("目标程序")
         page.keyboard.press("Escape")
+        button("搜索课程").click()
+        field.fill("底数变成")
+        element(".web-list>button").first.click()
+        expect(page).to_have_url(base + "#/02/8/note/62")
+        power = element("#note-62")
+        expect(power.locator(":scope > p")).to_be_in_viewport()
+        power.locator(".think summary").click()
+        expect(power.locator(".think p")).to_contain_text("512")
+        shot("phone-note")
         button("课程目录").click()
         element("dialog .chapter-row").nth(3).click()
         element("dialog .sections button").first.click()
@@ -113,7 +148,7 @@ def verify(base, output=None, sweep=False):
     print(
         "PASS:",
         base,
-        "study, terms, records, export, review, steps, worker, mobile navigation, project paths",
+        "study, terms, linked supplements, history, export, review, steps, worker, mobile navigation, project paths",
     )
 
 

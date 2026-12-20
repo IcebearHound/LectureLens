@@ -142,7 +142,7 @@ def studio_story():
         bridge="先想清楚访问的是哪个地址，再看数据是否已经在更近的地方。",
         takeaway="命中取决于所需副本仍然有效，地址存在并不保证命中。",
         kind="trace",
-        figure=dict(page=3, caption="先找副本，再看这一页问的缓存命中。"),
+        figure=dict(page=3, caption="先找高速缓存中的副本，再看能否命中。"),
         steps=[
             dict(
                 title="确认地址",
@@ -171,7 +171,7 @@ def studio_story():
         ],
         example=dict(
             given="容量为一页，依次读甲、乙、甲。",
-            work=["读甲后留下甲。", "读乙时替换甲。"],
+            work=["读甲后留下甲。", "读乙时需要放入新的副本，因为只能保存一页，所以用乙替换甲。"],
             result="再读甲时没有命中。",
         ),
         terms=[
