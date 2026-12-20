@@ -7,7 +7,7 @@ import json
 import re
 from typing import Iterable
 
-from . import term_evidence
+from . import term_evidence, term_layout
 from .config import ROOT
 from .expressions import extensions, reading
 from .render import BULLETS, normalize, tidy
@@ -867,7 +867,10 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
         ):
             return
         name = term_evidence.english_name(clean_label(name), explanation)
-        if term_evidence.noise_label(name):
+        if term_evidence.noise_label(name) or (
+            re.fullmatch(r"(?i)(?:an? |the )?(?:function|matrix|set|vector|parameter) [a-z]", name)
+            and re.search(r"[:：].{0,20}[→↦]", explanation)
+        ):
             return
         bilingual = re.fullmatch(r"(.{2,})\(([A-Za-z][A-Za-z.\- ]{1,})\)(?:\s*[A-Z])?", name)
         if bilingual and not alias and re.search("[一-龥]", bilingual[1]):
@@ -981,6 +984,7 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
         for page in deck["raw"]:
             if page["outline"]:
                 continue
+            page = term_layout.teaching_page(page)
             if page.get("passages"):
                 page = dict(page, extensions=extensions(page))
             native = [s for s in _prose(page) if len(s) > 1]
@@ -1092,7 +1096,9 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
                     offer(name, explanation, 3.6, page, deck)
                 for name, alias, explanation, defined in _inline_glosses(native, page):
                     offer(name, explanation, 5 if defined else 3.55, page, deck, alias, defined)
-                for name, alias, explanation in term_evidence.attached_glosses(native, page["title"]):
+                for name, alias, explanation in term_evidence.attached_glosses(
+                    native, page["title"], page.get("imprint", ())
+                ):
                     offer(name, explanation, 4.25, page, deck, alias)
                 for name, explanation in _small_headings(native, page):
                     offer(name, explanation, 3, page, deck)
@@ -1109,7 +1115,14 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
                     for lo, hi, restored, _ in page.get("passages", ())
                 )
                 if not flat_title:
-                    offer(page["title"], " ".join(body[:3]), 3.35 if scan else 3, page, deck, scanned=scan)
+                    offer(
+                        term_layout.subject_title(page),
+                        " ".join(body[:3]),
+                        3.35 if scan else 3,
+                        page,
+                        deck,
+                        scanned=scan,
+                    )
                 # Split a contrast heading only when the body supports both
                 # names independently. Neither name is the other's alias.
                 halves = re.split(r"[和与及、]", clean_label(page["title"]))
@@ -1138,7 +1151,10 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
             # Reading Office math turns adjacent italic variables into ASCII.
             # Only count acronyms actually set as words in the glyph layer.
             for idx, line in enumerate(lines):
-                for term in re.findall(r"(?<![A-Za-z])[A-Z][A-Z0-9\-]{1,12}(?![A-Za-z])", line):
+                for match in re.finditer(r"(?<![A-Za-z])[A-Z][A-Z0-9\-]{1,12}(?![A-Za-z])", line):
+                    term = match[0]
+                    if term_evidence.math_letters(match):
+                        continue
                     if page.get("passages") and idx < len(native) and term not in page["text"]:
                         continue
                     if term in ("II", "III", "IV", "VI", "VII", "VIII") or re.search(r"\bUNIVERSITY\b", line):
@@ -1182,6 +1198,7 @@ def discover(decks: Iterable[dict], existing: list[dict], *, per_lecture=None) -
 # Shared with inline highlights. The left and right contexts are compact,
 # lower-case text, never an instruction or a guessed source-page index.
 _SENSES = {s["key"]: s for s in json.loads((ROOT / "src" / "term-context.json").read_text(encoding="utf-8"))}
+_UPPER = set(json.loads((ROOT / "src" / "term-case.json").read_text(encoding="utf-8")))
 _GROUPS = {
     compact(s["group"]["title"]): tuple(map(compact, s["group"]["members"]))
     for s in _SENSES.values()
@@ -1208,6 +1225,14 @@ class Matcher:
             for alias in [*term["aliases"], term["en"]]:
                 if alias and len(alias) > 1:
                     self.names.setdefault(compact(alias), term["name"])
+        # An upper-case alias such as IS must not link every English "is".
+        # Ordinary acronyms retain case-insensitive matching, as does search.
+        self.strict = {
+            label.lower()
+            for t in terms
+            for label in (t["name"], *t["aliases"], t["en"])
+            if label in _UPPER and self.names[label.lower()] == t["name"]
+        }
         # Some LR formula fonts extract Go(I₀, X) as GoI(0), X.
         if self.names.get("goto") == "GOTO":
             self.names.setdefault("go", "GOTO")
@@ -1224,13 +1249,22 @@ class Matcher:
     def in_text(self, text, context=""):
         """Allow a term like 'LR parser' but not the 'LR' inside 'SLR'."""
         original, breaks = _compact_line(text)
-        return self.matches(original, breaks, compact(context))
+        return self.matches(original, breaks, compact(context), text)
 
-    def matches(self, text, breaks, context=""):
+    def matches(self, text, breaks, context, raw):
+        spelling = None
         for m in self.re.finditer(text):
             token, i, j = m[0], m.start(), m.end()
             if LATIN.match(token[0]) and i and i not in breaks and LATIN.match(text[i - 1]):
                 continue
+            if token in self.strict:
+                if spelling is None:
+                    spelling = SPACES.sub("", normalize(raw))
+                    if len(spelling) != len(text):
+                        # Keep offsets after a casefold expansion such as ß → ss.
+                        spelling = "".join(c * len(c.casefold()) for c in spelling)
+                if not spelling[i:j].isupper():
+                    continue
             if token == "go" and self.names[token] == "GOTO":
                 if re.match(r"\(?i(?:\(|,|\d)", text[j:]):
                     yield i, j, "GOTO"
@@ -1279,8 +1313,9 @@ class Matcher:
         hits = []
         blocks = []
         context = compact(page["section"] + "\n" + page["text"] + "\n" + page.get("ocr", ""))
+        footer = term_layout.footer_rows(page)
         for line_id, (text, boxes, white, block) in enumerate([*page["lines"], *page.get("banner", [])]):
-            if not boxes:
+            if not boxes or line_id in footer:
                 continue
             # Join true continuations, not separate columns or list items.
             if blocks:
@@ -1295,7 +1330,7 @@ class Matcher:
                     and not re.search(r"[；。？！：:]$", prev[0])
                     and (block == prev[3] or last[2] - nxt[0] > 1200)
                 )
-                if not (same_line or wrapped):
+                if prev[4] != line_id - 1 or not (same_line or wrapped):
                     blocks.append([])
             else:
                 blocks.append([])
@@ -1313,7 +1348,8 @@ class Matcher:
                         coords.extend([(row, rect, white)] * len(simple))
                     else:
                         breaks.add(len(coords))
-            for i, j, name in self.matches("".join(plain), breaks, context):
+            raw = "".join(line[0] for line in lines) if self.strict else ""
+            for i, j, name in self.matches("".join(plain), breaks, context, raw):
                 if name not in seen:
                     seen.add(name)
                     term_names.append(name)

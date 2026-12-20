@@ -27,6 +27,10 @@ def lecture_prose(raw):
             for h in heads
         ):
             continue
+        if re.fullmatch(
+            r"(?i)(?:about the )?(?:instructor|lecturer|teaching assistants?)", p["title"]
+        ) and re.search(r"(?im)^(?:office|education|research interests|office hours)\s*:", p["text"]):
+            continue
         if QUESTION.search(simple(start)):
             continue
         yield p

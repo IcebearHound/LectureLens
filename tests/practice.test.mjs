@@ -148,6 +148,24 @@ test('literal formula aliases and code are distinct from tables or conceptual la
   assert(!termMatch(words.get('LASTVT'), '首终结符集'))
 })
 
+test('ordinary English verbs and conjunctions are not upper-case acronyms', () => {
+  const words = new Map([
+    ['共享意向锁', { name: '共享意向锁', aliases: ['IS'], en: '' }],
+    ['AND', { name: 'AND', aliases: [], en: '' }],
+    ['CPU', { name: 'CPU', aliases: [], en: '' }],
+  ])
+  const text = 'Is this a cpu and is that an IS lock? AND'
+  assert.deepEqual(
+    [...inlineTerms(text, words)].map(({ s, name }) => [s, name]),
+    [
+      ['cpu', 'CPU'],
+      ['IS', '共享意向锁'],
+      ['AND', 'AND'],
+    ],
+  )
+  assert(termMatch(words.get('共享意向锁'), 'is'))
+})
+
 test('a concatenation link belongs on strings, not borrowed phrases or connecting arrows', () => {
   const text = '连接主义，连接硬件，用 ε 弧连接到终态。串的连接'
   const term = { name: '连接', aliases: [], en: '', meaning: '把两个符号串拼接起来' }

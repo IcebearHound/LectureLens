@@ -259,6 +259,116 @@ class CoursePack(TestCase):
         self.assertEqual([n for *_, n in m.in_text("A deterministic finite automaton.")], ["DFA"])
         self.assertEqual(strip_private("教师邮箱：me@example.org\n电话 13900000000\n课程内容"), "课程内容")
 
+    def test_uppercase_alias_is_not_an_english_verb(self):
+        m = Matcher(
+            [
+                dict(name="共享意向锁", aliases=["IS"], en=""),
+                dict(name="AND", aliases=[], en=""),
+                dict(name="CPU", aliases=[], en=""),
+            ]
+        )
+        self.assertEqual(list(m.in_text("Is it small and fast?")), [])
+        source = "Straße is a name and IS 与 AND，cpu"
+        self.assertEqual([n for *_, n in m.in_text(source)], ["共享意向锁", "AND", "CPU"])
+        boxes = [[100 * i, 1200, 100 * i + 95, 1400] for i in range(len(source))]
+        page = dict(
+            n=1, title="测试", section="", outline=False, ratio=1, text=source, lines=[[source, boxes, 0, 1]]
+        )
+        hits = m.on_page(page)["hits"]
+        self.assertEqual([h[1] for h in hits], [source.index(s) * 100 for s in ("IS", "AND", "cpu")])
+
+    def test_footer_is_not_glossary_evidence_or_a_hotspot(self):
+        from server.term_layout import teaching_page
+
+        def row(s, y, block):
+            return [s, [[i * 95, y, i * 95 + 90, y + 200] for i in range(len(s))], 0, block]
+
+        lines = [
+            row("Author (XYZ)", 9620, 0),
+            row("Cache and CPU", 9600, 0),
+            row("May 4, 2025", 9600, 0),
+            row("1 / 30", 9600, 0),
+            row("Cache: A fast memory for temporary storage.", 1500, 1),
+            row("CPU stalls", 9600, 2),
+            row("1 / 2", 9700, 3),
+            row("© Example Press", 9250, 4),
+        ]
+        src = "\n".join(s for s, *_ in lines)
+        p = dict(
+            n=1,
+            title="Cache",
+            section="",
+            ratio=1,
+            outline=False,
+            emphasis=["XYZ", "Cache"],
+            lines=lines,
+            passages=[[4, 5, lines[4][0], 5]],
+            text=src,
+        )
+        body = teaching_page(p)
+        self.assertEqual(body["text"], "\n".join(s for s, *_ in lines[4:7]))
+        self.assertEqual(body["passages"], [[0, 1, lines[4][0], 1]])
+        self.assertEqual(body["emphasis"], ["Cache"])
+        terms = discover([dict(id="d", raw=[p, dict(p, n=2)], kind="lecture")], [])
+        self.assertNotIn("XYZ", [t["name"] for t in terms])
+        self.assertEqual(p["text"], src)
+        match = Matcher([dict(name=k, aliases=[], en="") for k in ("XYZ", "Cache", "CPU")]).on_page(p)
+        self.assertEqual(match["text"], src)
+        self.assertEqual([(h[0], h[2]) for h in match["hits"]], [("Cache", 1500), ("CPU", 9600)])
+        # OCR boxes are appended to the native rows. A footer must never
+        # promote scanned prose to a native definition or a quiz answer.
+        scan = "栈：一种只允许从一端插入和删除元素的数据结构。"
+        mixed = dict(p, lines=[*lines, row(scan, 3000, 6)], ocr=scan)
+        self.assertEqual(teaching_page(mixed)["text"], body["text"])
+        self.assertEqual(teaching_page(mixed)["ocr"], scan)
+        self.assertEqual(teaching_page(dict(mixed, text="", passages=[]))["text"], "")
+
+    def test_matrix_products_and_coloured_outline_words_are_not_terms(self):
+        title = "Matrix Products 2"
+        heading = [title, [[i * 230, 350, i * 230 + 200, 830] for i in range(len(title))], 0, 0]
+        p = dict(
+            n=1,
+            title=title,
+            outline=False,
+            emphasis=[],
+            lines=[heading],
+            text=title + "\nA function f : Rn → R\n∇AT tr(ABATC) = BTATC T + BATC\n"
+            "The matrix X TX has full rank\nMeet the SVD algorithm.\n(a) horizontal axis",
+        )
+        toc = dict(
+            n=2,
+            title="Course units",
+            outline=False,
+            text="Course units\n1\nLittle Endian\n2\nBig Endian\n3\nData types",
+            emphasis=["Little", "Big", "Endian", "Data", "types"],
+        )
+        pages = [p, toc, dict(p, n=3), dict(toc, n=4)]
+
+        def discover_names():
+            return {t["name"] for t in discover([dict(id="d", kind="lecture", raw=pages)], [])}
+
+        words = discover_names()
+        self.assertTrue({"SVD", title} <= words)
+        self.assertFalse(
+            {"AT", "ABATC", "BTATC", "BATC", "TX", "(a)", "A function f", "Little", "Big"} & words
+        )
+        heading[1][-1][1::2] = [260, 570]  # raised footnote, not part of the title
+        self.assertIn("Matrix Products", discover_names())
+
+    def test_decimal_axis_labels_do_not_hide_teaching_prose(self):
+        from server.render import _outline
+
+        self.assertFalse(_outline("Objective function", ["0.1", "0.2", "0.3", "0.4", "0.5", "A summary."]))
+        self.assertTrue(_outline("介绍", ["1.1背景", "1.2 Main result", "1.2.1", "Examples"]))
+        self.assertTrue(_outline("Contents", ["Methods", "Results"]))
+
+    def test_instructor_bio_is_not_a_definition_but_database_example_is_kept(self):
+        from server.learning import lecture_prose
+
+        bio = dict(title="Instructor", text="Professor A\nOffice: B-525\nResearch Interests: Timing")
+        relation = dict(title="Instructor", text="Instructor: A relation with id, name and address columns.")
+        self.assertEqual(list(lecture_prose([bio, relation])), [relation])
+
     def test_scan_layer_excludes_native_and_contact_lines(self):
         scan = dict(
             w=1000,
@@ -478,6 +588,28 @@ class CoursePack(TestCase):
         self.assertNotIn("forwards packets", items.get("FPR", {}).get("meaning", ""))
         self.assertFalse(items.get("XYZ", {}).get("aliases"))
         self.assertFalse(any(t["source"] == "definition" for t in items.values()))
+
+    def test_initials_need_an_explicit_expansion_and_complete_explanation(self):
+        from server.term_evidence import improve
+
+        lines = [
+            "Algorithms: QPS, RST, ABW, BML, others.",
+            "Quick Packet Search (QPS), also known as fast search, is a way to find a packet.",
+            "Quick Packet Search (RST) is a name printed next to an unrelated code.",
+            "Automatic Burst Window (ABW) is a way to",
+            "The basic idea of the BML algorithm is to send each block once (first pass).",
+        ]
+        pages = [(dict(id="r"), dict(n=i, title="Topics", text=s)) for i, s in enumerate(lines, 1)]
+        items = {
+            k: dict(name=k, source="excerpt", meaning=lines[0], page=1, deck="r")
+            for k in ("QPS", "RST", "ABW", "BML")
+        }
+        improve(items.values(), pages)
+        self.assertEqual(items["QPS"]["meaning"], lines[1])
+        self.assertEqual(items["QPS"]["page"], 2)
+        self.assertEqual(items["RST"]["meaning"], lines[0])
+        self.assertEqual(items["ABW"]["meaning"], lines[0])
+        self.assertEqual(items["BML"]["meaning"], lines[4])
 
     def test_labels_inside_sentences_and_interrupted_enumerations(self):
         def lecture(*lines):

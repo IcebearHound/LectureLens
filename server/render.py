@@ -99,6 +99,21 @@ def strip_private(text: str) -> str:
     )
 
 
+def _outline(title, body):
+    """A chart with ticks 0.1, 0.2, ... is not a table of contents."""
+    if title in ("目录", "Contents"):
+        return True
+    entries = 0
+    for i, line in enumerate(body):
+        if match := re.match(r"^\d+(?:[.．]\d+)+", line):
+            heading = line[match.end() :].strip()
+            if not heading and i + 1 < len(body):
+                heading = body[i + 1]
+            if len(heading) <= 68 and re.match(r"^[一-龥A-Za-z]", heading):
+                entries += 1
+    return entries >= 5 or (entries >= 3 and entries * 2 >= len(body))
+
+
 def extract(page: pdf.Page, n: int) -> dict:
     width, height = page.rect.width, page.rect.height
     lines, spans, headings, banner = [], [], [], []
@@ -148,15 +163,13 @@ def extract(page: pdf.Page, n: int) -> dict:
         title = section or title[:42] or f"第 {n} 页"
     body = [tidy(entry[0]) for entry in lines]
     text = strip_private("\n".join(body))
-    outlines = sum(bool(re.match(r"^\d+[.．]\d+", s)) for s in body)
-    is_index = outlines >= 5 or (outlines >= 3 and outlines * 2 >= len(body)) or title in ("目录", "Contents")
     return dict(
         n=n,
         title=title,
         section=section,
         ratio=round(width / height, 5),
         text=text,
-        outline=is_index,
+        outline=_outline(title, body),
         emphasis=list(dict.fromkeys(t for t in spans if 2 <= len(t) <= 26)),
         lines=lines,
         banner=banner,
@@ -302,6 +315,9 @@ def raw_pages(folder: Path):
             f.seek(0)
             rows = json.load(f)
         for row in rows:
+            if row["outline"]:
+                # Old cached text layers also counted decimal axis labels.
+                row["outline"] = _outline(row["title"], [tidy(line[0]) for line in row["lines"]])
             if row["n"] == scan_at:
                 merge_page(row, lines)
                 scan_at, lines = next(scans, (None, None))

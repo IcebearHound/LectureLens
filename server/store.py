@@ -205,6 +205,9 @@ def classify(db, ident, filename, pages, hint=""):
     )
 
 
+_TERM_INDEX = 2  # discovery, term spelling and glyph placement are cached together
+
+
 def _prior_index(db, course):
     """Only the inputs committed alongside this exact snapshot may be reused."""
     row = db.execute(
@@ -216,7 +219,10 @@ def _prior_index(db, course):
     ).fetchone()
     if not row:
         return {}, None, {}
-    return json.loads(row[0]), json.loads(row[1]) if row[1] else None, json.loads(row[2] or "{}")
+    prior, found = json.loads(row[0]), json.loads(row[1]) if row[1] else None
+    if not isinstance(found, dict) or found.get("version") != _TERM_INDEX:
+        return prior, None, {}
+    return prior, found, json.loads(row[2] or "{}")
 
 
 def _discover_pages(deck, previous, prepared):
@@ -353,11 +359,12 @@ def rebuild(course, db=None, *, change: Literal["full", "materials", "terms"] = 
             term.update(deck="", page=0)
         terms[compact(term["name"])] = term
     matcher = Matcher(terms.values())
-    previous_matcher = Matcher(prior["terms"]) if old_decks else None
+    previous_matcher = Matcher(prior["terms"]) if old_decks and order else None
     same_words = bool(
         previous_matcher
         and matcher.names == previous_matcher.names
         and matcher.rules == previous_matcher.rules
+        and matcher.strict == previous_matcher.strict
     )
     next_order = {}
     by_name = {t["name"]: t for t in terms.values()}
@@ -424,7 +431,7 @@ def rebuild(course, db=None, *, change: Literal["full", "materials", "terms"] = 
     data = dict(id=course, decks=decks, terms=list(terms.values()), archived=archived, ignored=ignored)
     db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?)", (course, dumps(data)))
     db.execute("UPDATE courses SET revision=revision+1 WHERE id=?", (course,))
-    discovery = dict(terms=found, lectures=local_sources) if local_sources else found
+    discovery = dict(version=_TERM_INDEX, terms=found, lectures=local_sources)
     db.execute(
         """INSERT OR REPLACE INTO index_inputs(course,revision,discovered,reading_order)
            SELECT id,revision,?,? FROM courses WHERE id=?""",

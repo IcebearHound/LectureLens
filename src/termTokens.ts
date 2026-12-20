@@ -1,5 +1,6 @@
 import type { Term } from './model'
 import senses from './term-context.json' with { type: 'json' }
+import upper from './term-case.json' with { type: 'json' }
 
 export const norm = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/gu, '')
 
@@ -23,15 +24,17 @@ function tokenMap(terms: Map<string, Term>) {
       if (key.length >= 2 && !lookup.has(key)) lookup.set(key, t.name)
     }
   const candidates = new Set(lookup.keys())
+  const strict = new Set<string>()
   for (const t of terms.values())
     for (const name of [t.name, t.en, ...t.aliases]) {
       if (name.trim() && lookup.has(norm(name))) candidates.add(name.trim().toLowerCase())
+      if (upper.includes(name) && lookup.get(norm(name)) === t.name) strict.add(norm(name))
     }
   const parts = Array.from(candidates)
     .filter((k) => k && k !== '遍' && k !== '项目')
     .sort((a, b) => b.length - a.length)
     .map((k) => k.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&').replace(/\s+/gu, '\\s+'))
-  return { lookup, pattern: new RegExp(parts.join('|') || '(?!)', 'giu') }
+  return { lookup, strict, pattern: new RegExp(parts.join('|') || '(?!)', 'giu') }
 }
 const tokenCache = new WeakMap<Map<string, Term>, ReturnType<typeof tokenMap>>()
 const rules = new Map(
@@ -62,6 +65,7 @@ export function* inlineTerms(text: string, terms: Map<string, Term>, skip?: stri
     const s = m[0],
       key = norm(s),
       at = m.index!
+    if (matcher.strict.has(key) && s !== s.toUpperCase()) continue
     let name = matcher.lookup.get(key)
     const rule = rules.get(key)
     let notation = false

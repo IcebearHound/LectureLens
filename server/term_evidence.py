@@ -21,6 +21,7 @@ _META = re.compile(
     r"office hours?|instructor|schedule|research interests?|teaching assistants?|recommended reading|"
     r"(?:course|lecture) (?:staff|overview|outline|schedule|materials|description|information)|e-?mail|fax|grading|"
     r"learning objectives?|last time|today's lecture|prerequisites|copyright|takeaways?|"
+    r"lecture notes? (?:on|for) .+|(?:corollaries|theorem|proof|examples?) on page \d+|warm[ -]up|"
     r"(?:chapter|section|part)\s*\d+(?:[.-]\d+)+|(?:alternative|option|case|claim)\s*\d*|"
     r"(?:one|better|another) solution|typical goal|justification|"
     r"目标|动机|基本步骤|改进方法|主要区别|高级话题|一般情况下|迄今|上表|下表|除非|替代方案\s*\d+)$",
@@ -91,7 +92,7 @@ def noise_label(name):
     """Do not keep instructions disguised as the left hand side of a definition."""
     if _META.match(name) or re.search(r"的(?:办学定位|培养目标|考核方式|教学内容)$", name):
         return True
-    if _BROKEN.search(name):
+    if _BROKEN.search(name) or re.fullmatch(r"\([a-zA-Z]+\)", name) or re.match(r"(?i)^(?:©|www\.)", name):
         return True
     # A short all-caps identifier may spell an ordinary English preposition.
     # Local sense/boundary checks, not a stop list, decide its occurrences.
@@ -122,6 +123,23 @@ def noise_label(name):
     if name.isascii() and " " in name:
         return bool(_CLAUSE.search(name) or re.search(r"\b[A-Za-z]\d+$", name))
     return False
+
+
+def math_letters(match):
+    """A run of capitals next to a derivative or matrix product is weak evidence.
+
+    Only filter frequency-based nominations. Definitions and named symbols
+    can still introduce an acronym which also occurs in an equation.
+    """
+    line = match.string
+    left, right = line[: match.start()].rstrip(), line[match.end() :].lstrip()
+    if re.search(r"[∇▽∂∈∉∑∏×±−+α-ωΑ-Ω=]$", left) or re.match(
+        r"(?:[∈∉∼∝≤≥∇▽∂±×α-ωΑ-Ω]|/?[+−-]\s*(?:\d|[a-zA-Z]\b)|=\s*[α-ωΑ-Ω∇▽∂(])", right
+    ):
+        return True
+    if re.fullmatch("T[A-Z]", match[0]) and re.search(r"(?:^|[^a-zA-Z])[A-Z]$", left):
+        return True  # a flattened transpose followed by a vector: X TX
+    return bool(re.search(r"(?:tr|det)\($", left) and re.search(r"[∇▽∂=]", line))
 
 
 def comparison_caption(name, text, title):
@@ -393,7 +411,7 @@ def english_name(value, line):
     return value.split(" ", 1)[1].strip()
 
 
-def attached_glosses(lines, title):
+def attached_glosses(lines, title, imprint=()):
     """Prefer an adjacent explanation to a repeated slide header.
 
     These are excerpts, not synthetic definitions. Do not pool an acronym's
@@ -435,7 +453,10 @@ def attached_glosses(lines, title):
         ):
             yield line, "", raw + " " + after
             abbr = "".join(w[0] for w in line.split())
-            if len(abbr) >= 3 and abbr in lines:
+            # An exact standalone abbreviation on this page can confirm
+            # initials of an independently explained title. Never quote the
+            # imprint itself or treat its other labels as teaching content.
+            if len(abbr) >= 3 and (abbr in lines or abbr in imprint):
                 yield abbr, "", raw + " " + after
 
 
@@ -465,6 +486,41 @@ def _plus(lines, i, quote):
     return result if len(result) <= 320 else quote
 
 
+def _acronym_evidence(keys, line):
+    """Prefer an explanation of a named method to a list mentioning it."""
+    for quote in re.split(r"(?<=[.!?])\s+", line):
+        if not 20 <= len(quote) <= 240 or not re.search(r"[\w)]\.$", quote):
+            continue
+        purpose = re.search(
+            r"\b(?i:(?:basic |main |key )?(?:idea|purpose) (?:of|behind) (?:the )?)"
+            r"([A-Z]{2,7}) (?i:(?:algorithm|method|model) is to )",
+            quote,
+        )
+        if purpose and (term := keys.get(purpose[1].lower())):
+            if term["name"] == purpose[1] and term["source"] != "definition":
+                yield purpose[1].lower(), 7, quote
+        for m in re.finditer(r"\(([A-Z]{2,7})\)", quote):
+            key = m[1].lower()
+            term = keys.get(key)
+            if not term or term["name"] != m[1] or term["source"] == "definition":
+                continue
+            phrase = re.split("[^A-Za-z -]", quote[: m.start()])[-1]
+            words = re.findall(r"[A-Za-z]+", phrase)[-len(key) :]
+            if "".join(w[0].lower() for w in words) != key:
+                continue
+            if re.match(
+                r"^(?:, also known as [^,.]{3,65},)? (?:is (?:an? |the )|means |refers to )",
+                quote[m.end() :],
+                re.I,
+            ):
+                yield key, 8, quote
+            elif (
+                re.match(r" (?:model|method|algorithm), ", quote[m.end() :], re.I)
+                and _support(term["meaning"], key) == "fragment"
+            ):
+                yield key, 5, quote
+
+
 def _proposals(keys, lines, heading):
     """Find strong alternatives only. All strings refer to the current page."""
     flat_heading = _flat(heading)
@@ -474,6 +530,8 @@ def _proposals(keys, lines, heading):
         s = _flat(line)
         if not s:
             continue
+        if "." in line and re.search(r"[A-Z]{2,}", line):
+            yield from _acronym_evidence(keys, line)
         # Acronyms whose letters are explained one by one: the whole series
         # is stronger than an isolated occurrence in a comparison.
         if (
