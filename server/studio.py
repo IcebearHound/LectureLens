@@ -96,7 +96,7 @@ def stamp(course):
 
 
 def _identity(config):
-    return providers.identity(config) if config is not None else ["offline", translation.VERSION]
+    return providers.identity(config) if config is not None else ["offline", translation.CPU_VERSION]
 
 
 def _batches(items, offline):
@@ -129,6 +129,27 @@ class TranslationPlan:
     def engine(self):
         return dumps([translation.VERSION, self.identity])
 
+    def _memory(self):
+        # The prompt key already includes source, masked text and every
+        # protected value. Reuse identical v2 CPU translations, except for
+        # failed fragment recovery. Even a failed v3 retry is cached.
+        engines = [self.engine]
+        if self.provider == "offline":
+            engines.append(dumps([2, ["offline", 2]]))
+        memory = {}
+        with database() as db:
+            for engine in engines:
+                for prompt, text, flag in db.execute(
+                    "SELECT prompt,result,flag FROM studio_memory WHERE course=? AND engine=?",
+                    (self.course, engine),
+                ):
+                    if engine != engines[0] and (
+                        not text or flag in {"split", "original"} or text.count("[") != text.count("]")
+                    ):
+                        continue
+                    memory.setdefault(prompt, (text, flag))
+        return memory
+
     def prepare(self, decks, glossary, *, repair=False):
         offline = self.provider == "offline"
         self.repair = repair
@@ -137,14 +158,7 @@ class TranslationPlan:
         rules = translation.Rules(glossary, not offline)
         fresh = {}
         details = []
-        with database() as db:
-            memory = {
-                r["prompt"]: (r["result"], r["flag"])
-                for r in db.execute(
-                    "SELECT prompt,result,flag FROM studio_memory WHERE course=? AND engine=?",
-                    (self.course, self.engine),
-                )
-            }
+        memory = self._memory()
         for deck in decks:
             did = deck["id"]
             with database() as db:
@@ -230,6 +244,8 @@ class TranslationPlan:
                 for x in p["parts"]:
                     if key := x.pop("key", None):
                         zh, flag = self.known[key]
+                        if self.provider == "offline":
+                            zh, flag = translation.offline_result(x["en"], zh, flag)
                         if zh:
                             x["zh"] = zh
                         if flag:

@@ -36,6 +36,44 @@ class Writer(BaseHTTPRequestHandler):
         pass
 
 
+def check_translation_filters(page):
+    # Add controlled OCR and translation issues to a *browser-only* copy.
+    def overlay(route):
+        response = route.fetch()
+        book = response.json()
+        for p in book["pages"]:
+            p.update(noText=False, issues=0, parts=[dict(type="text", en="Caption", zh="标题")])
+        a, b, c = book["pages"][:3]
+        a["parts"].extend(dict(type="keep", en=f"x[{i}]") for i in range(6))
+        a["parts"].append(dict(type="text", en="Less than", zh="小于", flag="split"))
+        b["parts"].append(dict(type="text", en="Header", zh="页眉", ocr=True))
+        c["parts"].append(dict(type="text", en="Label", flag="original", broken=True))
+        a["issues"] = b["issues"] = c["issues"] = 1
+        route.fulfill(json=book)
+
+    page.route("**/api/course/*/translations/*", overlay, times=1)
+    page.reload()
+    loc = page.locator
+    loc(".parallel-tools").get_by_text("待核").click()
+    expect(loc(".parallel-scopes span")).to_have_text(["3", "2", "2"])
+    loc(".parallel-scopes button").last.click()
+    expect(loc(".parallel-hits button")).to_have_text(["P2", "P3"])
+    loc(".parallel-hits button").last.click()
+    expect(loc(".parallel-part.match small")).to_have_text("保留原文 · 原文缺字")
+    loc(".parallel-scopes button").nth(1).click()
+    expect(loc(".parallel-hits button")).to_have_text(["P1", "P3"])
+    loc(".parallel-hits button").first.click()
+    expect(loc(".parallel-part.match small")).to_have_text("分段机译，核对语序")
+    expect(loc(".parallel-originals summary")).to_contain_text("6 段")
+    page.get_by_placeholder("搜全文中英文").fill("Caption")
+    expect(loc(".parallel-hits button")).to_have_count(0)
+    loc(".parallel-tools").get_by_text("待核").click()
+    page.get_by_placeholder("搜全文中英文").fill("x[4]")
+    expect(loc(".parallel-part.match")).to_have_text("x[4]")
+    expect(loc(".parallel-originals")).to_have_count(0)
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+
+
 def run(page, base, endpoint):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -128,9 +166,12 @@ def run(page, base, endpoint):
     expect(loc(".planned-line input:checked")).to_have_count(0)
     button("学习成果").click()
     button("隐藏这节精讲").click()
-    expect(loc(".finished-deck")).to_contain_text("已隐藏")
-    loc(".finished-deck summary").last.click()
+    hidden = loc(".finished-deck summary").filter(has_text="已隐藏")
+    expect(hidden).to_have_text("已隐藏 · 1 节")
+    expect(button("隐藏这节精讲")).to_have_count(0)
+    hidden.click()
     button("恢复").click()
+    expect(hidden).to_have_count(0)
     expect(first).to_be_visible()
     first.locator("button").first.click()
     expect(page).to_have_url(address)
@@ -170,6 +211,7 @@ def run(page, base, endpoint):
     with page.expect_download() as pending:
         page.get_by_label("下载双语 PDF").click()
     assert pending.value.path().read_bytes().startswith(b"%PDF")
+    check_translation_filters(page)
     page.goto(address + "~3")
     expect(loc(".studio-lesson")).to_be_visible()
     page.reload()

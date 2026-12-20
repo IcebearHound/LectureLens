@@ -6,6 +6,12 @@ example	例子
 motivation	动机
 definition	定义
 proof	证明
+proof sketch	证明思路
+counterexample	反例
+for example	例如
+for instance	例如
+necessary condition	必要条件
+sufficient condition	充分条件
 theorem	定理
 corollary	推论
 remark	说明
@@ -23,6 +29,7 @@ step	步骤
 goal	目标
 input	输入
 output	输出
+bound	界
 pseudo-code	伪代码
 algorithm	算法
 time complexity	时间复杂度
@@ -88,6 +95,8 @@ time domain	时域
 random variable	随机变量
 random vector	随机向量
 sample space	样本空间
+non-negativity	非负性
+nonnegativity	非负性
 conditional probability	条件概率
 joint probability	联合概率
 marginal probability	边缘概率
@@ -113,6 +122,10 @@ bernoulli distribution	伯努利分布
 binomial distribution	二项分布
 standard deviation	标准差
 expected value	期望值
+mean vector	均值向量
+conditional mean	条件均值
+conditional mean vector	条件均值向量
+conditional covariance matrix	条件协方差矩阵
 expectation	期望
 covariance	协方差
 variance	方差
@@ -122,6 +135,9 @@ conditional independence	条件独立性
 independent and identically distributed	独立同分布
 bayes' theorem	贝叶斯定理
 bayes’ theorem	贝叶斯定理
+bayesian statistics	贝叶斯统计
+equal priors	相同的先验概率
+laplace smoothing	拉普拉斯平滑
 bayes' rule	贝叶斯公式
 maximum likelihood	极大似然
 maximum likelihood estimation	极大似然估计
@@ -143,6 +159,12 @@ singular value decomposition	奇异值分解
 singular value	奇异值
 matrix multiplication	矩阵乘法
 identity matrix	单位矩阵
+square matrix	方阵
+scalar	标量
+matrix trace	矩阵的迹
+trace derivative	迹的导数
+trace identity	迹的恒等式
+cyclic invariance	循环不变性
 inverse matrix	逆矩阵
 diagonal matrix	对角矩阵
 positive definite	正定
@@ -151,9 +173,14 @@ inner product	内积
 dot product	点积
 outer product	外积
 orthogonal projection	正交投影
+projection	投影
+projection matrix	投影矩阵
 linear transformation	线性变换
 linear combination	线性组合
 linear function	线性函数
+straight line	直线
+coordinate plane	坐标平面
+parameter vector	参数向量
 basis vector	基向量
 vector space	向量空间
 norm	范数
@@ -186,6 +213,11 @@ normal equation	正规方程
 primal problem	原问题
 dual problem	对偶问题
 dual function	对偶函数
+dual feasible	对偶可行
+primal feasible	原问题可行
+duality	对偶性
+lagrangian duality	拉格朗日对偶
+unconstrained optimization	无约束优化
 strong duality	强对偶性
 weak duality	弱对偶性
 lagrange multiplier	拉格朗日乘子
@@ -208,6 +240,10 @@ active learning	主动学习
 bayesian learning	贝叶斯学习
 learning algorithm	学习算法
 learning rate	学习率
+step size	步长
+convergence criterion	收敛准则
+unlabeled data	无标签数据
+labeled data	带标签数据
 training set	训练集
 training dataset	训练数据集
 training data	训练数据
@@ -237,6 +273,8 @@ generalization error	泛化误差
 overfitting	过拟合
 underfitting	欠拟合
 regularization	正则化
+unregularized	未正则化
+regularizer	正则项
 regularization term	正则项
 regularization parameter	正则化参数
 early stopping	提前停止
@@ -346,6 +384,10 @@ curse of dimensionality	维度灾难
 reconstruction error	重构误差
 data sparsity	数据稀疏性
 neural network	神经网络
+neuron	神经元
+weighted input	加权输入
+feedforward	前向传播
+feedforward network	前馈网络
 hidden layer	隐藏层
 input layer	输入层
 output layer	输出层
@@ -505,6 +547,7 @@ defined as	定义为
 is defined as	定义为
 where	其中
 we have	可得
+we have to	我们需要
 since	由于
 otherwise	否则
 assume	假设
@@ -526,6 +569,10 @@ initial state	初始状态
 final state	终态
 next state	下一状态
 state transition	状态转移
+decision making	决策
+state space	状态空间
+game state	游戏状态
+stationary point	驻点
 performance metric	性能指标
 execution time	执行时间
 time series	时间序列

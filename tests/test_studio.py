@@ -203,7 +203,14 @@ class Planning(TestCase):
         self.assertIn("x=2", markers)
         batch = [("id", template, markers)]
         self.assertIn("参考系", mt.validate(json.dumps(dict(items=["在[1]中，[2]。"])), batch)[0][0])
-        for items in ([], ["误加数字 3 [1][2]"], ["漏一个 [1]"], ["复制[1][1][2]"], ["空", "另一句"]):
+        for items in (
+            [],
+            ["误加数字 3 [1][2]"],
+            ["漏一个 [1]"],
+            ["复制[1][1][2]"],
+            ["残缺[1][2]]"],
+            ["空", "另一句"],
+        ):
             with self.assertRaises(lessons.BadOutput):
                 mt.validate(json.dumps({"items": items}), batch)
         self.assertEqual(
@@ -212,3 +219,112 @@ class Planning(TestCase):
         )
         text = "We keep this text. " * 100 + "Here is the last sentence."
         self.assertTrue(list(mt._pieces(text))[-1].endswith("the last sentence."))
+
+    def test_math_runs_stay_intact_without_absorbing_the_sentence(self):
+        from server import translation as mt
+
+        for online in (True, False):
+            rules = mt.Rules("reference frame=参考系", online=online)
+            for formula in (
+                "A = 1 / (1 + exp(-t))",
+                "A ∈ S",
+                "Pr(X = 1 | Y = y; p) = 1/3",
+                "P(rain | cloud) = P(A | B)",
+                "pXj|Y (xj | y)",
+                "pY |X(y | x)",
+                "E[zzT]",
+                "E[ϵzT + zϵT]",
+                "b[l+1]",
+                "∇uf (x)",
+                "B ⪰ 0",
+                "ϵ(i)",
+                "trXYZ = trZXY",
+                "traB = atrB",
+                "▽AtrAB = BT",
+                "p(x; µ, Σ)dx = 1",
+                "rate(i)(t)",
+                "f (x)",
+            ):
+                with self.subTest(formula=formula, online=online):
+                    source = f"Measure {formula} in this reference frame."
+                    template, values, _ = rules.prepare(source)
+                    self.assertEqual(values, [formula, "参考系"])
+                    self.assertEqual(template, "Measure [1] in this [2].")
+                    self.assertEqual(
+                        mt.restore(template, values, "在此[2]中测量[1]。"),
+                        "在此参考系中测量" + formula + "。",
+                    )
+        sentence = "Further discussion is provided by Prof. Adler and Dr. Chu. Next topic."
+        self.assertEqual(list(mt._pieces(sentence)), [sentence[:-12], "Next topic."])
+        self.assertFalse(mt._balanced(") = P(A | B"))
+        self.assertFalse(mt._balanced("[(])"))
+        self.assertTrue(mt._balanced("{x: f(x) ∈ [a,b]}"))
+        template, values, _ = rules.prepare("Let’s use K (kernel) to explain why θ ∈Ωis required.")
+        self.assertEqual(template, "Let’s use [1] (kernel) to explain why [2] is required.")
+        self.assertEqual(values, ["K", "θ ∈Ω"])
+
+    def test_local_formula_connectives_do_not_generate_or_drop_variables(self):
+        from server import translation as mt
+
+        rules = mt.Rules("velocity=速度")
+        cases = {
+            "where A ∈ S and b ∈ T.": "其中A ∈ S，b ∈ T。",
+            "where rate(i)(t) =": "其中rate(i)(t) =",
+            "where v > 0 is the velocity.": "其中，速度 v > 0。",
+            "The relationship between p and h is modeled as a linear function.": "用线性函数描述p和h之间的关系。",
+            "For example,": "例如，",
+            "with A¬ being the complement of A": "其中A¬是A的补集",
+            "Update x ← x + y": "更新x ← x + y",
+            "Input: X = 1": "输入： X = 1",
+            "The derivative of f with respect to x is defined as": "f关于x的导数定义为",
+            "Decision making: state →action": "决策： 状态 → 动作",
+            "K(x, z) = (xTz)2 or (1 + xTz)2": "K(x, z) = (xTz)2或(1 + xTz)2",
+        }
+        for en, zh in cases.items():
+            self.assertEqual(rules.prepare(en), ("", [], zh))
+        self.assertEqual(rules.prepare("Let A be a matrix.")[1], ["A", "矩阵"])
+        self.assertIn("estimate", rules.prepare("If A ∈ S, estimate the velocity.")[0])
+        self.assertIn("we have seen", rules.prepare("Now we have seen this rule.")[0])
+        self.assertIn("我们需要", rules.prepare("Next we have to choose a direction.")[1])
+        self.assertIn("Trace", rules.prepare("Trace the program.")[0])
+        self.assertIn("迹", rules.prepare("Find the trace of the matrix.")[1])
+        self.assertIn("State", rules.prepare("State your reasons.")[0])
+        self.assertIn("事件", rules.prepare("Event B belongs to the sample space.")[1])
+        self.assertNotIn("权重", rules.prepare("Measure the weight of a bicycle.")[1])
+        self.assertIn("自定义", mt.Rules("trace=自定义").prepare("Find the trace of the matrix.")[1])
+
+    def test_local_quality_checks_cover_quantifiers_and_spurious_numbering(self):
+        from server.translation import offline_result
+
+        self.assertEqual(offline_result("Try again.", "(a) 再试一次。", ""), ("再试一次。", ""))
+        self.assertEqual(offline_result("(a) Try again.", "(a) 再试一次。", ""), ("(a) 再试一次。", ""))
+        self.assertEqual(offline_result("At least 5 rows", "至多5行", "")[1], "review")
+        self.assertEqual(offline_result("At least 5 rows", "至少5行", "")[1], "")
+        self.assertEqual(offline_result("No more than 5 rows", "至多5行", "")[1], "")
+        self.assertEqual(offline_result("Given that it rains", "下雨了", "")[1], "review")
+        self.assertEqual(offline_result("P is non-negative", "P是负数", "")[1], "review")
+        self.assertEqual(offline_result("If p ≤ q", "若 p ≥ q", "")[1], "review")
+        self.assertEqual(offline_result("Given α and β", "已知α和b", "")[1], "review")
+        self.assertEqual(offline_result("Adler", "阿德勒，你好吗？", ""), ("", "original"))
+        self.assertEqual(offline_result("If p ≤ q", "若 p ≤ q", "split")[1], "split")
+
+    def test_local_recovery_keeps_math_and_only_unresolved_english(self):
+        from server import translation as mt
+
+        asked = []
+
+        def decode(inputs):
+            asked.extend(inputs)
+            answers = {"Sample": "采样", "under uncertainty": "误添 123"}
+            return {key: (answers.get(key, "漏掉了公式"), -1.0) for key in inputs}
+
+        mt_cpu = object.__new__(mt.LocalMT)
+        batch = [
+            ("key", "Sample [1] and [2] under uncertainty.", ["x = 5", "y = 7"]),
+            ("bad", "under uncertainty [1].", ["x = 5"]),
+        ]
+        with patch.object(mt_cpu, "_run", side_effect=decode):
+            first, second = mt_cpu.translate(batch)
+        self.assertEqual(first, ("采样 x = 5 和 y = 7 under uncertainty.", "split"))
+        self.assertEqual(second, ("", "original"))
+        self.assertNotIn("and", asked)

@@ -2383,6 +2383,47 @@ class StudioFlow(TestCase):
             self.assertTrue(request(path + "/parallel.pdf").content.startswith(b"%PDF"))
             self.assertNotEqual(request(path.replace(self.course, course())).status_code, 200)
 
+    def test_cpu_upgrade_reuses_intact_translations_and_retries_failures_once(self):
+        from server import translation
+
+        sentences = ["Stay here.", "Move back.", "Look ahead.", "Stand still."]
+
+        def paragraphs(_):
+            return [dict(n=1, parts=[dict(type="text", en=t) for t in sentences])]
+
+        old = [("(b) 留在这儿。", ""), ("", "original"), ("前面", "split"), ("[站着", "")]
+        legacy = store.dumps([2, ["offline", 2]])
+        rules = translation.Rules()
+        with store.database() as db:
+            for source, (text, flag) in zip(sentences, old, strict=True):
+                template, values, _ = rules.prepare(source)
+                prompt = store.dumps([source, template, values])
+                db.execute(
+                    "INSERT INTO studio_memory VALUES(?,?,?,?,?)", (self.course, legacy, prompt, text, flag)
+                )
+        with (
+            patch.object(translation, "read_deck", side_effect=paragraphs),
+            patch.object(translation, "available", return_value=True),
+            patch.object(translation, "local") as cpu,
+        ):
+            cpu.return_value.translate.return_value = [
+                ("", "original"),
+                ("向前看。", "split"),
+                ("站着不动。", ""),
+            ]
+            first = self.plan(what="translate", model=None)
+            self.assertEqual((first["documents"][0]["memory"], first["unique"], first["calls"]), (1, 3, 0))
+            job = self.send(first, model=None)
+            self.assertEqual(job["status"], "done", job)
+            page = self.studio.translation_pages(self.course, self.did)["pages"][0]
+            self.assertEqual(
+                [p.get("zh") for p in page["parts"]], ["留在这儿。", None, "向前看。", "站着不动。"]
+            )
+            self.assertEqual(page["issues"], 2)
+            self.assertEqual(self.plan(what="translate", model=None)["unique"], 0)
+            self.assertEqual(self.plan(what="translate")["unique"], 4)
+            cpu.return_value.translate.assert_called_once()
+
     def test_repair_uses_only_flagged_original_and_preserves_all_other_work(self):
         from server import translation
 

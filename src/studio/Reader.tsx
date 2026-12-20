@@ -444,6 +444,59 @@ export function NearbyLessons() {
   )
 }
 
+type Segment = Translation['pages'][number]['parts'][number]
+const scopes = [
+  ['all', '全部待核'],
+  ['translation', '核对译文'],
+  ['source', '核对原稿'],
+] as const
+type Scope = (typeof scopes)[number][0]
+
+function includesText(p: Segment, lower: string) {
+  return !lower || p.en.toLowerCase().includes(lower) || !!p.zh?.toLowerCase().includes(lower)
+}
+
+function needsSource(p: Segment) {
+  return p.broken || p.ocr
+}
+
+function reviewText(p: Segment) {
+  const language = !p.flag
+    ? ''
+    : p.flag === 'original'
+      ? '保留原文'
+      : p.flag === 'split'
+        ? '分段机译，核对语序'
+        : '译文待核'
+  return [language, p.broken && '原文缺字', p.ocr && '图片识字'].filter(Boolean).join(' · ')
+}
+
+function retained(p: Segment) {
+  return p.type === 'keep' || p.method === 'keep'
+}
+
+// A matrix can become a dozen separate text blocks. Collapse such runs
+// only while the original is visible; never fold warnings or search hits.
+function groupSegments(parts: Segment[], fold: boolean): (Segment | Segment[])[] {
+  if (!fold) return parts
+  const groups: (Segment | Segment[])[] = []
+  let pending: Segment[] = []
+  function flush() {
+    if (pending.length >= 4) groups.push(pending)
+    else groups.push(...pending)
+    pending = []
+  }
+  for (const p of parts) {
+    if (retained(p) && !p.flag && !needsSource(p) && !p.fromPage && !p.continues) pending.push(p)
+    else {
+      flush()
+      groups.push(p)
+    }
+  }
+  flush()
+  return groups
+}
+
 export function ParallelView() {
   const { course, deck, page, go, open } = useRoom()
   const [data, set] = useState<Translation>()
@@ -451,7 +504,9 @@ export function ParallelView() {
   const [both, toggle] = useState(true)
   const [source, picture] = useState(true)
   const [query, search] = useState('')
-  const [only, uncertain] = useState(false)
+  const [scope, chooseScope] = useState<Scope | null>(null)
+  const content = useRef<HTMLElement>(null)
+  const requested = useRef<number | null>(null)
   const root = 'course/' + course.id + '/translations/' + deck.id
   useEffect(() => {
     let valid = true
@@ -468,17 +523,37 @@ export function ParallelView() {
   }, [root, deck.translation])
   const row = data?.pages.find((r) => r.n === page.n)
   const lower = query.trim().toLowerCase()
-  const hits = useMemo(
-    () =>
-      data?.pages
-        .filter(
-          (p) =>
-            (!only || p.issues) &&
-            (!lower || p.parts.some((t) => (t.en + ' ' + (t.zh || '')).toLowerCase().includes(lower))),
-        )
-        .map((p) => p.n) || [],
-    [data, lower, only],
-  )
+  const results = useMemo(() => {
+    const groups: Record<Scope | 'pages', number[]> = { pages: [], all: [], translation: [], source: [] }
+    for (const p of data?.pages || []) {
+      const parts = lower ? p.parts.filter((s) => includesText(s, lower)) : p.parts
+      if (lower && !parts.length) continue
+      groups.pages.push(p.n)
+      const translation = parts.some((s) => s.flag)
+      const source = p.noText || parts.some(needsSource)
+      if (source || translation) groups.all.push(p.n)
+      if (translation) groups.translation.push(p.n)
+      if (source) groups.source.push(p.n)
+    }
+    return groups
+  }, [data, lower])
+  const hits = results[scope ?? 'pages']
+  function reveal() {
+    content.current?.querySelector('.match')?.scrollIntoView({ block: 'nearest' })
+  }
+  useEffect(() => {
+    if (requested.current !== page.n) return
+    const frame = requestAnimationFrame(() => {
+      requested.current = null
+      reveal()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [page.n])
+  function openHit(n: number) {
+    if (n === page.n) return reveal()
+    requested.current = n
+    go({ deck: deck.id, mode: 'parallel', n })
+  }
   if (err) return <p className="form-error">{err}</p>
   if (!data)
     return (
@@ -501,7 +576,7 @@ export function ParallelView() {
           <ImageIcon size={15} />
           原图
         </button>
-        <button aria-pressed={only} onClick={() => uncertain(!only)}>
+        <button aria-pressed={!!scope} onClick={() => chooseScope(scope ? null : 'all')}>
           <Eye size={15} />
           待核
         </button>
@@ -511,15 +586,23 @@ export function ParallelView() {
           </a>
         )}
       </div>
-      {(only || lower) && (
+      {scope && (
+        <div className="parallel-scopes" role="group" aria-label="按待核原因筛选">
+          {scopes.map(([id, label]) => (
+            <button key={id} aria-pressed={scope === id} onClick={() => chooseScope(id)}>
+              {label}
+              <span>{results[id].length}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {(scope || lower) && (
         <div className="parallel-hits">
-          <span>{hits.length} 页</span>
+          <span role="status">
+            {hits.length ? hits.length + ' 页' : lower ? '没有符合条件的句段' : '没有这类待核页'}
+          </span>
           {hits.map((n) => (
-            <button
-              key={n}
-              aria-pressed={n === page.n}
-              onClick={() => go({ deck: deck.id, mode: 'parallel', n })}
-            >
+            <button key={n} aria-pressed={n === page.n} onClick={() => openHit(n)}>
               P{n}
             </button>
           ))}
@@ -527,7 +610,7 @@ export function ParallelView() {
       )}
       <div className={'parallel-content' + (source ? '' : ' solo')}>
         {source && <SourceImage n={page.n} />}
-        <section>
+        <section ref={content}>
           <div className="spread">
             <strong>
               第 {page.n} 页 ·{' '}
@@ -542,26 +625,33 @@ export function ParallelView() {
           ) : (
             <>
               {row.noText && <p className="warn">这页没有生成可用的中文。请对照原图核读识字、公式或图表。</p>}
-              {row.parts.map((p, i) => {
-                const keep = p.type === 'keep' || p.method === 'keep'
-                const flag =
-                  p.flag === 'original'
-                    ? '保留原文'
-                    : p.broken
-                      ? '原文缺字'
-                      : p.ocr
-                        ? '图片识字'
-                        : p.flag
-                          ? '译文待核'
-                          : ''
-                if (keep && !flag && source && !both) return null
+              {groupSegments(row.parts, source && both && !lower && !row.noText).map((p, i) => {
+                if (Array.isArray(p)) {
+                  return (
+                    <details key={page.n + ':' + i} className="parallel-originals">
+                      <summary>原稿中的公式与标记 · {p.length} 段</summary>
+                      {p.map((item, j) => (
+                        <p key={j} lang="en">
+                          {item.en}
+                        </p>
+                      ))}
+                    </details>
+                  )
+                }
+                const keep = retained(p)
+                const flag = reviewText(p)
+                const relevant =
+                  !scope ||
+                  (scope === 'translation'
+                    ? p.flag
+                    : scope === 'source'
+                      ? needsSource(p) || row.noText
+                      : flag || row.noText)
+                const match = (scope || lower) && relevant && includesText(p, lower)
+                if (keep && !flag && source && !both && !match) return null
                 return (
                   <div
-                    className={
-                      'parallel-part' +
-                      (keep ? ' retained' : '') +
-                      (lower && (p.en + (p.zh || '')).toLowerCase().includes(lower) ? ' match' : '')
-                    }
+                    className={'parallel-part' + (keep ? ' retained' : '') + (match ? ' match' : '')}
                     key={i}
                   >
                     {p.fromPage && (
@@ -573,7 +663,7 @@ export function ParallelView() {
                       </button>
                     )}
                     {flag && <small>{flag}</small>}
-                    {(both || !p.zh || keep || flag) && <p lang="en">{p.en}</p>}
+                    {(both || !p.zh || keep || flag || (lower && match)) && <p lang="en">{p.en}</p>}
                     {!!p.zh && !keep && (
                       <p>
                         <Marked text={p.zh} />
