@@ -58,6 +58,7 @@ const current = new URLSearchParams(location.search).get('lens')
 
 export default function Desk({ local = false }: { local?: boolean }) {
   const [shelf, update] = useState<Entry[]>([])
+  const [canSave, setCanSave] = useState(true)
   const [busy, setBusy] = useState(current ? '正在打开课程…' : '')
   const [issue, alert] = useState('')
   const [selected, preview] = useState<Selection>()
@@ -69,7 +70,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
     try {
       update((await catalog()).sort((a, b) => b.added - a.added))
     } catch {
-      alert('浏览器未启用本地存储。仍可选择文件，临时阅读。')
+      setCanSave(false)
     }
   }
   const start = async (pack: Selection['pack'], key?: string) => {
@@ -220,15 +221,20 @@ export default function Desk({ local = false }: { local?: boolean }) {
                 <h2>{summary.course.name}</h2>
                 <Stats summary={summary} />
                 <div className="lens-buttons">
-                  <button className="primary-btn" onClick={() => void open(true)}>
-                    <LibraryBig size={17} />
-                    加入书架并阅读
-                  </button>
-                  <button className="outline-btn" onClick={() => void open(false)}>
+                  {canSave && (
+                    <button className="primary-btn" onClick={() => void open(true)}>
+                      <LibraryBig size={17} />
+                      加入书架并阅读
+                    </button>
+                  )}
+                  <button
+                    className={canSave ? 'outline-btn' : 'primary-btn'}
+                    onClick={() => void open(false)}
+                  >
                     临时阅读
                   </button>
                 </div>
-                <small>加入书架后，课程、笔记和进度会保存在此浏览器。临时阅读不保存。</small>
+                {canSave && <small>加入书架后，课程、笔记和进度会保存在此浏览器。临时阅读不保存。</small>}
               </>
             ) : (
               <>
@@ -243,6 +249,11 @@ export default function Desk({ local = false }: { local?: boolean }) {
                   选择课程包
                 </button>
               </>
+            )}
+            {!canSave && !busy && (
+              <small role="status">
+                浏览器存储不可用，仍可临时阅读。要保留笔记和进度，请在离开前另存课程包并勾选个人记录。
+              </small>
             )}
             {issue && (
               <p className="lens-error" role="alert">

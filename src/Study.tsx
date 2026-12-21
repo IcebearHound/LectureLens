@@ -1,5 +1,6 @@
 import { PageImage, SourceLink } from './lens/Media'
 import { reader, preload } from './lens/portable'
+import { preferences as settings } from './preferences'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -1048,13 +1049,13 @@ export function StudyView() {
   const readable = !!(page.source || page.text || page.ocr)
   const desired =
     preferences[deck.id] ||
-    (!reader && localStorage.getItem('ll:layout:' + deck.id)) ||
+    (!reader && settings.get('ll:layout:' + deck.id)) ||
     (page.source ? 'text' : 'wide')
   const view = desired === 'text' && !readable ? 'wide' : desired
   const parallel = place.mode === 'parallel'
   const asText = !parallel && !lecture && view === 'text'
   const fit = (value: string) => {
-    if (!reader) localStorage.setItem('ll:layout:' + deck.id, value)
+    if (!reader) settings.set('ll:layout:' + deck.id, value)
     remember((prev) => ({ ...prev, [deck.id]: value }))
   }
   const center = useRef<HTMLElement>(null)

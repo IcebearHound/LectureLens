@@ -18,6 +18,7 @@ import { Modal, Spinner } from '../common'
 import { api, errorText, kindNames, lessonPlace, useRoom, type Book, type Course } from '../model'
 import { downloadBlob, fileSize, reader, type Summary } from './portable'
 import { SourceLink } from './Media'
+import { tab } from '../preferences'
 import './lens.css'
 
 type Job = {
@@ -36,12 +37,12 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
   const [personal, toggle] = useState(false)
   const root = 'course/' + course?.id + '/lens'
   const key = 'lens:export:' + course?.id
-  const [token, track] = useState(() => sessionStorage.getItem(key) || '')
+  const [token, track] = useState(() => tab.get(key) || '')
   const [job, update] = useState<Job>()
   const [error, report] = useState('')
   const [requesting, wait] = useState(false)
   function clear() {
-    sessionStorage.removeItem(key)
+    tab.set(key, null)
     track('')
     update(undefined)
     report('')
@@ -77,7 +78,7 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
       const result = await api<Job>(root, { personal })
       update(result)
       track(result.token)
-      sessionStorage.setItem(key, result.token)
+      tab.set(key, result.token)
     } catch (e) {
       report(errorText(e))
     } finally {

@@ -12,8 +12,24 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 from e2e import CHECKS, ROOT, isolated_app
-from fixtures import studio_story
+from fixtures import studio_story, textbook_pdf
 from studio_browser import Writer, run as generate
+
+
+def add_textbook(page):
+    """Include a non-lecture with selectable text, then resume the generated article."""
+    article = page.url
+    page.get_by_role("button", name="资料库", exact=True).click()
+    page.locator("button[data-kind=textbook]").click()
+    page.get_by_role("button", name="导入教材", exact=True).click()
+    page.locator(".dropzone input").first.set_input_files(
+        dict(name="阅读样本.pdf", mimeType="application/pdf", buffer=textbook_pdf())
+    )
+    page.get_by_role("button", name="导入 1 份资料").click()
+    page.get_by_role("button", name="打开教材").click(timeout=60000)
+    expect(page.locator(".doc-sections")).to_contain_text("1.1 词法分析")
+    page.goto(article)
+    expect(page.locator(".lesson-table tr.selected")).to_contain_text("第二次")
 
 
 def export(page, path, personal):
@@ -73,7 +89,10 @@ def check_reader(browser, base, work, library):
         loc(".reading").wait_for()
 
     def loaded(selector):
-        page.wait_for_function("s=>document.querySelector(s)?.naturalWidth>0", arg=selector, timeout=40000)
+        image = loc(selector).first
+        expect(image).to_have_attribute("src", re.compile("^blob:"), timeout=40000)
+        expect(image).to_have_js_property("complete", True)
+        assert image.evaluate("img => img.naturalWidth") > 0
 
     page.goto(base + "?lens", wait_until="domcontentloaded", timeout=60000)
     loc("input[type=file]").set_input_files(
@@ -107,7 +126,8 @@ def check_reader(browser, base, work, library):
         with page.expect_download() as dl:
             loc(".lens-catalog-body .link-quiet").first.click()
         with ZipFile(source) as z:
-            pdf = next(n for n in z.namelist() if n.endswith("/document.pdf"))
+            first = json.loads(z.read("manifest.json"))["documents"][0]
+            pdf = "docs/" + first["id"] + "/document.pdf"
             assert dl.value.path().read_bytes() == z.read(pdf)
         for include in (False, True):
             button("另存课程包").click()
@@ -195,6 +215,28 @@ def check_reader(browser, base, work, library):
                     loaded(".staged-image img")
                     expect(loc(".staged-image .hit")).to_have_count(len(step["hits"][1]))
                 print("Course verified:", course["pages"], "pages,", meta["counts"]["lessons"], "lessons")
+    page.add_init_script("""
+        for (const name of ['localStorage', 'sessionStorage', 'indexedDB'])
+          Object.defineProperty(window, name, {
+            get() { throw new DOMException('Site data disabled', 'SecurityError') }
+          })
+    """)
+    page.goto(base + "?lens", wait_until="domcontentloaded")
+    expect(loc(".lens-drop [role=status]")).to_contain_text("临时阅读")
+    loc("input[type=file]").set_input_files(work / "course.lens")
+    expect(button("临时阅读")).to_be_visible()
+    expect(button("加入书架并阅读")).to_have_count(0)
+    button("临时阅读").click()
+    loc(".lens-index-btn").click()
+    loc(".lens-catalog-body section").filter(has_text="阅读样本.pdf").get_by_text("查看原稿").click()
+    button("文字").click()
+    expect(loc(".text-body")).to_contain_text("程序翻译方法")
+    button("放大字号").click()
+    expect(loc(".text-body")).to_have_css("font-size", "18px")
+    loc(".doc-sections button").filter(has_text="1.1 词法分析").click()
+    expect(loc(".text-body")).to_contain_text("词法分析器")
+    expect(loc(".text-body")).to_have_css("font-size", "18px")
+    print("Storage disabled: temporary textbook reading, font size and navigation OK")
     page.close()
     assert not problems, problems
 
@@ -212,6 +254,7 @@ if __name__ == "__main__":
             page = browser.new_page(viewport={"width": 1366, "height": 865})
             generate(page, backend, endpoint)
             page.set_viewport_size(dict(width=1400, height=950))
+            add_textbook(page)
             export(page, work / "course.lens", False)
             export(page, work / "personal.lens", True)
             assert len(Writer.requests) == 2

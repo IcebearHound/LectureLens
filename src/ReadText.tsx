@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { FileCode2, Minus, Plus, ScanText, TextCursorInput } from 'lucide-react'
 import { Marked } from './common'
 import { readingText, useRoom } from './model'
+import { preferences } from './preferences'
 
 // Render plain React text nodes only. No HTML, imports, evaluation or language server.
 const tokens =
@@ -34,9 +35,9 @@ export function ReadText() {
     !source && deck.kind === 'textbook' ? deck.toc.find((t) => t.n === page.n)?.title : undefined
   const body = source?.text || readingText(page)
   const start = heading && body.startsWith(heading + '\n') ? heading.length + 1 : 0
-  const [offset, scale] = useState(() => Number(localStorage.getItem('ll:text-size')) || 0)
+  const [offset, scale] = useState(() => Number(preferences.get('ll:text-size')) || 0)
   const alter = (step: number) => {
-    localStorage.setItem('ll:text-size', String(offset + step))
+    preferences.set('ll:text-size', String(offset + step))
     scale(offset + step)
   }
   return (

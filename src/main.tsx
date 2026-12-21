@@ -1,5 +1,6 @@
 import { reader } from './lens/portable'
 import { Contents, ExportDialog } from './lens/Package'
+import { preferences } from './preferences'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CloudOff,
@@ -86,7 +87,7 @@ function loadModel(): ModelConfig {
   const defaults = { url: '', name: '', key: '', budget: 15, enabled: false }
   try {
     if (reader) return defaults
-    const options = JSON.parse(localStorage.getItem('ll:model') || '{}')
+    const options = JSON.parse(preferences.get('ll:model') || '{}')
     return { ...defaults, ...options, key: '', enabled: false }
   } catch {
     return defaults
@@ -171,7 +172,7 @@ export default function App() {
   const [chats, setChats] = useState<UserChat>({})
   const [selected, select] = useState('')
   const [panel, setPanel] = useState<Panel>('terms')
-  const [marked, setMarked] = useState(() => !!reader || localStorage.getItem('ll:mark') !== 'off')
+  const [marked, setMarked] = useState(() => !!reader || preferences.get('ll:mark') !== 'off')
   const [immersive, setImmersive] = useState(false)
   const [left, setLeft] = useState(true)
   const [right, setRight] = useState(true)
@@ -200,7 +201,7 @@ export default function App() {
   const activeCourses = lib?.courses.filter((c) => !c.archived) || []
   const course =
     activeCourses.find((c) => c.id === route.cid) ||
-    activeCourses.find((c) => !reader && c.id === localStorage.getItem('ll:course')) ||
+    activeCourses.find((c) => !reader && c.id === preferences.get('ll:course')) ||
     activeCourses[0]
   const cid = course?.id || ''
   const loadStudioBook = useCallback(async () => {
@@ -211,7 +212,7 @@ export default function App() {
   const { studio, syncStudio } = useStudio(reader ? '' : cid, loadStudioBook, refresh)
   const apply = (value: ModelConfig) => {
     setConfig(value)
-    localStorage.setItem(
+    preferences.set(
       'll:model',
       JSON.stringify({
         url: value.url,
@@ -241,7 +242,7 @@ export default function App() {
       return
     }
     let stale = false
-    if (!reader) localStorage.setItem('ll:course', cid)
+    if (!reader) preferences.set('ll:course', cid)
     setError('')
     Promise.all([api<Book>('course/' + cid), api<Study>('course/' + cid + '/study')])
       .then(([b, info]) => {
@@ -475,7 +476,7 @@ export default function App() {
     setImmersive(!immersive)
   }
   const toggleMarked = () => {
-    if (!reader) localStorage.setItem('ll:mark', marked ? 'off' : 'on')
+    if (!reader) preferences.set('ll:mark', marked ? 'off' : 'on')
     setMarked(!marked)
   }
   const term = terms.get(selected) || terms.get(here?.names[0] || '')
