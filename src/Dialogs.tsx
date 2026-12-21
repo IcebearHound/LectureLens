@@ -627,6 +627,11 @@ export function ImportDialog({
       <form onSubmit={submit} className="modal-content">
         <div className="spread form-label">
           <label>导入到</label>
+          {!preset && !busy && (
+            <a className="link-btn" href="?lens" target="_blank" rel="noreferrer">
+              打开 .lens 课程包 <ChevronRight size={13} />
+            </a>
+          )}
           <button type="button" className="link-btn" disabled={busy} onClick={() => open('library')}>
             管理课程 <ChevronRight size={13} />
           </button>
@@ -990,6 +995,9 @@ export function ManageDecks({ book, lib, close, course, refresh, open }: GlobalP
           <button onClick={() => open('library')} className="link-quiet">
             <LibraryBig size={16} />
             切换课程
+          </button>
+          <button className="link-btn" onClick={() => open('package')}>
+            导出课程包
           </button>
           <button className="primary-btn" onClick={() => open('import')}>
             <Plus size={16} />

@@ -1,3 +1,4 @@
+import { PageImage } from '../lens/Media'
 import { useId, useState } from 'react'
 import { ArrowRight, ArrowUpRight, GitFork, Search, MoveRight, MoveLeft, ZoomIn, ZoomOut } from 'lucide-react'
 import { Modal } from '../common'
@@ -51,7 +52,7 @@ function DrawingReader({ net, page, did, jump }: Source) {
       <div className="drawing-reader">
         <div className="drawing-scroll">
           <div className="drawing-page" style={{ width: zoom ? '185%' : '100%', aspectRatio: page.ratio }}>
-            <img src={imgUrl(did, page.n)} alt={'原稿第 ' + page.n + ' 页'} />
+            <PageImage src={imgUrl(did, page.n)} alt={'原稿第 ' + page.n + ' 页'} />
             {nodes.map((node, i) => {
               const [l, t, r, b] = node.box
               return (

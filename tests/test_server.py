@@ -72,6 +72,123 @@ def upload(cid, name="01 系统.pdf"):
     return did
 
 
+class PortableCourses(TestCase):
+    def setUp(self):
+        self.cid = course()
+        self.did = upload(self.cid)
+        self.target = DB.parent / (self.cid + ".lens")
+        self.path = "/api/course/" + self.cid + "/lens"
+        self.headers = {"X-LectureLens": "1"}
+
+    def test_exact_sources_indexes_and_opt_in_records(self):
+        from server import lens, studio
+        from fixtures import studio_story
+
+        story = dict(studio_story(), start=3, end=5)
+        studio.save_lesson(self.cid, self.did, "api", "visible", story)
+        hidden = studio.save_lesson(
+            self.cid, self.did, "api", "removed", dict(story, title="excluded-lesson")
+        )
+        studio.hide(self.cid, hidden, True)
+        note = "note:" + self.did + ":page:3"
+        store.save(
+            self.cid,
+            {
+                note: "personal-note",
+                "bookmark:" + self.did + ":page:3": 1,
+                "ll:model": "private-model",
+                "pageMarks": {self.did: {"4": {"kind": "lab", "title": "已核定练习"}}},
+            },
+        )
+        with store.database() as db:
+            db.execute(
+                "INSERT INTO answers(course,provider,prompt,content) VALUES (?,?,?,?)",
+                (self.cid, "api", "private-prompt", "private-response"),
+            )
+            db.execute(
+                "INSERT INTO studio_translations VALUES(?,?,?,?)",
+                (
+                    self.did,
+                    6,
+                    "offline",
+                    store.dumps(dict(n=6, issues=0, parts=[dict(type="text", en="Task", zh="任务")])),
+                ),
+            )
+        for personal in (False, True):
+            dest = self.target.with_name(str(personal) + self.target.name)
+            with patch.object(tutor, "request_model", side_effect=AssertionError("unexpected model call")):
+                meta = lens.write_course(self.cid, dest, personal=personal)
+            self.assertEqual((1, 1), (meta["counts"]["lessons"], meta["counts"]["translatedPages"]))
+            folder = ASSETS / self.did
+            prefix = f"docs/{self.did}/"
+            with ZipFile(dest) as z:
+                self.assertIsNone(z.testzip())
+                self.assertEqual(json.loads(z.read("manifest.json")), meta)
+                self.assertEqual(json.loads(z.read("book.json")), studio.decorate(self.cid))
+                self.assertEqual(json.loads(z.read("atlas.json"))["stats"]["pages"], 6)
+                self.assertIn(self.did, json.loads(z.read("indexes.json"))["readingOrder"])
+                self.assertEqual(
+                    json.loads(z.read(prefix + "translation.json")),
+                    studio.translation_pages(self.cid, self.did),
+                )
+                records = json.loads(z.read("study.json"))
+                self.assertIn(self.did, records["pageMarks"])
+                self.assertEqual(personal, note in records)
+                for name in ("document.pdf", "raw.json.gz"):
+                    self.assertEqual(z.read(prefix + name), (folder / name).read_bytes())
+                self.assertEqual([n for n in z.namelist() if n.endswith(".pdf")], [prefix + "document.pdf"])
+                self.assertFalse(any(n.endswith((".png", ".webp", ".sqlite")) for n in z.namelist()))
+                contents = b"".join(z.read(n) for n in z.namelist())
+                for secret in [b"private-model", b"private-prompt", b"private-response", b"excluded-lesson"]:
+                    self.assertNotIn(secret, contents)
+                self.assertEqual(personal, b"personal-note" in contents)
+            with self.assertRaisesRegex(ValueError, "同名"):
+                lens.write_course(self.cid, dest)
+
+    def test_abort_or_missing_original_never_leaves_a_partial_backup(self):
+        from server import lens
+
+        def cancel(label, current, total):
+            if total:
+                raise InterruptedError()
+
+        with self.assertRaises(InterruptedError):
+            lens.write_course(self.cid, self.target, progress=cancel)
+        self.assertFalse(self.target.exists())
+        (ASSETS / self.did / "document.pdf").unlink()
+        with self.assertRaisesRegex(ValueError, "缺少课程文件"):
+            lens.write_course(self.cid, self.target)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(list(DB.parent.glob(".packing-*")))
+
+    def test_download_is_local_ephemeral_and_course_scoped(self):
+        from server import lens_routes
+
+        pool = lens_routes.Exports()
+        api.app.state.exports = pool
+        self.addCleanup(delattr, api.app.state, "exports")
+        self.addCleanup(pool.close)
+        self.assertEqual(403, request(self.path, json={}).status_code)
+        self.assertEqual(400, request(self.path, json={"personal": "no"}, headers=self.headers).status_code)
+        response = request(self.path, json={}, headers=self.headers)
+        self.assertEqual(response.status_code, 202)
+        token = response.json()["token"]
+        pool.thread.join(60)
+        state = request(self.path + "/" + token).json()
+        self.assertEqual(state["state"], "ready", state)
+        self.assertEqual(state["total"], state["done"])
+        link = self.path + "/" + token + "/download"
+        self.assertEqual(request(link.replace(self.cid, course())).status_code, 400)
+        self.assertEqual(request(link, headers={"Sec-Fetch-Site": "cross-site"}).status_code, 403)
+        result = request(link)
+        self.assertIn(".lens", result.headers["content-disposition"])
+        self.assertEqual(len(result.content), state["size"])
+        with ZipFile(BytesIO(result.content)) as z:
+            self.assertEqual(json.loads(z.read("manifest.json"))["course"]["id"], self.cid)
+        pool.expire(pool.jobs[token])
+        self.assertEqual(request(link).status_code, 400)
+
+
 class CoursePack(TestCase):
     def test_current_question_or_distinctive_notation_before_loose_topic_match(self):
         from server.lookup import correction

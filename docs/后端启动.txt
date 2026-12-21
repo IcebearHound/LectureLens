@@ -1,0 +1,21 @@
+LectureLens · 本机版
+
+1. 请先完整解压到一个可写的文件夹，再启动。不要在压缩包中直接双击。
+2. 安装 Python 3.11 或更高版本。Windows 双击「启动学习平台.cmd」；
+   macOS / Linux 在解压出的 LectureLens 文件夹内运行 python3 start.py。
+   首次启动会联网，将 Python 依赖装进文件夹内独立的 .venv 环境。
+3. 浏览器将打开 http://127.0.0.1:7315/ 。使用期间保留启动窗口；按 Ctrl+C 安全退出。
+4. 在「导入资料」中选择课程和文件。Office 文档需要桌面版 Office 或 LibreOffice，
+   也可以先转成 PDF。用「精讲工坊」选择 Codex、API 或 MCP，预览后再开始生成。
+   界面已编译，普通启动与 API 调用不需要 Node.js。使用 MCP 需另外安装 Node.js 24。
+   Codex 使用本机已登录的 Codex CLI。模型调用与在线翻译可能产生费用。
+5. 在「课程包」导出 .lens；打开 https://icebearhound.github.io/LectureLens/?lens
+   或从本机版「课程包 → 打开书架」选择这个文件。阅读不重新调用模型。
+
+完整课程包内含原文件和可见的生成内容，未加密。请只分享可转发的资料。
+本机资料库默认保存在 .local 下。要搬迁或升级，请先关闭服务、备份整个 .local，
+再把它放入新版本目录；不要把它、.venv 或模型密钥上传到 GitHub。
+只需要阅读别人发来的 .lens 时，无须启动后端。
+
+更多说明：docs/本机使用.md
+项目源码：https://github.com/IcebearHound/LectureLens

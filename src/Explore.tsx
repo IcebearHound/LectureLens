@@ -1,3 +1,4 @@
+import { reader } from './lens/portable'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -246,10 +247,12 @@ export function BrowseTerms({ refresh }: { refresh: () => Promise<void> }) {
             <Download size={16} />
             导出词表
           </button>
-          <button className="primary-btn" onClick={() => open('custom')}>
-            <Plus size={17} />
-            添加术语
-          </button>
+          {!reader && (
+            <button className="primary-btn" onClick={() => open('custom')}>
+              <Plus size={17} />
+              添加术语
+            </button>
+          )}
         </PageTitle>
         <div className={'directory' + (reading ? ' mobile-reading' : '')}>
           <section className="term-index">
@@ -307,7 +310,7 @@ export function BrowseTerms({ refresh }: { refresh: () => Promise<void> }) {
             </div>
             <div className="list-stats spread">
               <small>当前范围 · {filtered.length} 个术语</small>
-              {activeSource !== 'lesson' && filtered.some(eligible) && (
+              {!reader && activeSource !== 'lesson' && filtered.some(eligible) && (
                 <button className="link-btn" onClick={() => showBatch(true)}>
                   <Sparkles size={14} />
                   批量补全

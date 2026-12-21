@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { pdfAssets } from './scripts/pdf-assets.ts'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -18,6 +19,7 @@ export default defineConfig({
   envDir: false,
   plugins: [
     react(),
+    pdfAssets(),
     {
       name: 'public-teaching-texts',
       resolveId(id) {
@@ -35,7 +37,7 @@ export default defineConfig({
       },
     },
   ],
-  build: { outDir: resolve(root, 'dist-pages'), emptyOutDir: true },
+  build: { outDir: resolve(root, 'dist-pages'), emptyOutDir: true, license: { fileName: 'third-party.md' } },
   server: {
     fs: {
       allow: [resolve(root, 'src'), resolve(root, 'site'), resolve(root, 'node_modules')],

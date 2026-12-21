@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "build:pages": "tsc --noEmit && vite build --config vite.pages.config.ts",
+    "build:pages": "tsc --noEmit && vite build --outDir .generated/backend-ui && vite build --config vite.pages.config.ts && node scripts/package-backend.mjs",
     "dev:pages": "vite --config vite.pages.config.ts --host 127.0.0.1",
     "preview:pages": "vite preview --config vite.pages.config.ts --host 127.0.0.1",
     "check": "tsc --noEmit",
@@ -19,8 +19,10 @@
     "@fontsource-variable/noto-sans-sc": "5.3.2",
     "@fontsource/ibm-plex-mono": "5.2.7",
     "@modelcontextprotocol/sdk": "1.32.3",
+    "@zip.js/zip.js": "2.28.0",
     "katex": "0.19.1",
     "lucide-react": "1.24.0",
+    "pdfjs-dist": "6.5.438",
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "zod": "4.6.7"
@@ -31,6 +33,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.1.2",
     "prettier": "3.9.6",
+    "rolldown": "1.2.19",
     "typescript": "5.9.3",
     "vite": "8.3.5"
   }

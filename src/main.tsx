@@ -1,8 +1,10 @@
-import { createRoot } from 'react-dom/client'
+import { reader } from './lens/portable'
+import { Contents, ExportDialog } from './lens/Package'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   CloudOff,
   FileUp,
+  FileArchive,
   LibraryBig,
   FolderOpen,
   Search,
@@ -83,6 +85,7 @@ const tabs = [
 function loadModel(): ModelConfig {
   const defaults = { url: '', name: '', key: '', budget: 15, enabled: false }
   try {
+    if (reader) return defaults
     const options = JSON.parse(localStorage.getItem('ll:model') || '{}')
     return { ...defaults, ...options, key: '', enabled: false }
   } catch {
@@ -152,7 +155,7 @@ function useRecords() {
   return { records, write, init, unsaved, sync, markEpoch }
 }
 
-function App() {
+export default function App() {
   const [lib, setLib] = useState<Library>()
   const [book, setBook] = useState<Book>()
   const [route, changeRoute] = useState<Route>(readRoute)
@@ -168,7 +171,7 @@ function App() {
   const [chats, setChats] = useState<UserChat>({})
   const [selected, select] = useState('')
   const [panel, setPanel] = useState<Panel>('terms')
-  const [marked, setMarked] = useState(() => localStorage.getItem('ll:mark') !== 'off')
+  const [marked, setMarked] = useState(() => !!reader || localStorage.getItem('ll:mark') !== 'off')
   const [immersive, setImmersive] = useState(false)
   const [left, setLeft] = useState(true)
   const [right, setRight] = useState(true)
@@ -197,7 +200,7 @@ function App() {
   const activeCourses = lib?.courses.filter((c) => !c.archived) || []
   const course =
     activeCourses.find((c) => c.id === route.cid) ||
-    activeCourses.find((c) => c.id === localStorage.getItem('ll:course')) ||
+    activeCourses.find((c) => !reader && c.id === localStorage.getItem('ll:course')) ||
     activeCourses[0]
   const cid = course?.id || ''
   const loadStudioBook = useCallback(async () => {
@@ -205,7 +208,7 @@ function App() {
     const value = await api<Book>('course/' + cid)
     setBook((old) => (old?.id === cid ? value : old))
   }, [cid])
-  const { studio, syncStudio } = useStudio(cid, loadStudioBook, refresh)
+  const { studio, syncStudio } = useStudio(reader ? '' : cid, loadStudioBook, refresh)
   const apply = (value: ModelConfig) => {
     setConfig(value)
     localStorage.setItem(
@@ -238,7 +241,7 @@ function App() {
       return
     }
     let stale = false
-    localStorage.setItem('ll:course', cid)
+    if (!reader) localStorage.setItem('ll:course', cid)
     setError('')
     Promise.all([api<Book>('course/' + cid), api<Study>('course/' + cid + '/study')])
       .then(([b, info]) => {
@@ -416,6 +419,13 @@ function App() {
   const open = (dialog: DialogName, editTerm?: Term) => {
     setEdit(editTerm)
     setExercise(undefined)
+    if (
+      reader &&
+      ['library', 'manage', 'studio', 'translate', 'import', 'bookImport', 'custom', 'settings'].includes(
+        dialog,
+      )
+    )
+      return setModal('package')
     setModal(dialog)
   }
   const rehearse = (example: CourseExercise, n: number) => {
@@ -465,7 +475,7 @@ function App() {
     setImmersive(!immersive)
   }
   const toggleMarked = () => {
-    localStorage.setItem('ll:mark', marked ? 'off' : 'on')
+    if (!reader) localStorage.setItem('ll:mark', marked ? 'off' : 'on')
     setMarked(!marked)
   }
   const term = terms.get(selected) || terms.get(here?.names[0] || '')
@@ -663,6 +673,7 @@ function App() {
           ) : (
             <NotesView key={cid} />
           )}
+          {reader && modal === 'package' && <Contents close={close} />}
           {modal === 'search' && <SearchDialog close={close} />}
           {modal === 'custom' && <EditTerm info={edit} close={close} refresh={refresh} />}
           {modal === 'keys' && <Shortcuts close={close} />}
@@ -731,7 +742,7 @@ function App() {
       {!immersive && (
         <header className="topbar">
           <button
-            aria-label="切换课程"
+            aria-label={reader ? '查看课程包目录' : '切换课程'}
             className="brand-zone"
             disabled={!lib}
             onClick={() => open('library')}
@@ -782,54 +793,89 @@ function App() {
               <span>搜索课程内容</span>
               <kbd>Ctrl K</kbd>
             </button>
-            {ready && (
-              <button
-                className="studio-entry"
-                type="button"
-                onClick={() => open('studio')}
-                aria-label="精讲工坊"
-                title="制作精讲、翻译全文或查看后台进度"
-              >
-                {live(studio?.jobs[0]) ? <LoaderCircle className="spin" size={17} /> : <Sparkles size={17} />}
-                <span>{live(studio?.jobs[0]) ? '处理中' : '精讲工坊'}</span>
-              </button>
+            {reader ? (
+              <>
+                <a className="link-quiet lens-shelf-link" aria-label="课程书架" title="课程书架" href="?lens">
+                  <LibraryBig size={18} />
+                  <span>书架</span>
+                </a>
+                <button className="primary-btn lens-index-btn" onClick={() => open('package')}>
+                  <FileArchive size={17} />
+                  课程包目录
+                </button>
+              </>
+            ) : (
+              <>
+                {ready && (
+                  <button
+                    className="studio-entry"
+                    type="button"
+                    onClick={() => open('studio')}
+                    aria-label="精讲工坊"
+                    title="制作精讲、翻译全文或查看后台进度"
+                  >
+                    {live(studio?.jobs[0]) ? (
+                      <LoaderCircle className="spin" size={17} />
+                    ) : (
+                      <Sparkles size={17} />
+                    )}
+                    <span>{live(studio?.jobs[0]) ? '处理中' : '精讲工坊'}</span>
+                  </button>
+                )}
+                <button
+                  className="primary-btn import-btn"
+                  disabled={!lib}
+                  onClick={() => open('import')}
+                  aria-label="导入资料"
+                >
+                  {busy ? <LoaderCircle className="spin" size={17} /> : <Plus size={18} strokeWidth={2.4} />}
+                  <span>{busy ? '导入中 ' + busy : '导入资料'}</span>
+                </button>
+                <button
+                  className="link-quiet lens-export-btn"
+                  disabled={!lib}
+                  onClick={() => open('package')}
+                  title="打开或导出 .lens 课程包"
+                  aria-label="课程包"
+                >
+                  <FileArchive size={19} />
+                  <span>课程包</span>
+                </button>
+                <button
+                  className="icon-btn settings-open"
+                  disabled={!lib}
+                  onClick={() => open('settings')}
+                  title="学习设置"
+                  aria-label="学习设置"
+                >
+                  <Settings2 size={20} />
+                </button>
+                <button
+                  className="icon-btn mobile-course"
+                  disabled={!lib}
+                  onClick={() => open('library')}
+                  aria-label="课程列表"
+                >
+                  <LibraryBig size={21} />
+                </button>
+              </>
             )}
-            <button
-              className="primary-btn import-btn"
-              disabled={!lib}
-              onClick={() => open('import')}
-              aria-label="导入资料"
-            >
-              {busy ? <LoaderCircle className="spin" size={17} /> : <Plus size={18} strokeWidth={2.4} />}
-              <span>{busy ? '导入中 ' + busy : '导入资料'}</span>
-            </button>
-            <button
-              className="icon-btn settings-open"
-              disabled={!lib}
-              onClick={() => open('settings')}
-              title="学习设置"
-              aria-label="学习设置"
-            >
-              <Settings2 size={20} />
-            </button>
-            <button
-              className="icon-btn mobile-course"
-              disabled={!lib}
-              onClick={() => open('library')}
-              aria-label="课程列表"
-            >
-              <LibraryBig size={21} />
-            </button>
           </div>
         </header>
       )}
       {unsaved && (
         <div className="sync-alert">
           <AlertCircle size={16} />
-          学习记录未同步到本机服务，请暂时保留此页面。<button onClick={sync}>重试</button>
+          {reader
+            ? '无法保存学习记录，请检查浏览器存储空间或重新打开课程。'
+            : '学习记录未同步到本机服务，请暂时保留此页面。'}
+          <button onClick={sync}>重试</button>
         </div>
       )}
       {content}
+      {!reader && modal === 'package' && (
+        <ExportDialog key={cid} course={course} book={activeBook} close={close} />
+      )}
       {lib && modal === 'library' && <CourseManager {...globals} />}
       {lib && (modal === 'import' || modal === 'bookImport') && (
         <ImportDialog
@@ -849,7 +895,6 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
 export type GlobalProps = {
   lib: Library
   course?: Course

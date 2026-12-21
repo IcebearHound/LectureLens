@@ -18,31 +18,38 @@ from .store import database, dumps, uid
 
 
 def decorate(course):
-    book = json.loads(store.snapshot(course))
     with database() as db:
-        by_deck = {d["id"]: d for d in book["decks"] if not d["sourceCode"]}
-        for d in by_deck.values():
-            d["english"] = translation.english(d)
-        for r in db.execute(
-            """SELECT s.id,s.deck,s.body,s.provider FROM studio_lessons s
-                    JOIN decks d ON d.id=s.deck WHERE d.course=? AND s.hidden=0 AND d.archived=0
-                    ORDER BY s.anchor,s.rowid""",
-            (course,),
-        ):
-            d = by_deck.get(r["deck"])
-            if d and d["kind"] == "lecture":
-                d.setdefault("lessons", []).append(
-                    dict(json.loads(r["body"]), id=r["id"], provider=r["provider"])
-                )
-        for r in db.execute(
-            """SELECT t.deck,count(*) AS total,
-                  sum(json_extract(t.body,'$.issues')) AS issues
-                  FROM studio_translations t JOIN decks d ON d.id=t.deck
-                  WHERE d.course=? AND d.archived=0 GROUP BY t.deck""",
-            (course,),
-        ):
-            if r["deck"] in by_deck:
-                by_deck[r["deck"]]["translation"] = dict(total=r["total"], issues=r["issues"])
+        return decorated_snapshot(db, course)
+
+
+def decorated_snapshot(db, course):
+    row = db.execute("SELECT payload FROM snapshots WHERE course=?", (course,)).fetchone()
+    if not row:
+        return json.loads(store.snapshot(course))
+    book = json.loads(row["payload"])
+    by_deck = {d["id"]: d for d in book["decks"] if not d["sourceCode"]}
+    for d in by_deck.values():
+        d["english"] = translation.english(d)
+    for r in db.execute(
+        """SELECT s.id,s.deck,s.body,s.provider FROM studio_lessons s
+                JOIN decks d ON d.id=s.deck WHERE d.course=? AND s.hidden=0 AND d.archived=0
+                ORDER BY s.anchor,s.rowid""",
+        (course,),
+    ):
+        d = by_deck.get(r["deck"])
+        if d and d["kind"] == "lecture":
+            d.setdefault("lessons", []).append(
+                dict(json.loads(r["body"]), id=r["id"], provider=r["provider"])
+            )
+    for r in db.execute(
+        """SELECT t.deck,count(*) AS total,
+              sum(json_extract(t.body,'$.issues')) AS issues
+              FROM studio_translations t JOIN decks d ON d.id=t.deck
+              WHERE d.course=? AND d.archived=0 GROUP BY t.deck""",
+        (course,),
+    ):
+        if r["deck"] in by_deck:
+            by_deck[r["deck"]]["translation"] = dict(total=r["total"], issues=r["issues"])
     return book
 
 
@@ -59,13 +66,15 @@ def _check_deck(db, course, did):
 
 def translation_pages(course, did):
     with database() as db:
-        row = _check_deck(db, course, did)
-        pages = [
-            dict(json.loads(r["body"]), provider=r["provider"])
-            for r in db.execute(
-                "SELECT body,provider FROM studio_translations WHERE deck=? ORDER BY n", (did,)
-            )
-        ]
+        return translations(db, course, did)
+
+
+def translations(db, course, did):
+    row = _check_deck(db, course, did)
+    pages = [
+        dict(json.loads(r["body"]), provider=r["provider"])
+        for r in db.execute("SELECT body,provider FROM studio_translations WHERE deck=? ORDER BY n", (did,))
+    ]
     return dict(title=row["title"], count=row["count"], pages=pages)
 
 

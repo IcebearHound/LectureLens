@@ -1,3 +1,4 @@
+import { PageImage } from '../lens/Media'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -166,7 +167,8 @@ export function Inspect({ data, d, p, close }: DialogProps) {
   const [error, fail] = useState('')
   const [response, show] = useState<Suggestion>()
   const [commit, approve] = useState<number[]>([])
-  const enabled = config.enabled && (config.provider||'api')==='api' && !!config.name && localModel(config.url)
+  const enabled =
+    config.enabled && (config.provider || 'api') === 'api' && !!config.name && localModel(config.url)
   const selected = numbers.slice().sort((a, b) => a - b)
   const count = mode === 'detail' ? 1 : 6
   const toggle = (list: number[], n: number) =>
@@ -272,7 +274,7 @@ export function Inspect({ data, d, p, close }: DialogProps) {
             </p>
             {response.items.map((row) => (
               <label className="atlas-proposal" key={row.n}>
-                <img src={imgUrl(d.id, row.n, true)} alt={'原页 P' + row.n} />
+                <PageImage src={imgUrl(d.id, row.n, true)} alt={'原页 P' + row.n} />
                 <span>
                   <b>
                     <input
@@ -364,7 +366,7 @@ export function Inspect({ data, d, p, close }: DialogProps) {
                       !allowed || busy || (count > 1 && numbers.length >= count && !numbers.includes(row.n))
                     }
                   >
-                    <img src={imgUrl(d.id, row.n, true)} alt="" />
+                    <PageImage src={imgUrl(d.id, row.n, true)} alt="" />
                     <span>
                       {numbers.includes(row.n) && <Check size={14} />}P{row.n}
                       {!allowed ? ' · 受保护' : row.issues.length ? ' · 待核' : ''}

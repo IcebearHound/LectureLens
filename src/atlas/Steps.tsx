@@ -1,3 +1,5 @@
+import { PageImage } from '../lens/Media'
+import { reader, preload } from '../lens/portable'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -165,7 +167,8 @@ function StepReader({
   const copy = async () => {
     const link =
       location.origin +
-      '/' +
+      location.pathname +
+      location.search +
       routeHash({
         cid: course.id,
         stage: 'map',
@@ -199,6 +202,7 @@ function StepReader({
     mark(false)
     lookup('')
     if (!version || original || !frames[index + 1]) return
+    if (reader) return preload(frameSrc(course.id, d.id, p.n, index + 2, version))
     const id = window.setTimeout(() => {
       const image = new Image()
       image.src = frameSrc(course.id, d.id, p.n, index + 2, version)
@@ -338,7 +342,7 @@ function StepReader({
                   <Spinner>加载画面…</Spinner>
                 ))}
               <div className="staged-image" style={{ visibility: ready ? 'visible' : 'hidden' }}>
-                <img
+                <PageImage
                   key={url}
                   src={url}
                   onLoad={() => {
@@ -496,10 +500,12 @@ function StepReader({
               )}
             </div>
             <div className="staged-options">
-              <button className="link-btn" onClick={() => ask(true)}>
-                <MessageCircleQuestion size={15} />
-                问这一步
-              </button>
+              {!reader && (
+                <button className="link-btn" onClick={() => ask(true)}>
+                  <MessageCircleQuestion size={15} />
+                  问这一步
+                </button>
+              )}
               <SourceExercise did={d.id} n={p.n} compact />
               {version ? (
                 <button
@@ -512,7 +518,7 @@ function StepReader({
                   <Projector size={15} />
                   {original ? '回到分步' : '对照原图'}
                 </button>
-              ) : (
+              ) : reader ? null : (
                 <button
                   className="link-btn"
                   onClick={() => void build()}
@@ -527,10 +533,16 @@ function StepReader({
                 <Focus size={15} />
                 {boxes ? '隐藏标框' : '显示标框'}
               </button>
-              <button className="link-quiet" onClick={() => void copy()}>
-                <Link2 size={15} />
-                {copied ? '已复制' : '复制这一步'}
-              </button>
+              {(!reader || reader.persistent) && (
+                <button
+                  className="link-quiet"
+                  onClick={() => void copy()}
+                  title={reader ? '复制仅限此浏览器使用的阅读位置' : '复制这一步'}
+                >
+                  <Link2 size={15} />
+                  {copied ? '已复制' : '复制这一步'}
+                </button>
+              )}
             </div>
             <small className="staged-caption" role="status">
               {msg ||

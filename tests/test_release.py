@@ -1,0 +1,84 @@
+"""Public release checks: run against the exact output of npm run build:pages."""
+
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+ZIP = ROOT / "dist-pages/LectureLens-Backend.zip"
+
+
+class BackendRelease(unittest.TestCase):
+    def setUp(self):
+        if not ZIP.exists():
+            if (ROOT / "dist-pages/index.html").exists():
+                self.fail("Pages was built without the backend ZIP")
+            self.skipTest("build:pages creates the backend ZIP")
+
+    def test_file_inventory_and_references(self):
+        with ZipFile(ZIP) as archive:
+            self.assertIsNone(archive.testzip())
+            names = set(archive.namelist())
+            self.assertEqual(len(names), len(archive.filelist))
+            self.assertTrue(
+                all(n.startswith("LectureLens/") and ".." not in n and "\\" not in n for n in names)
+            )
+            files = {n.removeprefix("LectureLens/") for n in names}
+            required = {
+                "先读我.txt",
+                "启动学习平台.cmd",
+                "PREBUILT",
+                "start.py",
+                "requirements.txt",
+                "requirements-mt.txt",
+                "server/lens.py",
+                "server/lens_routes.py",
+                "server/ocr.ps1",
+                "src/term-case.json",
+                "src/term-context.json",
+                "materials/translation.tsv",
+                "dist/index.html",
+                "dist/mark.svg",
+                "dist/third-party.md",
+                "dist/pdfjs/LICENSE",
+                "scripts/THIRD-PARTY.txt",
+            }
+            self.assertFalse(required - files)
+            for name in files:
+                self.assertNotRegex(
+                    name,
+                    r"(?i)(?:^|/)(?:\.|_+pycache__|inbox|library|node_modules|deep/)|(?:\.pptx?|\.docx?|\.epub|\.pdf|\.sqlite.*|\.lens|\.key|\.env|\.pem|\.map|\.gz)$",
+                )
+                self.assertNotIn(name, {"materials/homework.tsv", "materials/compiler-hints.tsv"})
+                if name.startswith("server/"):
+                    self.assertEqual(archive.read("LectureLens/" + name), (ROOT / name).read_bytes(), name)
+            entry = archive.read("LectureLens/dist/index.html").decode()
+            scripts = re.findall(r'src="/(assets/[^"]+\.js)"', entry)
+            self.assertTrue(scripts)
+            for js in scripts:
+                self.assertIn("dist/" + js, files)
+            self.assertTrue(any(n.startswith("dist/assets/pdf.worker") and n.endswith(".mjs") for n in files))
+            self.assertNotIn(b"\n", archive.read("LectureLens/启动学习平台.cmd").replace(b"\r\n", b""))
+            pages = ROOT / "dist-pages"
+            self.assertFalse(list(pages.rglob("*.lens")))
+
+    def test_bridges_need_no_node_modules(self):
+        with tempfile.TemporaryDirectory() as folder, ZipFile(ZIP) as archive:
+            for n in archive.namelist():
+                if re.fullmatch(r"LectureLens/scripts/[\w-]+\.mjs", n):
+                    archive.extract(n, folder)
+            # No server or credentials: both programs must start and handle invalid input themselves.
+            for bridge, code, message in [("model-client", 0, "connection"), ("lecture-mcp", 2, "--course")]:
+                result = subprocess.run(
+                    ["node", f"LectureLens/scripts/{bridge}.mjs"],
+                    input="{}",
+                    cwd=folder,
+                    capture_output=True,
+                    encoding="utf-8",
+                    timeout=20,
+                )
+                self.assertEqual(code, result.returncode, result.stderr)
+                self.assertIn(message, result.stderr + result.stdout)

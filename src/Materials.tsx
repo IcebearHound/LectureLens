@@ -1,3 +1,5 @@
+import { PageImage, SourceLink } from './lens/Media'
+import { reader } from './lens/portable'
 import { useState, useMemo, useDeferredValue } from 'react'
 import {
   ArrowRight,
@@ -333,7 +335,7 @@ function BookRow({ d, query }: { d: Deck; query: string }) {
     <article className="volume">
       <div className="volume-meta">
         <button className="book-cover" aria-label={'阅读 ' + d.title} onClick={read}>
-          <img src={imgUrl(d.id, 1, true)} loading="lazy" alt="" />
+          <PageImage src={imgUrl(d.id, 1, true)} loading="lazy" alt="" />
         </button>
         <div>
           <h2>{d.title}</h2>
@@ -356,10 +358,10 @@ function BookRow({ d, query }: { d: Deck; query: string }) {
                 从头读
               </button>
             )}
-            <a className="link-quiet" href={'/api/files/' + d.id + '/source'} download>
+            <SourceLink deck={d} className="link-quiet">
               <Download size={15} />
               原文件
-            </a>
+            </SourceLink>
           </div>
         </div>
       </div>
@@ -558,7 +560,7 @@ export function Materials() {
         <PageTitle title="课程资料" label={book.decks.length + ' 份文件'}>
           <button className="outline-btn" onClick={() => open('manage')}>
             <FolderCog size={16} />
-            管理资料
+            {reader ? '课程包目录' : '管理资料'}
           </button>
         </PageTitle>
         <nav aria-label="资料类型" className="material-tabs">
@@ -595,10 +597,14 @@ export function Materials() {
                   </small>
                 </>
               ) : selected === 'textbook' ? (
-                <button className="primary-btn" onClick={add}>
-                  <Plus size={17} />
-                  导入教材
-                </button>
+                reader ? (
+                  <h3>教材目录</h3>
+                ) : (
+                  <button className="primary-btn" onClick={add}>
+                    <Plus size={17} />
+                    导入教材
+                  </button>
+                )
               ) : (
                 <h3>
                   <Presentation size={18} />
@@ -620,12 +626,14 @@ export function Materials() {
             <Blank
               icon={<Icon size={32} />}
               title={'还没有' + kindNames[selected]}
-              text={blankText[selected]}
+              text={reader ? '这个课程包没有收录此类资料。' : blankText[selected]}
             >
-              <button className="primary-btn" onClick={add}>
-                <Upload size={16} />
-                {selected === 'textbook' ? '导入教材' : '选择资料'}
-              </button>
+              {!reader && (
+                <button className="primary-btn" onClick={add}>
+                  <Upload size={16} />
+                  {selected === 'textbook' ? '导入教材' : '选择资料'}
+                </button>
+              )}
             </Blank>
           </div>
         ) : !list.length ? (

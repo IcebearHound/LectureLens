@@ -1,3 +1,5 @@
+import { PageImage, SourceLink } from './lens/Media'
+import { reader, preload } from './lens/portable'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
@@ -130,7 +132,11 @@ function Sidebar() {
   return (
     <aside className={'side-nav' + (showLeft ? '' : ' hidden')} aria-label="课程目录">
       <div className="course-block">
-        <button className="course-choice" onClick={() => open('library')} title="切换或管理课程">
+        <button
+          className="course-choice"
+          onClick={() => open('library')}
+          title={reader ? '查看课程包目录' : '切换或管理课程'}
+        >
           <span className="course-mark">
             {course.id === 'compiler' ? <Code2 size={23} strokeWidth={2.5} /> : <GraduationCap size={23} />}
           </span>
@@ -184,7 +190,7 @@ function Sidebar() {
               >
                 <span>{pad(p.n)}</span>
                 <div>
-                  <img
+                  <PageImage
                     loading="lazy"
                     src={imgUrl(deck.id, p.n, true)}
                     alt={p.title}
@@ -326,7 +332,7 @@ function Sidebar() {
         <div className="spread">
           <button className="link-quiet" onClick={() => open('manage')}>
             <FolderCog size={16} />
-            管理资料
+            {reader ? '课程包目录' : '管理资料'}
           </button>
           <button
             className="icon-btn"
@@ -386,7 +392,7 @@ export function SourceShelf({ close }: { close: () => void }) {
             onClick={() => go({ deck: deck.id, mode: 'page', n: page.n })}
             className={anchor ? 'main-ref' : ''}
           >
-            <img
+            <PageImage
               src={imgUrl(deck.id, page.n, true)}
               loading="lazy"
               alt=""
@@ -593,7 +599,7 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
                 </button>
               </div>
             ) : (
-              <img
+              <PageImage
                 key={path}
                 draggable={false}
                 alt={page.title + ' · 第 ' + page.n + ' 页' + (step ? ' · 第 ' + step + ' 步' : '')}
@@ -848,7 +854,7 @@ function Controls({ zoomTools }: { zoomTools?: ReactNode }) {
         </button>
       </div>
       <div className="reader-actions">
-        {zoomTools && <RegionTrigger />}
+        {!reader && zoomTools && <RegionTrigger />}
         <button
           className={'icon-btn' + (starred ? ' starred' : '')}
           aria-pressed={starred}
@@ -861,15 +867,14 @@ function Controls({ zoomTools }: { zoomTools?: ReactNode }) {
         >
           <Bookmark size={18} fill={starred ? 'currentColor' : 'none'} />
         </button>
-        <a
+        <SourceLink
+          deck={deck}
           className="icon-btn source-download"
           aria-label="下载原文件"
-          href={'/api/files/' + deck.id + '/source'}
           title={'下载 ' + deck.filename}
-          download
         >
           <Download size={18} />
-        </a>
+        </SourceLink>
         <button
           className="icon-btn"
           onClick={expand}
@@ -977,13 +982,13 @@ function OriginalExtras() {
           </button>
         )}
       </div>
-      {!page.terms.length && (
+      {!reader && !page.terms.length && (
         <button className="link-quiet" onClick={() => open('custom')}>
           <PencilLine size={14} />
           为本页补充术语
         </button>
       )}
-      {deck.kind === 'lecture' && <PageMarkEditor key={page.n} />}
+      {!reader && deck.kind === 'lecture' && <PageMarkEditor key={page.n} />}
       {trace && <FlowButton key={'f:' + deck.id + ':' + page.n} trace={trace} did={deck.id} n={page.n} />}
       {deck.kind === 'lecture' && page.diagram && (
         <DiagramButton key={'drawing:' + deck.id + ':' + page.n} page={page} did={deck.id} />
@@ -1008,10 +1013,10 @@ function OriginalExtras() {
           </p>
         </details>
       )}
-      <a className="link-quiet raw-download" href={'/api/files/' + deck.id + '/source'} download>
+      <SourceLink deck={deck} className="link-quiet raw-download">
         <Download size={14} />
         下载原文件
-      </a>
+      </SourceLink>
     </div>
   )
 }
@@ -1042,12 +1047,14 @@ export function StudyView() {
   const lecture = deck.kind === 'lecture'
   const readable = !!(page.source || page.text || page.ocr)
   const desired =
-    preferences[deck.id] || localStorage.getItem('ll:layout:' + deck.id) || (page.source ? 'text' : 'wide')
+    preferences[deck.id] ||
+    (!reader && localStorage.getItem('ll:layout:' + deck.id)) ||
+    (page.source ? 'text' : 'wide')
   const view = desired === 'text' && !readable ? 'wide' : desired
   const parallel = place.mode === 'parallel'
   const asText = !parallel && !lecture && view === 'text'
   const fit = (value: string) => {
-    localStorage.setItem('ll:layout:' + deck.id, value)
+    if (!reader) localStorage.setItem('ll:layout:' + deck.id, value)
     remember((prev) => ({ ...prev, [deck.id]: value }))
   }
   const center = useRef<HTMLElement>(null)
@@ -1058,12 +1065,9 @@ export function StudyView() {
   }, [local])
   useEffect(() => {
     const p = rendered && !asText ? page.n + 1 : 0
-    if (p && p <= deck.count) {
-      const img = new Image()
-      img.src = imgUrl(deck.id, p)
-    }
+    if (p && p <= deck.count) return preload(imgUrl(deck.id, p))
   }, [deck, rendered, page.n, asText])
-  const bilingual = !!(deck.english || deck.translation) && !deck.sourceCode
+  const bilingual = !!((!reader && deck.english) || deck.translation) && !deck.sourceCode
   const translator = bilingual ? (
     <button
       aria-pressed={parallel}
@@ -1123,7 +1127,7 @@ export function StudyView() {
             <div className="row">
               {lecture ? (
                 <div className="segmented study-modes" aria-label="阅读模式">
-                  {!deck.code && (
+                  {!deck.code && (!reader || !!deck.lessons?.length) && (
                     <button aria-pressed={!!article} onClick={enterLesson}>
                       <Sparkles size={15} />
                       {deck.lessons?.length ? '精讲' : 'AI 精讲'}
@@ -1238,10 +1242,12 @@ export function StudyView() {
                 <BookOpen size={16} />
                 术语{page.terms.length > 0 ? '解析' : ''}
               </button>
-              <button onClick={() => showPanel('chat')}>
-                <Sparkles size={16} />
-                AI 助教
-              </button>
+              {!reader && (
+                <button onClick={() => showPanel('chat')}>
+                  <Sparkles size={16} />
+                  AI 助教
+                </button>
+              )}
               <button onClick={() => showPanel('notes')}>
                 <NotebookPen size={16} />
                 笔记

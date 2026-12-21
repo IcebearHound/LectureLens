@@ -12,7 +12,7 @@
 .studio-entry:hover {
   background: var(--light);
 }
-@media (min-width: 981px) and (max-width: 1540px) {
+@media (min-width: 981px) and (max-width: 1720px) {
   .topbar .top-actions {
     gap: 8px;
   }
@@ -34,7 +34,7 @@
     display: none;
   }
 }
-@media (max-width: 385px) {
+@media (max-width: 420px) {
   .topbar .import-btn span {
     display: none;
   }

@@ -1,3 +1,4 @@
+import { PageImage } from '../lens/Media'
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, GitMerge, Repeat2 } from 'lucide-react'
 import { Modal } from '../common'
@@ -404,7 +405,7 @@ function Inspector({ trace, did, n }: Props) {
       </div>
       {pic ? (
         <div className="fl-figure">
-          <img src={imgUrl(did, pic)} alt={'原稿第 ' + pic + ' 页'} />
+          <PageImage src={imgUrl(did, pic)} alt={'原稿第 ' + pic + ' 页'} />
         </div>
       ) : (
         <div className="fl-grid">

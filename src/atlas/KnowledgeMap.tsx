@@ -1,3 +1,5 @@
+import { PageImage } from '../lens/Media'
+import { reader } from '../lens/portable'
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertCircle,
@@ -157,7 +159,7 @@ function SourcePreview({ d, p, raw }: Selected & { raw: Page }) {
   return (
     <div className="atlas-figure">
       <button className="atlas-zoom" type="button" aria-label="放大查看原稿" onClick={() => expand(true)}>
-        <img
+        <PageImage
           src={url}
           alt={'原稿第 ' + p.n + ' 页：' + p.label + (shown ? ' · 第 ' + shown + ' 步' : '')}
           onError={() => setMissing(true)}
@@ -175,7 +177,7 @@ function SourcePreview({ d, p, raw }: Selected & { raw: Page }) {
           subtitle={refName(d) + ' · P' + p.n + (shown ? ' · 第 ' + shown + ' 步' : '')}
           close={() => expand(false)}
         >
-          <img src={url} alt={'原稿 P' + p.n} />
+          <PageImage src={url} alt={'原稿 P' + p.n} />
         </Modal>
       )}
       <div className="figure-actions">
@@ -184,17 +186,19 @@ function SourcePreview({ d, p, raw }: Selected & { raw: Page }) {
           打开原课件
         </button>
         <StepButton d={d} p={p} />
-        <button
-          className="outline-btn"
-          onClick={() => {
-            go({ deck: d.id, mode: 'page', n: p.n })
-            showPanel('chat')
-          }}
-          title="在原课件中打开本页问答"
-        >
-          <MessageCircleQuestion size={16} />
-          问这页
-        </button>
+        {!reader && (
+          <button
+            className="outline-btn"
+            onClick={() => {
+              go({ deck: d.id, mode: 'page', n: p.n })
+              showPanel('chat')
+            }}
+            title="在原课件中打开本页问答"
+          >
+            <MessageCircleQuestion size={16} />
+            问这页
+          </button>
+        )}
       </div>
     </div>
   )
@@ -580,10 +584,12 @@ function AtlasContent({ data }: { data: Atlas }) {
                   <span>题型路线</span>
                 </button>
               )}
-              <button className="link-quiet" aria-label="本地接入" onClick={() => open('connect')}>
-                <Plug size={17} />
-                <span>本地接入</span>
-              </button>
+              {!reader && (
+                <button className="link-quiet" aria-label="本地接入" onClick={() => open('connect')}>
+                  <Plug size={17} />
+                  <span>本地接入</span>
+                </button>
+              )}
             </div>
           </header>
           <ChapterStrip key={d.id} {...selected} jump={jump} s={s} />
@@ -641,24 +647,26 @@ function AtlasContent({ data }: { data: Atlas }) {
                   <FormulaShelf key={pageKey} did={d.id} page={raw} atlas />
                   <SourceText raw={raw} />
                 </div>
-                <div className="atlas-actions">
-                  <button className="link-quiet" onClick={() => open('edit')}>
-                    <PencilLine size={15} />
-                    {p.edit ? '编辑校正' : '校正此页'}
-                  </button>
-                  <button
-                    className="link-quiet"
-                    aria-pressed={p.edit?.state === 'pending'}
-                    onClick={() => void mark()}
-                  >
-                    <Flag size={15} />
-                    {p.edit?.state === 'pending' ? '取消待查' : '标为待查'}
-                  </button>
-                  <button className="link-quiet" onClick={() => open('inspect')}>
-                    <ScanLine size={15} />
-                    本机核图
-                  </button>
-                </div>
+                {!reader && (
+                  <div className="atlas-actions">
+                    <button className="link-quiet" onClick={() => open('edit')}>
+                      <PencilLine size={15} />
+                      {p.edit ? '编辑校正' : '校正此页'}
+                    </button>
+                    <button
+                      className="link-quiet"
+                      aria-pressed={p.edit?.state === 'pending'}
+                      onClick={() => void mark()}
+                    >
+                      <Flag size={15} />
+                      {p.edit?.state === 'pending' ? '取消待查' : '标为待查'}
+                    </button>
+                    <button className="link-quiet" onClick={() => open('inspect')}>
+                      <ScanLine size={15} />
+                      本机核图
+                    </button>
+                  </div>
+                )}
               </div>
               <ReadAlong {...selected} guide={source.guides[p.guide - 1]} raw={raw} choose={choose} />
             </div>
@@ -682,7 +690,7 @@ function AtlasContent({ data }: { data: Atlas }) {
 }
 
 export default function KnowledgeMap() {
-  const { book, open } = useRoom()
+  const { book, open, navigate } = useRoom()
   const { data, error, retry } = useAtlas()
   if (data?.decks.length) return <AtlasContent data={data} />
   const empty = !book.decks.some((d) => d.kind === 'lecture' && !d.sourceCode)
@@ -691,11 +699,11 @@ export default function KnowledgeMap() {
       {empty ? (
         <Blank
           icon={<Map />}
-          title="先导入课程课件"
+          title={reader ? '课程包里没有课件' : '先导入课程课件'}
           text="知识地图围绕课件组织。教材、实验和作业仍可在资料库中查阅。"
         >
-          <button className="primary-btn" onClick={() => open('import')}>
-            导入资料
+          <button className="primary-btn" onClick={() => (reader ? navigate('materials') : open('import'))}>
+            {reader ? '前往资料库' : '导入资料'}
           </button>
         </Blank>
       ) : error ? (
@@ -705,7 +713,7 @@ export default function KnowledgeMap() {
           </button>
         </Blank>
       ) : (
-        <Spinner>在本机整理页面、图示与演示步骤…</Spinner>
+        <Spinner>{reader ? '正在读取知识地图…' : '在本机整理页面、图示与演示步骤…'}</Spinner>
       )}
     </main>
   )

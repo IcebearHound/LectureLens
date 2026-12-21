@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
   BookA,
@@ -12,6 +11,7 @@ import {
   Download,
   ExternalLink,
   FlaskConical,
+  FolderOpen,
   History,
   Layers,
   Link2,
@@ -201,27 +201,35 @@ function Controls({
 
 function About({ close }: { close: () => void }) {
   return (
-    <Modal title="在自己的电脑上导入课程" close={close} className="web-dialog">
+    <Modal title="下载本机后端" close={close} className="web-dialog">
       <div className="modal-content about-site">
-        <p>这里是 LectureLens 的公开阅读版。学习记录只存在当前浏览器里，换设备前可以先导出笔记和错题。</p>
-        <h3>用自己的 PPT、教材和实验资料</h3>
+        <p>
+          已有 .lens 文件？
+          <a className="link-btn" href="?lens">
+            打开课程包
+          </a>{' '}
+          就能阅读，不用安装后端。
+        </p>
+        <h3>用自己的资料生成课程</h3>
         <ol>
-          <li>准备 Python 3.11 或更高版本、Node.js 24 和 npm。下载项目并解压。</li>
+          <li>准备 Python 3.11 或更高版本。下载后端并完整解压，已包含编译好的网页。</li>
           <li>
-            Windows 双击「启动学习平台.cmd」，其他系统在目录中运行 <code>npm start</code>。
+            Windows 双击「启动学习平台.cmd」，其他系统在目录中运行 <code>python3 start.py</code>
+            。首次运行会下载依赖。
           </li>
           <li>
             打开「导入资料」。要生成图文精讲，勾选「导入后制作 AI 精讲」，再选 Codex、API 或
             MCP，先查看范围与调用次数。
           </li>
+          <li>生成后，点「课程包」导出 .lens 文件。在网页上打开即可继续学习。</li>
         </ol>
         <p className="subtle">
-          本机版也支持课程分组、知识地图、离线英译中和双语 PDF。个人资料不会随公开版发布。
+          读取 PowerPoint 或 Word 需本机安装 Office 或 LibreOffice。后端不附带个人课程、模型或密钥。
         </p>
         <div className="row">
-          <a className="primary-btn" href={repo + '/archive/refs/heads/main.zip'}>
+          <a className="primary-btn" href="LectureLens-Backend.zip" download>
             <Download size={16} />
-            下载源码
+            下载后端 ZIP
           </a>
           <a href={repo + '#readme'} target="_blank" rel="noreferrer" className="link-btn">
             GitHub 使用说明
@@ -437,9 +445,23 @@ function Reader() {
               <span>搜索课程内容</span>
               <kbd>Ctrl K</kbd>
             </button>
-            <button className="primary-btn import-btn" onClick={() => open('about')}>
+            <a
+              className="primary-btn web-open-lens"
+              href="?lens"
+              aria-label="打开课程包"
+              title="打开 .lens 课程包"
+            >
+              <FolderOpen size={17} />
+              打开课程包
+            </a>
+            <button
+              className="link-quiet web-backend"
+              title="下载本机后端"
+              aria-label="本机完整版"
+              onClick={() => open('about')}
+            >
               <MonitorDown size={17} />
-              本机完整版
+              <span>下载后端</span>
             </button>
           </div>
         </header>
@@ -580,7 +602,7 @@ function Reader() {
     </TeachingContext.Provider>
   )
 }
-function App() {
+export default function App() {
   const current = useMemo(() => catalog(builtIn), [])
   return (
     <CatalogContext.Provider value={current}>
@@ -588,4 +610,3 @@ function App() {
     </CatalogContext.Provider>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)

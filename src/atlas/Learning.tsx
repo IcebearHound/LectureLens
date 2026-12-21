@@ -186,17 +186,19 @@ export function PageInsight({ p, deck, choose }: { p: AtlasPage; deck: string; c
       )}
       {!!p.references?.length && (
         <div className="source-evidence" aria-label="核读参考">
-          {p.references.map(({ title, url }) => (
-            <a
-              key={url}
-              href={url}
-              target="_blank"
-              rel="noreferrer noopener"
-              title="在新标签页打开外部参考资料"
-            >
-              {title} <ExternalLink size={13} />
-            </a>
-          ))}
+          {p.references
+            .filter(({ url }) => /^https?:\/\//i.test(url))
+            .map(({ title, url }) => (
+              <a
+                key={url}
+                href={url}
+                target="_blank"
+                rel="noreferrer noopener"
+                title="在新标签页打开外部参考资料"
+              >
+                {title} <ExternalLink size={13} />
+              </a>
+            ))}
         </div>
       )}
       {!!p.contrasts?.length && <ContrastRows p={p} deck={deck} />}
@@ -235,9 +237,13 @@ export function StudyAtlas() {
           <b>主线之外，还要会什么？</b>
           <ChevronDown size={16} />
         </summary>
-        {cards.map((card,i) => (
-          <details className="more-insight inline-supplement" key={card.start} open={i===0}>
-            <summary><span>{span(card)}</span>{card.title}<ChevronDown size={16}/></summary>
+        {cards.map((card, i) => (
+          <details className="more-insight inline-supplement" key={card.start} open={i === 0}>
+            <summary>
+              <span>{span(card)}</span>
+              {card.title}
+              <ChevronDown size={16} />
+            </summary>
             <Supplement d={d} card={card} />
             <button className="link-btn" onClick={() => open(card.start)}>
               对照原稿与分步讲解 <ArrowRight size={15} />

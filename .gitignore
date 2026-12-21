@@ -27,6 +27,8 @@ docs/study.png
 *.docx
 *.sqlite*
 *.lesson
+*.lens
+LectureLens-Backend*.zip
 *.lecture.json
 *.pem
 *.key

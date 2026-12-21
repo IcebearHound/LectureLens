@@ -1,3 +1,4 @@
+import { reader } from './lens/portable'
 import { useMemo, useState, useRef, useEffect, lazy, Suspense } from 'react'
 import {
   ArrowRight,
@@ -133,7 +134,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
           {item.en && <span lang="en">{item.en}</span>}
         </div>
         <div className="row">
-          {!formal && (
+          {!reader && !formal && (
             <button
               className="icon-btn edit-term"
               title="编辑术语"
@@ -195,7 +196,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
                 回到这节精讲 <ArrowRight size={14} />
               </button>
             )}
-            {!formal && (
+            {!reader && !formal && (
               <button className="link-btn" onClick={() => open('custom', item)}>
                 核对后加入术语库
               </button>
@@ -322,7 +323,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
           </button>
         </div>
       )}
-      {!full && !item.example && (
+      {!reader && !full && !item.example && (
         <button className="outline-btn more-help" onClick={() => ask('请用例子解释' + item.name)}>
           <Sparkles size={15} />
           {config.enabled ? '请助教举例' : '查阅相关内容'}
@@ -390,27 +391,37 @@ function TermPane() {
           <div className="no-terms">
             <BookA size={30} />
             <h3>本页还没有词条</h3>
-            <p>可以手动补充术语，或从课程术语库里查找。</p>
-            <button className="outline-btn" onClick={() => open('custom')}>
-              <Plus size={16} />
-              添加术语
-            </button>
+            {reader ? (
+              <button className="outline-btn" onClick={() => navigate('terms')}>
+                浏览术语库
+              </button>
+            ) : (
+              <>
+                <p>可以手动补充术语，或从课程术语库里查找。</p>
+                <button className="outline-btn" onClick={() => open('custom')}>
+                  <Plus size={16} />
+                  添加术语
+                </button>
+              </>
+            )}
           </div>
         )}
-        {book.terms.length > 0 && term && (
+        {!reader && book.terms.length > 0 && term && (
           <button className="add-word link-quiet" onClick={() => open('custom')}>
             <Plus size={15} />
             添加术语
           </button>
         )}
       </div>
-      <button className="ask-entry" onClick={() => showPanel('chat')}>
-        <Sparkles size={17} />
-        <span>针对本页提问…</span>
-        <b>
-          <ArrowUp size={18} />
-        </b>
-      </button>
+      {!reader && (
+        <button className="ask-entry" onClick={() => showPanel('chat')}>
+          <Sparkles size={17} />
+          <span>针对本页提问…</span>
+          <b>
+            <ArrowUp size={18} />
+          </b>
+        </button>
+      )}
     </>
   )
 }
@@ -776,12 +787,14 @@ export function Inspector() {
             ['chat', 'AI 助教', Sparkles],
             ['notes', '笔记', NotebookPen],
           ] as const
-        ).map(([key, title, Icon]) => (
-          <button key={key} onClick={() => changePanel(key as Panel)} aria-pressed={panel === key}>
-            <Icon size={16} />
-            {title}
-          </button>
-        ))}
+        )
+          .filter(([key]) => !reader || key !== 'chat')
+          .map(([key, title, Icon]) => (
+            <button key={key} onClick={() => changePanel(key as Panel)} aria-pressed={panel === key}>
+              <Icon size={16} />
+              {title}
+            </button>
+          ))}
         <button className="icon-btn drawer-close" aria-label="关闭学习助手" onClick={toggleRight}>
           <X size={18} />
         </button>

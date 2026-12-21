@@ -1,3 +1,4 @@
+import { PageImage } from '../lens/Media'
 import { useState } from 'react'
 import { BookOpen, Sparkles, NotebookPen, Check } from 'lucide-react'
 import { useRoom, api, errorText, placeKey, type Answer } from '../model'
@@ -24,7 +25,7 @@ export function StepQuestion({
   const { refresh } = useAtlas()
   const [text, write] = useState('')
   const [include, attach] = useState(false)
-  const canAttach = !!version && config.provider!=='mcp'
+  const canAttach = !!version && config.provider !== 'mcp'
   const image = include && canAttach
   const [busy, wait] = useState('')
   const [error, fail] = useState('')
@@ -94,7 +95,7 @@ export function StepQuestion({
               </label>
             )}
             {image && version && (
-              <img
+              <PageImage
                 className="question-preview"
                 alt="将发送的画面"
                 src={frameSrc(course.id, d.id, p.n, step, version)}

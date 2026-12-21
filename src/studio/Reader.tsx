@@ -1,3 +1,5 @@
+import { PageImage } from '../lens/Media'
+import { reader } from '../lens/portable'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -47,7 +49,7 @@ function SourceImage({ n, caption }: { n: number; caption?: string }) {
   return (
     <figure className="article-source">
       <button onClick={() => open(true)} title="放大查看原稿" aria-label={'放大第 ' + n + ' 页'}>
-        <img
+        <PageImage
           src={imgUrl(deck.id, n)}
           alt={'第 ' + n + ' 页原稿'}
           style={{ aspectRatio: deck.pages[n - 1].ratio }}
@@ -75,7 +77,7 @@ function SourceImage({ n, caption }: { n: number; caption?: string }) {
             </button>
           }
         >
-          <img src={imgUrl(deck.id, n)} alt={'原稿 ' + n} />
+          <PageImage src={imgUrl(deck.id, n)} alt={'原稿 ' + n} />
         </Modal>
       )}
     </figure>
@@ -380,18 +382,20 @@ export function StudioLesson({ unit }: { unit: Article }) {
           ))}
         </div>
       </details>
-      <button
-        className="link-btn ask-article"
-        onClick={() =>
-          ask(
-            (config.enabled ? '请换一个具体例子，从已知条件讲到结论：' : '回顾这一讲的推理与例子：') +
-              unit.question,
-          )
-        }
-      >
-        <MessagesSquare size={16} />
-        {config.enabled ? '请助教换个例子讲' : '回顾这一讲的推理与例子'}
-      </button>
+      {!reader && (
+        <button
+          className="link-btn ask-article"
+          onClick={() =>
+            ask(
+              (config.enabled ? '请换一个具体例子，从已知条件讲到结论：' : '回顾这一讲的推理与例子：') +
+                unit.question,
+            )
+          }
+        >
+          <MessagesSquare size={16} />
+          {config.enabled ? '请助教换个例子讲' : '回顾这一讲的推理与例子'}
+        </button>
+      )}
     </article>
   )
 }
@@ -407,7 +411,7 @@ export function NearbyLessons() {
     })
     .sort((a, b) => Number(!!b.step) - Number(!!a.step) || Number(b.cited) - Number(a.cited))
   if (!links.length)
-    return !deck.code && guided ? (
+    return !reader && !deck.code && guided ? (
       <button className="new-lesson-link" onClick={() => open('studio')}>
         <Sparkles size={17} />
         <span>把原页串成精讲</span>
@@ -580,7 +584,7 @@ export function ParallelView() {
           <Eye size={15} />
           待核
         </button>
-        {deck.translation?.total === deck.count && (
+        {!reader && deck.translation?.total === deck.count && (
           <a title="下载双语 PDF" aria-label="下载双语 PDF" download href={'/api/' + root + '/parallel.pdf'}>
             <Download size={16} /> PDF
           </a>
@@ -616,12 +620,14 @@ export function ParallelView() {
               第 {page.n} 页 ·{' '}
               {row?.mixed ? '局部重译' : row?.provider === 'offline' ? '离线机译' : '对照译文'}
             </strong>
-            <button className="link-quiet" onClick={() => open('translate')}>
-              翻译设置
-            </button>
+            {!reader && (
+              <button className="link-quiet" onClick={() => open('translate')}>
+                翻译设置
+              </button>
+            )}
           </div>
           {!row ? (
-            <p className="warn">这页还没有译文。可在工坊查看进度或续译。</p>
+            <p className="warn">这页还没有译文。{!reader && '可在工坊查看进度或续译。'}</p>
           ) : (
             <>
               {row.noText && <p className="warn">这页没有生成可用的中文。请对照原图核读识字、公式或图表。</p>}

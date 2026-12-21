@@ -64,9 +64,20 @@ def prepare():
         break
 
     page = ROOT / "dist/index.html"
+    if (ROOT / "PREBUILT").is_file():
+        if not page.is_file():
+            raise RuntimeError("后端压缩包缺少网页文件，请重新完整解压。")
+        return
     sources = [
         ROOT / name
-        for name in ("package.json", "package-lock.json", "index.html", "vite.config.ts", "tsconfig.json")
+        for name in (
+            "package.json",
+            "package-lock.json",
+            "index.html",
+            "vite.config.ts",
+            "tsconfig.json",
+            "scripts/pdf-assets.ts",
+        )
     ]
     sources += [p for d in ("src", "public") for p in (ROOT / d).rglob("*") if p.is_file()]
     if not page.exists() or any(p.stat().st_mtime > page.stat().st_mtime for p in sources):

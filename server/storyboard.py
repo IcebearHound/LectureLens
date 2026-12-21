@@ -55,12 +55,16 @@ def hits(folder, n, i, matcher):
     with render.PDF_LOCK, pdf.open(path) as doc:
         if i > len(doc):
             return None
-        page = doc[i - 1]
-        indexed = matcher.on_page(render.extract(page, n))
-        if not indexed["hits"]:
-            return []
-        scale = 480 / max(page.rect.width, page.rect.height)
-        thumb = page.get_pixmap(matrix=pdf.Matrix(scale, scale), alpha=False).tobytes("png")
+        return page_hits(doc[i - 1], n, matcher)
+
+
+def page_hits(page, n, matcher):
+    """Caller holds PDF_LOCK. Used by live playback and by the portable reader."""
+    indexed = matcher.on_page(render.extract(page, n))
+    if not indexed["hits"]:
+        return []
+    scale = 480 / max(page.rect.width, page.rect.height)
+    thumb = page.get_pixmap(matrix=pdf.Matrix(scale, scale), alpha=False).tobytes("png")
     # A highlight often paints a second copy directly over the same label.
     # Keep the topmost glyph layer instead of adding two keyboard targets.
     visible = []

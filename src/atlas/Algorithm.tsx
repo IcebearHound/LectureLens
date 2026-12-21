@@ -1,3 +1,4 @@
+import { PageImage } from '../lens/Media'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from 'lucide-react'
 import { Marked } from '../common'
@@ -67,7 +68,7 @@ export function Algorithm({
         }}
       >
         <div className="method-sheet">
-          <img draggable={false} src={imgUrl(deck, method.n)} alt={'同节算法原图 P' + method.n} />
+          <PageImage draggable={false} src={imgUrl(deck, method.n)} alt={'同节算法原图 P' + method.n} />
           {boxes && active && (
             <i
               aria-hidden

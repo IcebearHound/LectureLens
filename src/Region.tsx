@@ -1,3 +1,4 @@
+import { PageImage } from './lens/Media'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { BookOpen, RotateCcw, ScanText, Sparkles } from 'lucide-react'
 import { Modal } from './common'
@@ -36,7 +37,7 @@ export function RegionPreview({ region }: { region: Region }) {
   const ratio = (page.ratio * w) / h
   return (
     <span className="region-preview" style={{ width: Math.min(232, ratio * 122), aspectRatio: ratio }}>
-      <img
+      <PageImage
         alt="这次提问的选区"
         src={imgUrl(deck.id, page.n)}
         style={{
@@ -77,7 +78,7 @@ export function RegionDialog({
   submitted?: (remote: boolean) => void
 }) {
   const { deck, page, chat, config, ask } = useRoom()
-  const vision = config.enabled && config.provider!=='mcp'
+  const vision = config.enabled && config.provider !== 'mcp'
   const [box, set] = useState<Region | undefined>(initial?.region)
   const [ready, loaded] = useState(false)
   const [error, showError] = useState(false)
@@ -172,7 +173,7 @@ export function RegionDialog({
           {error ? (
             <p>无法加载原稿，请关闭后重试。</p>
           ) : (
-            <img
+            <PageImage
               alt={page.title}
               draggable={false}
               src={imgUrl(deck.id, page.n)}

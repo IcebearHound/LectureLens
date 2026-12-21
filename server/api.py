@@ -15,7 +15,7 @@ from starlette.responses import JSONResponse, FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import store, tutor, atlas_routes, studio, studio_routes
+from . import store, tutor, atlas_routes, studio, studio_routes, lens_routes
 from .config import STATIC, ASSETS
 from .render import page_png
 from .importer import ImportQueue, ingest
@@ -31,9 +31,11 @@ async def lifespan(app):
     app.state.imports = queue
     app.state.studio = studio.Studio()
     app.state.studio.start()
+    app.state.exports = lens_routes.Exports()
     try:
         yield
     finally:
+        await run_in_threadpool(app.state.exports.close)
         app.state.studio.stop()
         queue.stop()
 
@@ -71,6 +73,7 @@ class LocalOnly:
                             b"content-security-policy",
                             b"default-src 'self'; object-src 'none'; img-src 'self' data: blob:; "
                             b"font-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                            b"script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; "
                             b"frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
                         ),
                     ]
@@ -344,6 +347,7 @@ app = Starlette(
         Route("/api/course/{cid}/approve", approve, methods=["POST"]),
         *atlas_routes.routes,
         *studio_routes.routes,
+        *lens_routes.routes,
         Route("/api/files/{did}/{file}", asset),
         Route("/", home),
         Mount("/", app=StaticFiles(directory=STATIC, check_dir=False)),
