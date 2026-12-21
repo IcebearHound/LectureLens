@@ -227,6 +227,7 @@ export function StudioDialog({
   )
   const pick = candidates.filter((d) => docs.includes(d.id))
   const alreadyTaught = (task: TaskPreview) => {
+    if (task.taught != null) return task.taught
     const lessons = pick.find((d) => d.id === task.deck)?.lessons
     return !!lessons?.length && task.pages.every((n) => lessons.some((unit) => unit.pages.includes(n)))
   }
@@ -314,7 +315,14 @@ export function StudioDialog({
                 t.eligible &&
                 !t.saved &&
                 (keepSelection
-                  ? t.pages.every((n) => list.some((prev) => prev.deck === t.deck && prev.pages.includes(n)))
+                  ? t.pages.every((n) =>
+                      list.some(
+                        (prev) =>
+                          prev.deck === t.deck &&
+                          prev.pages.includes(n) &&
+                          (!alreadyTaught(t) || alreadyTaught(prev)),
+                      ),
+                    )
                   : target
                     ? t.deck === target.deck && t.pages.includes(target.n)
                     : fresh(t)),
@@ -383,6 +391,56 @@ export function StudioDialog({
         </small>
       </span>
     </label>
+  )
+  const plannedRow = (t: TaskPreview) => (
+    <div className={'planned-line' + (t === focused ? ' focused' : '')} key={t.key}>
+      <label className="file-tick">
+        <input
+          type="checkbox"
+          disabled={!t.eligible}
+          checked={selected.includes(t.key)}
+          onChange={() => select(toggle(selected, t.key))}
+        />
+        <span>
+          <strong>
+            <Inline text={t.title} />
+          </strong>
+          <small>
+            {ranges(t.pages)} · {t.chars.toLocaleString()} 字符
+            {t.figures.length ? ' · 附图 ' + ranges(t.figures) : ' · 仅文字'}
+            {t.imageSplit ? ' · 分批续讲' : ''}
+            {t.saved
+              ? t.saved.hidden
+                ? ' · 可恢复'
+                : ' · 已保存'
+              : alreadyTaught(t)
+                ? ' · 已讲过，勾选可重做'
+                : ''}
+          </small>
+          {!!t.unpictured.length && (
+            <small className="warn">
+              {t.eligible
+                ? '有图未附'
+                : model.provider === 'mcp'
+                  ? '文字不足，MCP 仅支持文字'
+                  : '缺少文字，请先选择附图'}
+              ：{ranges(t.unpictured)}
+            </small>
+          )}
+        </span>
+      </label>
+      <div className="planned-actions">
+        {t.figureChoices && (
+          <button className="link-quiet" onClick={() => showFigures(t)}>
+            {attachImages ? '核对附图' : '查看原图'}
+          </button>
+        )}
+        <button className="link-quiet" onClick={() => inspect(t.key, t)}>
+          <Eye size={15} />
+          预览
+        </button>
+      </div>
+    </div>
   )
   const canRepair = pick.length > 0 && pick.every((d) => d.count === d.translation?.total)
   const nothing = plan?.what === 'translate' && plan.repair && plan.documents.every((d) => !d.updates)
@@ -614,8 +672,8 @@ export function StudioDialog({
             {plan.what === 'lessons' ? (
               <>
                 <p className="studio-description">
-                  共 {plan.tasks.length} 节。已讲过的页默认不重复生成，想重做时可以单独勾选。
-                  {!!plan.imageBatches && ' 因附图较多，另拆 ' + plan.imageBatches + ' 批，未省略入选图。'}
+                  共 {plan.tasks.length} 节，已选 {list.length} 节。{!target && '默认跳过已讲过的页。'}
+                  {list.some((t) => t.imageSplit) && '附图较多的内容已分批，选中的图都会发送。'}
                 </p>
                 {target && (
                   <p className="audit-target">
@@ -666,24 +724,41 @@ export function StudioDialog({
                     .filter((p) => p.deck === d.id)
                     .sort((a, b) => Number(b === focused) - Number(a === focused))
                   const ex = plan.excluded[d.id]
+                  const completed = work.filter(alreadyTaught)
+                  const taught = completed.reduce((n, t) => n + t.pages.length, 0)
+                  const pending = work.filter(fresh)
+                  const gaps = pending.flatMap((t) => t.pages).sort((a, b) => a - b)
+                  const clear = pending.every((t) => selected.includes(t.key))
+                  const other = selected.filter((k) => !work.some((t) => t.key === k))
+                  const repeatable = work.filter((t) => t.eligible && !t.saved)
+                  const fold = taught > 0 && !focused && pending.length > 0
+                  const redo = repeatable.length > pending.length && (
+                    <button
+                      className="link-quiet"
+                      onClick={() => select([...other, ...repeatable.map((t) => t.key)])}
+                    >
+                      全选本份（含重做）
+                    </button>
+                  )
                   return (
                     <div className="planned" key={d.id}>
                       <div className="spread">
                         <strong>{d.title}</strong>
-                        <button
-                          className="link-btn"
-                          onClick={() => {
-                            const ids = work.filter((t) => t.eligible && !t.saved).map((t) => t.key)
-                            select(
-                              ids.every((k) => selected.includes(k))
-                                ? selected.filter((k) => !ids.includes(k))
-                                : [...new Set([...selected, ...ids])],
-                            )
-                          }}
-                        >
-                          {work.length} 节 · 切换本份
-                        </button>
+                        {(!clear || other.length < selected.length) && (
+                          <button
+                            className="link-btn"
+                            onClick={() => select(clear ? other : [...other, ...pending.map((t) => t.key)])}
+                          >
+                            {clear ? '清空本份' : '选本份新节'}
+                          </button>
+                        )}
                       </div>
+                      {taught > 0 && (
+                        <p>
+                          已讲过 {taught} 页。{gaps.length > 0 && '可补讲 ' + ranges(gaps) + '。'}
+                          {!fold && redo}
+                        </p>
+                      )}
                       {!!(ex?.private.length || ex?.other.length) && (
                         <details>
                           <summary>{ex.private.length + ex.other.length} 页仅留在本机</summary>
@@ -691,56 +766,17 @@ export function StudioDialog({
                           {!!ex.other.length && <p>目录、任务或非正文：{ranges(ex.other)}</p>}
                         </details>
                       )}
-                      {work.map((t) => (
-                        <div className={'planned-line' + (t === focused ? ' focused' : '')} key={t.key}>
-                          <label className="file-tick">
-                            <input
-                              type="checkbox"
-                              disabled={!t.eligible}
-                              checked={selected.includes(t.key)}
-                              onChange={() => select(toggle(selected, t.key))}
-                            />
-                            <span>
-                              <strong>
-                                <Inline text={t.title} />
-                              </strong>
-                              <small>
-                                {ranges(t.pages)} · {t.chars.toLocaleString()} 字符
-                                {t.figures.length ? ' · 附图 ' + ranges(t.figures) : ' · 仅文字'}
-                                {t.imageSplit ? ' · 分批续讲' : ''}
-                                {t.saved
-                                  ? t.saved.hidden
-                                    ? ' · 可恢复'
-                                    : ' · 已保存'
-                                  : alreadyTaught(t)
-                                    ? ' · 已讲过，勾选可重做'
-                                    : ''}
-                              </small>
-                              {!!t.unpictured.length && (
-                                <small className="warn">
-                                  {t.eligible
-                                    ? '有图未附'
-                                    : model.provider === 'mcp'
-                                      ? '文字不足，MCP 仅支持文字'
-                                      : '缺少文字，请先选择附图'}
-                                  ：{ranges(t.unpictured)}
-                                </small>
-                              )}
-                            </span>
-                          </label>
-                          <div className="planned-actions">
-                            {t.figureChoices && (
-                              <button className="link-quiet" onClick={() => showFigures(t)}>
-                                {attachImages ? '核对附图' : '查看原图'}
-                              </button>
-                            )}
-                            <button className="link-quiet" onClick={() => inspect(t.key, t)}>
-                              <Eye size={15} />
-                              预览
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                      {(fold ? work.filter((t) => !alreadyTaught(t)) : work).map(plannedRow)}
+                      {fold && (
+                        <details
+                          className="planned-past"
+                          open={completed.some((t) => selected.includes(t.key))}
+                        >
+                          <summary>查看或重做已讲过的页</summary>
+                          {redo}
+                          {completed.map(plannedRow)}
+                        </details>
+                      )}
                     </div>
                   )
                 })}

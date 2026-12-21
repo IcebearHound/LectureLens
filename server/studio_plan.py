@@ -88,6 +88,10 @@ def _parts(rows, target, limit):
         weight = 0
         for i in range(end - 1, -1, -1):
             row = rows[i]
+            # Switching depth/figures can move a section boundary. Optimise
+            # within each run so a new request never borrows completed pages.
+            if row["taught"] != rows[end - 1]["taught"]:
+                break
             chars += len(row["body"]) + len(row["ocr"]) + 20
             weight += row["weight"]
             if i < end - 1 and (chars > limit * 1.32 or weight > target * 1.6):
@@ -145,7 +149,9 @@ def _condense(group):
     return sent
 
 
-def plan(deck, overview, depth="balanced", images=False, *, focus_page=None, choices=None, folder=None):
+def plan(
+    deck, overview, depth="balanced", images=False, *, focus_page=None, choices=None, folder=None, taught=()
+):
     if depth not in PRESETS:
         raise ValueError("请重新选择讲解深度。")
     if deck["kind"] != "lecture" or deck.get("sourceCode"):
@@ -203,8 +209,12 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None, cho
         )
         byte_size, identical = fingerprints.inspect(n) if attach else (0, 0)
         picture_reason = "手动补选" if decision is True and not why_image else why_image or "正文可直接提取"
+        covered = n in taught
         duplicate = bool(
-            rows and len(body) > 45 and body.startswith(rows[-1]["body"]) and len(rows[-1]["body"]) > 45
+            rows
+            and rows[-1]["taught"] == covered
+            and len(rows[-1]["body"]) > 45
+            and body.startswith(rows[-1]["body"])
         )
         weight = (
             0.34
@@ -218,6 +228,7 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None, cho
         rows.append(
             dict(
                 n=n,
+                taught=covered,
                 name=title,
                 body=body,
                 ocr=ocr,
@@ -245,6 +256,12 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None, cho
         focus_row = next((x for x in g if x["n"] == focus_page), None)
         figures = [x["n"] for x in g if x["attach"]]
         focus = list(dict.fromkeys(x["name"] for x in g if x["name"] and not x["duplicate"]))
+        # A tiny formula fragment can win the PDF font-size heuristic. Prefer
+        # a readable heading in the same group, keeping the source intact.
+        title = next(
+            (s for s in focus if not re.fullmatch(r"[a-z][a-z0-9]?|[\W\d_]+", s)),
+            focus[0] if focus else f"第 {g[0]['n']} 页起",
+        )
         adjacent = {}
         for key, j in (("before", i - 1), ("after", i + 1)):
             if 0 <= j < len(groups):
@@ -271,10 +288,11 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None, cho
         packets.append(
             dict(
                 deck=deck["id"],
+                taught=g[0]["taught"],
                 start=g[0]["n"],
                 end=g[-1]["n"],
                 pages=[x["n"] for x in g],
-                title=next(iter(focus), f"第 {g[0]['n']} 页起"),
+                title=title,
                 titles=focus,
                 figures=figures,
                 resized=[x["n"] for x in g if x["attach"] and x["imageBytes"] > studio_images.MAX_PNG],

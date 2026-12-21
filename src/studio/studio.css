@@ -474,6 +474,8 @@
 }
 .studio-bottom .primary-btn {
   margin-left: auto;
+}
+.studio-bottom button {
   flex-shrink: 0;
 }
 .studio-bottom small {
@@ -509,6 +511,18 @@
 .planned details p {
   padding: 4px 0;
   overflow-wrap: anywhere;
+}
+.planned .planned-past {
+  margin-bottom: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.planned-past summary {
+  cursor: pointer;
+  padding-block: 3px;
+}
+.planned-past .planned-line {
+  color: var(--text);
 }
 .planned-line,
 .finished-line {

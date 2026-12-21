@@ -354,6 +354,19 @@ def _edition(db, did):
     return db.execute("SELECT max(rowid) FROM studio_translations WHERE deck=?", (did,)).fetchone()[0]
 
 
+def _taught_pages(db, course):
+    """Use only visible source page numbers, never generated prose or notes."""
+    taught = {}
+    for did, n in db.execute(
+        """SELECT s.deck, p.value FROM studio_lessons s JOIN decks d ON d.id=s.deck
+           JOIN json_each(s.body,'$.pages') p
+           WHERE d.course=? AND d.archived=0 AND s.hidden=0""",
+        (course,),
+    ):
+        taught.setdefault(did, set()).add(n)
+    return taught
+
+
 @dataclass
 class Plan:
     course: str
@@ -386,6 +399,7 @@ class Plan:
         if not isinstance(figure_choices, dict) or figure_choices.keys() - {d["id"] for d in decks}:
             raise ValueError("附图选择不在本次资料范围内。")
         with database() as db:
+            taught = _taught_pages(db, self.course)
             saved = {
                 (r["deck"], r["spec"]): dict(id=r["id"], hidden=bool(r["hidden"]))
                 for r in db.execute(
@@ -420,6 +434,7 @@ class Plan:
                 focus_page=target.get("n") if target.get("deck") == did else None,
                 choices={int(n): v for n, v in edits.items()},
                 folder=ASSETS / did,
+                taught=taught.get(did, ()),
             )
             for packet in packets:
                 key = uid()
@@ -468,6 +483,14 @@ class Plan:
             or not all(k in self.packets and self.packets[k]["eligible"] for k in keys)
         ):
             raise ValueError("请选择有效的讲解小节。")
+        with database() as db:
+            taught = _taught_pages(db, self.course)
+        for key in keys:
+            task = self.packets[key]
+            if not task["taught"] and not task["saved"] and any(
+                n in taught.get(task["deck"], ()) for n in task["pages"]
+            ):
+                raise ValueError("选中的页刚刚生成了精讲，请重新预览，只补未讲过的页。")
         return len(keys)
 
     def write(self, key, model):

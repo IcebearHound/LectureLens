@@ -125,6 +125,7 @@ export type Translation = {
 }
 export type TaskPreview = {
   deck: string
+  taught?: boolean
   start: number
   end: number
   pages: number[]

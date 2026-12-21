@@ -186,6 +186,9 @@ class TextRecovery(TestCase):
         smart = plan()
         self.assertNotIn("\ufffd", str(smart))
         self.assertEqual(smart["title"], "识别到的图示")
+        pages[0]["title"] = "fx"
+        self.assertEqual(plan()["title"], "识别到的图示")
+        self.assertIn("fx", plan()["titles"])
         self.assertEqual(smart["figures"], list(range(1, 7)))
         self.assertFalse(smart["unpictured"])
         self.assertEqual(smart["figures"], smart["material"]["figures"])
@@ -2807,6 +2810,46 @@ class StudioFlow(TestCase):
             self.assertNotIn(self.model["key"], str(self.studio.history(self.course)))
             with self.assertRaisesRegex(ValueError, "失效"):
                 self.send(again)
+
+    def test_resume_splits_around_taught_pages_before_deduplicating_images(self):
+        from server import studio_images
+
+        original = self.plan()
+        self.assertEqual(original["tasks"][0]["pages"], [1, 3, 4, 5, 6])
+
+        def save(pages):
+            return self.studio.save_lesson(
+                self.course, self.did, "api", store.dumps(["prior", pages]), dict(start=pages[0], pages=pages)
+            )
+
+        with patch.object(tutor, "request_model") as model:
+            save([1, 3])
+            save([6])
+            self.studio.hide(self.course, save([4]), True)
+            with self.assertRaisesRegex(ValueError, "重新预览"):
+                self.send(original)
+            # The same image on either side of a gap still needs to accompany
+            # the missing pages. Do not borrow an attachment from a skipped job.
+            for depth in ("compact", "balanced", "deep"):
+                with (
+                    patch.object(studio_images, "reason", return_value="diagram"),
+                    patch.object(studio_images.Figures, "inspect", return_value=(1200, 3)),
+                ):
+                    preview = self.plan(depth=depth, images=True)
+                tasks = preview["tasks"]
+                self.assertEqual([t["taught"] for t in tasks], [True, False, True])
+                self.assertEqual([t["pages"] for t in tasks], [[1, 3], [4, 5], [6]])
+                plan = self.writer.get(self.course, preview["token"])
+                task = tasks[1]
+                payload = json.loads(plan.peek(task["key"])["messages"][-1]["content"])
+                self.assertEqual([s["page"] for s in payload["slides"]], [4, 5])
+                self.assertEqual(payload["figures"], [4])
+                self.assertEqual(task["figures"], [4])
+                self.assertEqual(task["figureChoices"][1]["duplicateOf"], 4)
+                self.assertEqual(plan.validate([task["key"]], self.model), 1)
+                # An intentional re-teach selected from a current preview remains possible.
+                self.assertEqual(plan.validate([tasks[0]["key"]], self.model), 1)
+            model.assert_not_called()
 
     def test_wrong_page_or_copy_only_never_autoretries_or_publishes(self):
         from server import lessons
