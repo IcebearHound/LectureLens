@@ -10,6 +10,7 @@ from PIL import Image, ImageChops
 
 from .render import CONTACT, PDF_LOCK, normalize
 from .ocr import embedded
+from . import pdf_text
 
 # Bump if the layout or cached step extraction changes. Reading order and chapter decisions
 # are independent of these measurements and can change without opening a PDF.
@@ -82,7 +83,7 @@ def _layout(page):
         placed = pdf.Rect(image["bbox"]) * page.rotation_matrix & rect
         inline |= embedded(rect, placed)
         pictures = max(pictures, placed.get_area())
-    for block in page.get_text("dict", flags=0)["blocks"]:
+    for block in pdf_text.blocks(page):
         for line in block.get("lines", ()):
             label = "".join(s["text"] for s in line["spans"]).strip()
             if CONTACT.search(label) or re.search(

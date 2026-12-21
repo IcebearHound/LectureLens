@@ -8,7 +8,7 @@ answers, task bodies, file paths, model outputs or unrelated courses are input.
 from collections import Counter
 import re
 
-from . import atlas
+from . import atlas, studio_images
 from .expressions import reading
 from .render import normalize, strip_private, CONTACT, tidy
 
@@ -23,16 +23,23 @@ META = re.compile(
     r"^(?:course\s+(?:information|overview|requirements|polic\w+|objectives|schedule|evaluation)|instructor|syllabus|assignments?|homework|exercises?$|grading|references?$|bibliography|contents?$|outline|reading list|about me|questions\??$|课程(?:平台|教材|安排|简介|目标|信息|内容|特点)|教学(?:大纲|内容|组织|平台|目标)|本章(?:的)?主要内容|参考书|签到|答疑|联系方式|交作业|课后习题|助教|考核方式)",
     re.I,
 )
+CLOSING = re.compile(
+    r"^(?:thanks?|thank you|q\s*[&＆]\s*a|questions|谢谢(?:大家|观看)?)\s*[！!。?？.]*$", re.I
+)
 ACTION = re.compile(
     r"如果|满足|否则|直到|先.{1,24}再|当.{0,24}时|暂不|分别|必须|不再|仍然|边界|区别|导致|从而|证明|不一定|除非|例如|步骤|第[一二三四]步|\b(?:if|unless|requires?|then|otherwise|until|compute|update|assume|implies|therefore|hence|proof|theorem|example|algorithm|step)\b",
     re.I,
 )
-JUNK = re.compile(r"[\ufffd\ue000-\uf8ff\u059c\u0d5d\u1200-\u137f]")
+
+
+UNREADABLE = re.compile(r"[\ufffc\ufffd]+")
 
 
 def _lines(page):
     return [
-        x for line in strip_private(reading(page)).splitlines() if (x := tidy(line)) and not FOOT.match(x)
+        x
+        for line in strip_private(reading(page)).splitlines()
+        if (x := tidy(UNREADABLE.sub(" ", line))) and not FOOT.match(x)
     ]
 
 
@@ -52,6 +59,8 @@ def _reason(p, r, lines):
         return "private"
     if p.get("outline") or any(META.search(s) for s in [p["title"], *lines[:3]]):
         return "other"
+    if lines and all(CLOSING.fullmatch(s) for s in lines):
+        return "other"
     if (
         re.search(r"(?i)^(?:lecture|chapter)\s*\d+\b", p["title"])
         and sum(t.isdigit() for t in lines[1:]) >= 3
@@ -60,27 +69,9 @@ def _reason(p, r, lines):
     return ""
 
 
-def _visual(r, text):
-    m = r["metrics"]
-    # Very little text, fine-grained changes or missing glyphs have higher
-    # value than decorative backgrounds. Overprints need the local step view.
-    score = 0
-    if len(text) < 35:
-        score += 6
-    if m.get("picture", 0) >= 20:
-        score += 3
-    if r["role"] in {"diagram", "method", "reason"}:
-        score += 2
-    if m.get("arrows", 0) > 1 or m.get("paths", 0) > 50:
-        score += 2
-    if JUNK.search(text):
-        score += 4
-    if m.get("overprint", 0) >= 10:
-        score -= 4
-    return score
-
-
 def _label(value):
+    if UNREADABLE.search(value):
+        return ""
     value = strip_private(value)
     value = re.sub(r"(?i)\s*\(cont(?:inued|d)?[.']?\)\s*$", "", value)
     return atlas.clean_heading(value).strip()
@@ -137,6 +128,8 @@ def _condense(group):
         rec = dict(page=row["n"], role=row["role"], text=text)
         if row["ocr"]:
             rec["ocr"] = row["ocr"]
+        if row["sameImage"]:
+            rec["sameFigureAsPage"] = row["sameImage"]
         if (
             prev
             and len(prev["body"]) > 45
@@ -152,13 +145,24 @@ def _condense(group):
     return sent
 
 
-def plan(deck, overview, depth="balanced", images=False, *, focus_page=None):
+def plan(deck, overview, depth="balanced", images=False, *, focus_page=None, choices=None, folder=None):
     if depth not in PRESETS:
         raise ValueError("请重新选择讲解深度。")
     if deck["kind"] != "lecture" or deck.get("sourceCode"):
         raise ValueError("精讲仅读取课件，不发送作业、实验、教材和源代码。")
     raw = [_lines(p) for p in deck["pages"]]
     boiler = _boilerplate(raw)
+    choices = {} if choices is None else choices
+    if not isinstance(choices, dict) or any(
+        type(k) is not int or type(v) is not bool for k, v in choices.items()
+    ):
+        raise ValueError("附图页码或选择无效。")
+    if choices and not images:
+        raise ValueError("请先开启课件附图，再调整发送范围。")
+    vectors = sorted(r["metrics"].get("paths", 0) for r in overview["pages"])
+    baseline = vectors[len(vectors) // 4] if vectors else 0
+    fingerprints = studio_images.Figures(folder)
+    geometry = studio_images.geometry(folder) if images else ()
     rows = []
     excluded = {"other": [], "private": []}
     for p, r, lines in zip(deck["pages"], overview["pages"], raw, strict=True):
@@ -169,9 +173,36 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None):
         body = "\n".join(s for i, s in enumerate(lines) if s not in boiler or 2 <= i < len(lines) - 4)
         if not body and lines:
             body = "\n".join(lines)
-        ocr = strip_private(p.get("ocr", "")).strip()
-        title = _label(p.get("title", ""))
-        score = _visual(r, body)
+        ocr = UNREADABLE.sub(" ", strip_private(p.get("ocr", ""))).strip()
+        title = _label(p.get("title", "")) or _label(ocr.split("\n")[0][:45])
+        broken = bool(p.get("missingGlyphs") or UNREADABLE.search(p["text"] + p.get("title", "")))
+        local_geometry = geometry[n - 1] if n <= len(geometry) else None
+        why_image = (
+            "文字层有缺字或公式符号，需对照原页"
+            if broken
+            else studio_images.reason(r, body, ocr, baseline, local_geometry)
+        )
+        decision = choices.get(n)
+        attach = bool(images and (decision if decision is not None else why_image))
+        m = r["metrics"]
+        # Keep the whole slide for independent notation or a diagram outside
+        # the repeated crop. An explicit choice always wins over deduplication.
+        region = (
+            local_geometry[2]
+            if local_geometry
+            and not (
+                m.get("arrows")
+                or m.get("tables")
+                or m.get("connectors")
+                or m.get("swaps")
+                or m.get("overprint", 0) >= 10
+                or broken
+                or studio_images.BROKEN.search(body)
+            )
+            else 0
+        )
+        byte_size, identical = fingerprints.inspect(n) if attach else (0, 0)
+        picture_reason = "手动补选" if decision is True and not why_image else why_image or "正文可直接提取"
         duplicate = bool(
             rows and len(body) > 45 and body.startswith(rows[-1]["body"]) and len(rows[-1]["body"]) > 45
         )
@@ -194,25 +225,31 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None):
                 segment=r.get("segment", n),
                 duplicate=duplicate,
                 weight=weight,
-                score=score,
+                attach=attach,
+                imageReason=picture_reason,
+                sameImage=0,
+                keep=decision is True or n == focus_page,
+                repeatKey=("region", region) if region else ("page", identical or n),
+                imageBytes=byte_size,
+                needsImage=bool(why_image),
                 logic=bool(ACTION.search(normalize(body)) or r["role"] in {"method", "reason", "code"}),
             )
         )
-    packets = []
-    groups = _parts(rows, *PRESETS[depth])
-    for i, g in enumerate(groups):
-        available = sorted((x for x in g if x["score"] >= 3), key=lambda x: -x["score"])
+    if choices.keys() - {row["n"] for row in rows}:
+        raise ValueError("有附图已超出课件正文范围。请重新预览，含私密标记和非教学页不能补选。")
+    packets, groups = [], []
+    for original in _parts(rows, *PRESETS[depth]):
+        parts = studio_images.slices(original)
+        groups.extend((g, i > 0) for i, g in enumerate(parts))
+    for i, (g, split) in enumerate(groups):
         focus_row = next((x for x in g if x["n"] == focus_page), None)
-        if focus_row:
-            # A request from the gap inspector is about a particular page.
-            # Keep its neighbours for context, never substitute a busier diagram.
-            available = [focus_row, *(x for x in available if x is not focus_row)]
-        figures = sorted(x["n"] for x in available[:2]) if images else []
+        figures = [x["n"] for x in g if x["attach"]]
         focus = list(dict.fromkeys(x["name"] for x in g if x["name"] and not x["duplicate"]))
         adjacent = {}
         for key, j in (("before", i - 1), ("after", i + 1)):
             if 0 <= j < len(groups):
-                seq = groups[j] if j > i else reversed(groups[j])
+                other = groups[j][0]
+                seq = other if j > i else reversed(other)
                 if name := next((x["name"] for x in seq if x["name"]), None):
                     adjacent[key] = name
         material = dict(
@@ -223,11 +260,9 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None):
         )
         if focus_row:
             material["focusPage"] = focus_page
-        unpictured = [
-            x["n"] for x in g if (len(x["body"]) < 25 or JUNK.search(x["body"])) and x["n"] not in figures
-        ]
+        unpictured = [x["n"] for x in g if x["needsImage"] and not x["sameImage"] and not x["attach"]]
         eligible = bool(
-            figures
+            (focus_row["attach"] if focus_row else figures)
             or any(
                 len(re.findall(r"[\w一-龥]", x["body"] + x["ocr"])) >= 10
                 for x in ([focus_row] if focus_row else g)
@@ -242,6 +277,14 @@ def plan(deck, overview, depth="balanced", images=False, *, focus_page=None):
                 title=next(iter(focus), f"第 {g[0]['n']} 页起"),
                 titles=focus,
                 figures=figures,
+                resized=[x["n"] for x in g if x["attach"] and x["imageBytes"] > studio_images.MAX_PNG],
+                figureChoices=[
+                    dict(
+                        page=x["n"], attached=x["attach"], reason=x["imageReason"], duplicateOf=x["sameImage"]
+                    )
+                    for x in g
+                ],
+                imageSplit=split,
                 unpictured=unpictured,
                 eligible=eligible,
                 chars=sum(

@@ -138,6 +138,12 @@ def study(req):
     return JSONResponse(store.study(req.path_params["cid"]))
 
 
+def repair_text(req):
+    from .repair_text import repair
+
+    return JSONResponse(repair(req.path_params["cid"]))
+
+
 async def change_study(req):
     values = await req.json()
     if not isinstance(values, dict):
@@ -317,9 +323,16 @@ def asset(req):
             filename=deck["filename"],
             media_type="application/octet-stream",
         )
-    if not re.fullmatch(r"[1-9]\d*\.(?:png|webp)", file) or int(file.split(".")[0]) > deck["count"]:
+    if (
+        not re.fullmatch(r"[1-9]\d*\.(?:png|webp|lesson\.png)", file)
+        or int(file.split(".")[0]) > deck["count"]
+    ):
         return Response(status_code=404)
     headers = {"Cache-Control": "private,max-age=86400,immutable"}
+    if file.endswith(".lesson.png"):
+        from .studio_images import attachment
+
+        return Response(attachment(folder, int(file.split(".")[0])), media_type="image/png")
     if (folder / file).is_file():
         return FileResponse(folder / file, headers=headers)
     if file.endswith(".png") and (folder / "on-demand").is_file():
@@ -366,6 +379,7 @@ app = Starlette(
         Route("/api/course/{cid}/study", change_study, methods=["POST"]),
         Route("/api/course/{cid}/term", define, methods=["POST"]),
         Route("/api/course/{cid}/import", upload, methods=["POST"]),
+        Route("/api/course/{cid}/repair-text", repair_text, methods=["POST"]),
         Route("/api/course/{cid}/ask", ask, methods=["POST"]),
         Route("/api/course/{cid}/suggest", suggest, methods=["POST"]),
         Route("/api/course/{cid}/approve", approve, methods=["POST"]),

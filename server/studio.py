@@ -14,7 +14,7 @@ import time
 
 from . import atlas_store, install_mt, lessons, pdf_layout, providers, store, studio_plan, translation, tutor
 from .config import ASSETS
-from .render import page_png
+from .studio_images import attachment
 from .store import database, dumps, uid
 
 
@@ -382,6 +382,9 @@ class Plan:
         images = bool(body.get("images"))
         if images and self.provider == "mcp":
             raise ValueError("MCP 连接只支持文字。")
+        figure_choices = body.get("figureChoices", {})
+        if not isinstance(figure_choices, dict) or figure_choices.keys() - {d["id"] for d in decks}:
+            raise ValueError("附图选择不在本次资料范围内。")
         with database() as db:
             saved = {
                 (r["deck"], r["spec"]): dict(id=r["id"], hidden=bool(r["hidden"]))
@@ -398,12 +401,25 @@ class Plan:
             did = d["id"]
             if did not in overview:
                 raise ValueError("精讲只处理课程课件。")
+            edits = figure_choices.get(did, {})
+            if not isinstance(edits, dict) or any(
+                not isinstance(n, str)
+                or not n.isascii()
+                or not n.isdecimal()
+                or n.startswith("0")
+                or len(n) > 9
+                or type(v) is not bool
+                for n, v in edits.items()
+            ):
+                raise ValueError("附图页码或选择无效。")
             packets, excluded[did] = studio_plan.plan(
                 d,
                 overview[did],
                 body.get("depth", "balanced"),
                 images,
                 focus_page=target.get("n") if target.get("deck") == did else None,
+                choices={int(n): v for n, v in edits.items()},
+                folder=ASSETS / did,
             )
             for packet in packets:
                 key = uid()
@@ -416,7 +432,10 @@ class Plan:
                 data = {k: v for k, v in packet.items() if k not in ("spec", "material", "evidence")}
                 tasks.append(dict(data, key=key))
         result.update(
-            tasks=tasks, excluded=excluded, calls=sum(1 for p in tasks if p["eligible"] and not p["saved"])
+            tasks=tasks,
+            excluded=excluded,
+            calls=sum(1 for p in tasks if p["eligible"] and not p["saved"]),
+            imageBatches=sum(p["imageSplit"] for p in tasks),
         )
         return result
 
@@ -457,7 +476,7 @@ class Plan:
         if p["saved"]:
             hide(self.course, p["saved"]["id"], False)
             return p["saved"]["id"], "reuse"
-        images = [page_png(ASSETS / did, n) for n in p["figures"]]
+        images = [attachment(ASSETS / did, n) for n in p["figures"]]
         lesson, mode = tutor.complete(
             self.course,
             model,

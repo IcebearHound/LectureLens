@@ -134,6 +134,9 @@ export type TaskPreview = {
   titles: string[]
   chars: number
   figures: number[]
+  resized: number[]
+  figureChoices: { page: number; attached: boolean; reason: string; duplicateOf: number }[]
+  imageSplit: boolean
   unpictured: number[]
   saved?: { id: string; hidden: boolean }
 }
@@ -147,6 +150,7 @@ export type Preview = {
   | {
       what: 'lessons'
       tasks: TaskPreview[]
+      imageBatches: number
       excluded: Record<string, { other: number[]; private: number[] }>
     }
   | {

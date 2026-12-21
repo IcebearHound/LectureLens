@@ -394,6 +394,8 @@ def _block_text(block):
 
 
 def read_deck(deck):
+    from . import pdf_text
+
     if deck["sourceCode"]:
         raise ValueError("不翻译源代码或项目压缩包。")
     path = ASSETS / deck["id"] / "document.pdf"
@@ -409,7 +411,7 @@ def read_deck(deck):
         for p in deck["pages"]:
             n = p["n"]
             with PDF_LOCK:
-                blocks = doc[n - 1].get_text("dict", flags=pdf_layout.FLAGS)["blocks"]
+                blocks = pdf_text.blocks(doc[n - 1], pdf_layout.FLAGS)
             lines = [s for block in blocks if block["type"] == 0 for s in _block_text(block)]
             if not lines and p["text"]:
                 lines = list(_paragraphs(p["text"].splitlines()))

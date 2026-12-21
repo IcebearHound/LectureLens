@@ -949,6 +949,37 @@ export function ImportDialog({
 export function ManageDecks({ book, lib, close, course, refresh, open }: GlobalProps & { book: Book }) {
   const [busy, wait] = useState(false),
     [err, error] = useState('')
+  const [repairStatus, setRepairStatus] = useState('')
+  const damaged = book.decks.reduce(
+    (count, d) =>
+      count + d.pages.filter((p) => p.missingGlyphs || /\ufffd/.test(p.title + p.text + p.section)).length,
+    0,
+  )
+  const repair = async () => {
+    wait(true)
+    error('')
+    setRepairStatus('正在对照原稿修复文字…')
+    try {
+      const result = await api<{ pages: number; unresolved: number }>(
+        'course/' + book.id + '/repair-text',
+        {},
+      )
+      await refresh()
+      setRepairStatus(
+        '已重新提取 ' +
+          result.pages +
+          ' 页。' +
+          (result.unresolved
+            ? '其中 ' + result.unresolved + ' 页仍有缺字，请对照原图。'
+            : '请重新预览精讲范围。'),
+      )
+    } catch (e) {
+      setRepairStatus('')
+      error(errorText(e))
+    } finally {
+      wait(false)
+    }
+  }
   const act = async (url: string, data: unknown) => {
     wait(true)
     error('')
@@ -1007,6 +1038,19 @@ export function ManageDecks({ book, lib, close, course, refresh, open }: GlobalP
           </button>
         </div>
         <ErrorBox message={err} />
+        {!!damaged && (
+          <div className="spread">
+            <p className="subtle">{damaged} 页有缺字。用本机字体和文字识别重读原稿，不调用 AI。</p>
+            <button className="link-btn" disabled={busy} onClick={repair}>
+              修复文字
+            </button>
+          </div>
+        )}
+        {repairStatus && (
+          <p role="status" className="subtle">
+            {repairStatus}
+          </p>
+        )}
         {book.decks.map((d, i) => (
           <div className="manage-row" key={d.id}>
             <FileTextIcon />

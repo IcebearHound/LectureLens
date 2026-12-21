@@ -35,6 +35,7 @@ import {
 import { Connection, validateConnection, modelLabel } from './Connection'
 import { defaultOfflineEngine, OfflineModels } from './OfflineModels'
 import { Coverage, type PageTarget } from './Coverage'
+import { FigureReview } from './FigureReview'
 import { ListChecks } from 'lucide-react'
 import {
   engineNames,
@@ -45,6 +46,7 @@ import {
   type Depth,
   type Preview,
   type StudioState,
+  type TaskPreview,
   type Topic,
   type JobInfo,
 } from './types'
@@ -189,19 +191,27 @@ export function StudioDialog({
   const [offlineEngine, selectEngine] = useState(defaultOfflineEngine)
   const [localReady, localAvailability] = useState(false)
   const [repair, setRepair] = useState(false)
-  const [images, setImages] = useState(false)
+  const [images, setImages] = useState(true)
+  const [figureChoices, setFigureChoices] = useState<Record<string, Record<number, boolean>>>({})
+  const [figureTask, showFigures] = useState<TaskPreview>()
   const [glossary, setGlossary] = useState('')
   const [model, setModel] = useState(config)
   const [plan, setPlan] = useState<Preview>()
   const [busy, wait] = useState('')
   const [error, report] = useState('')
-  const [preview, show] = useState<{ messages: { content: string }[]; images: number[]; did: string }>()
+  const [preview, show] = useState<{
+    messages: { content: string }[]
+    images: number[]
+    resized: number[]
+    did: string
+  }>()
   const bucket = batches.find((x) => x.id === course.id)
   const [docs, choose] = useState<string[]>(bucket?.ids || [deck.id])
   const [selected, select] = useState<string[]>([])
   const [paused, pause] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const translate = topic === 'translate'
+  const attachImages = !translate && images && model.provider !== 'mcp'
   const ai = !translate || !local
   const candidates = book.decks.filter(
     (d) =>
@@ -209,6 +219,11 @@ export function StudioDialog({
       (translate ? local || d.kind === 'lecture' || d.kind === 'textbook' : d.kind === 'lecture'),
   )
   const pick = candidates.filter((d) => docs.includes(d.id))
+  const alreadyTaught = (task: TaskPreview) => {
+    const lessons = pick.find((d) => d.id === task.deck)?.lessons
+    return !!lessons?.length && task.pages.every((n) => lessons.some((unit) => unit.pages.includes(n)))
+  }
+  const fresh = (task: TaskPreview) => task.eligible && !task.saved && !alreadyTaught(task)
   const list = plan?.what === 'lessons' ? plan.tasks.filter((p) => selected.includes(p.key)) : []
   const used = studio?.usage.calls ?? usage.calls
   const available = model.budget == null ? Infinity : Math.max(0, model.budget - used)
@@ -226,6 +241,7 @@ export function StudioDialog({
   const endpoint = base(course.id)
   const reset = () => {
     show(undefined)
+    showFigures(undefined)
     report('')
     setPlan(undefined)
     select([])
@@ -262,14 +278,17 @@ export function StudioDialog({
   useEffect(() => {
     void sync().catch((e) => report(errorText(e)))
   }, [sync])
-  const preflight = () =>
+  const preflight = (edits = figureChoices, keepSelection = false) =>
     request('preview', async () => {
       if (ai) validateConnection(model)
       const p = await api<Preview>(endpoint + '/preview', {
         what: topic,
         depth,
         decks: pick.map((d) => d.id),
-        images: !translate && images && model.provider !== 'mcp',
+        images: attachImages,
+        figureChoices: attachImages
+          ? Object.fromEntries(pick.filter((d) => edits[d.id]).map((d) => [d.id, edits[d.id]]))
+          : undefined,
         glossary,
         target,
         repair: translate && repair,
@@ -277,24 +296,32 @@ export function StudioDialog({
         offlineEngine: ai ? undefined : offlineEngine,
       })
       setPlan(p)
+      setFigureChoices(edits)
+      showFigures(undefined)
       if (p.what === 'lessons')
         select(
           p.tasks
             .filter(
               (t) =>
-                t.eligible && !t.saved && (!target || (t.deck === target.deck && t.pages.includes(target.n))),
+                t.eligible &&
+                !t.saved &&
+                (keepSelection
+                  ? t.pages.every((n) => list.some((prev) => prev.deck === t.deck && prev.pages.includes(n)))
+                  : target
+                    ? t.deck === target.deck && t.pages.includes(target.n)
+                    : fresh(t)),
             )
             .map((t) => t.key),
         )
-      box.current?.scrollTo(0, 0)
+      if (!keepSelection) box.current?.scrollTo(0, 0)
     })
-  const inspect = (key: string, did = '', pics: number[] = []) =>
+  const inspect = (key: string, task?: TaskPreview) =>
     request('inspect', async () => {
       const r = await api<{ messages: { content: string }[] }>(endpoint + '/peek', {
         token: plan!.token,
         key,
       })
-      show({ ...r, did, images: pics })
+      show({ ...r, did: task?.deck || '', images: task?.figures || [], resized: task?.resized || [] })
     })
   const start = () =>
     request('start', async () => {
@@ -565,7 +592,8 @@ export function StudioDialog({
             {plan.what === 'lessons' ? (
               <>
                 <p className="studio-description">
-                  按主题和连续演示合并为 {plan.tasks.length} 节。默认跳过已有结果，每节单独校验原文和页码。
+                  共 {plan.tasks.length} 节。已讲过的页默认不重复生成，想重做时可以单独勾选。
+                  {!!plan.imageBatches && ' 因附图较多，另拆 ' + plan.imageBatches + ' 批，未省略入选图。'}
                 </p>
                 {target && (
                   <p className="audit-target">
@@ -580,16 +608,14 @@ export function StudioDialog({
                   </p>
                 )}
                 <div className="studio-selection">
-                  <button
-                    onClick={() => select(plan.tasks.filter((t) => t.eligible && !t.saved).map((t) => t.key))}
-                  >
+                  <button onClick={() => select(plan.tasks.filter(fresh).map((t) => t.key))}>
                     选全部新节
                   </button>
                   <button
                     onClick={() =>
                       select(
                         plan.tasks
-                          .filter((t) => t.eligible && !t.saved)
+                          .filter(fresh)
                           .slice(0, 1)
                           .map((t) => t.key),
                       )
@@ -602,7 +628,7 @@ export function StudioDialog({
                       onClick={() =>
                         select(
                           plan.tasks
-                            .filter((t) => t.eligible && !t.saved)
+                            .filter(fresh)
                             .slice(0, available)
                             .map((t) => t.key),
                         )
@@ -659,20 +685,38 @@ export function StudioDialog({
                               <small>
                                 {ranges(t.pages)} · {t.chars.toLocaleString()} 字符
                                 {t.figures.length ? ' · 附图 ' + ranges(t.figures) : ' · 仅文字'}
-                                {t.saved ? (t.saved.hidden ? ' · 可恢复' : ' · 已保存') : ''}
+                                {t.imageSplit ? ' · 分批续讲' : ''}
+                                {t.saved
+                                  ? t.saved.hidden
+                                    ? ' · 可恢复'
+                                    : ' · 已保存'
+                                  : alreadyTaught(t)
+                                    ? ' · 已讲过，勾选可重做'
+                                    : ''}
                               </small>
                               {!!t.unpictured.length && (
                                 <small className="warn">
-                                  {t.eligible ? '建议看原图' : '缺少文字，请先选择附图'}：
-                                  {ranges(t.unpictured)}
+                                  {t.eligible
+                                    ? '有图未附'
+                                    : model.provider === 'mcp'
+                                      ? '文字不足，MCP 仅支持文字'
+                                      : '缺少文字，请先选择附图'}
+                                  ：{ranges(t.unpictured)}
                                 </small>
                               )}
                             </span>
                           </label>
-                          <button className="link-quiet" onClick={() => inspect(t.key, t.deck, t.figures)}>
-                            <Eye size={15} />
-                            预览
-                          </button>
+                          <div className="planned-actions">
+                            {t.figureChoices && (
+                              <button className="link-quiet" onClick={() => showFigures(t)}>
+                                {attachImages ? '核对附图' : '查看原图'}
+                              </button>
+                            )}
+                            <button className="link-quiet" onClick={() => inspect(t.key, t)}>
+                              <Eye size={15} />
+                              预览
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -892,7 +936,7 @@ export function StudioDialog({
                   {!translate && model.provider !== 'mcp' && (
                     <label className="studio-attach">
                       <input type="checkbox" checked={images} onChange={(e) => setImages(e.target.checked)} />
-                      附上难以从文字理解的原图，每节最多 2 张
+                      自动附上关键原图（纯文字页不发截图）
                     </label>
                   )}
                 </>
@@ -935,20 +979,59 @@ export function StudioDialog({
                   ? '预览不会发送资料'
                   : '无需 API 密钥'}
             </small>
-            <button className="primary-btn" disabled={disabled} onClick={plan ? start : preflight}>
+            <button
+              className="primary-btn"
+              disabled={disabled}
+              onClick={plan ? start : () => void preflight()}
+            >
               {busy ? <Spinner>处理中…</Spinner> : running ? '本课处理中' : plan ? ready : '预览处理范围'}
               {!busy && !running && <ArrowRight size={15} />}
             </button>
           </>
         )}
       </footer>
+      {figureTask && (
+        <FigureReview
+          key={figureTask.key}
+          task={figureTask}
+          busy={!!busy}
+          error={error}
+          close={() => {
+            if (!busy) {
+              showFigures(undefined)
+              report('')
+            }
+          }}
+          apply={
+            !attachImages
+              ? undefined
+              : (edits) =>
+                  void preflight(
+                    {
+                      ...figureChoices,
+                      [figureTask.deck]: { ...figureChoices[figureTask.deck], ...edits },
+                    },
+                    true,
+                  )
+          }
+        />
+      )}
       {preview && (
         <Modal title="实际请求内容" close={() => show(undefined)} className="studio-peek">
           <div className="modal-content">
             {preview.images.map((n) => (
               <details key={n} open>
-                <summary>第 {n} 页原图</summary>
-                <PageImage src={imgUrl(preview.did, n)} alt={'第 ' + n + ' 页'} />
+                <summary>
+                  第 {n} 页原图{preview.resized.includes(n) ? ' · 单张过大，已等比缩小发送副本' : ''}
+                </summary>
+                <PageImage
+                  src={
+                    preview.resized.includes(n)
+                      ? imgUrl(preview.did, n).replace(/\.png$/, '.lesson.png')
+                      : imgUrl(preview.did, n)
+                  }
+                  alt={'第 ' + n + ' 页'}
+                />
               </details>
             ))}
             <details>

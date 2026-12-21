@@ -4,6 +4,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
+from tempfile import TemporaryDirectory
 from threading import Thread
 from unittest import TestCase
 from unittest.mock import patch
@@ -236,6 +237,75 @@ class Planning(TestCase):
         no_image, _ = studio_plan.plan(d, {"pages": rows}, focus_page=7)
         self.assertFalse(no_image[0]["eligible"])
         self.assertIn(7, no_image[0]["unpictured"])
+
+    def test_figures_use_body_evidence_and_compare_the_actual_image(self):
+        from io import BytesIO
+
+        import pymupdf as pdf
+        from PIL import Image, ImageDraw
+
+        from server import studio_plan
+        from server.render import bitmap
+
+        def tile(size, chart=False):
+            image = Image.new("RGB", size, "white" if chart else "#c6c6dd")
+            if chart:
+                ImageDraw.Draw(image).line([(8, 90), (55, 56), (135, 16)], fill="#6633aa", width=3)
+            output = BytesIO()
+            image.save(output, format="PNG")
+            return output.getvalue()
+
+        pages = [
+            dict(n=n, title="回归推导", text=f"本页第{n}步考察训练误差和模型预测的关系。")
+            for n in range(1, 5)
+        ]
+        layout = dict(
+            pages=[dict(role="concept", metrics=dict(picture=13 if n == 1 else 21)) for n in range(1, 5)]
+        )
+        deck = dict(id="slides", kind="lecture", pages=pages)
+        with TemporaryDirectory() as name, pdf.open() as doc:
+            folder = Path(name)
+            for n in range(1, 5):
+                page = doc.new_page(width=760, height=460)
+                page.insert_image(pdf.Rect(0, 0, 760, 60), stream=tile((760, 60)))
+                page.insert_text((75, 113), f"Read the slope on page {n}.")
+                if n > 1:
+                    page.insert_image(pdf.Rect(195, 170, 535, 360), stream=tile((170, 95), chart=True))
+                if n == 4:
+                    # Tiny but meaningful change on the figure, not another theme decoration.
+                    page.draw_circle((310, 250), 2, color=(1, 0, 0))
+                bitmap(page, folder, n)
+            doc.save(folder / "document.pdf")
+            packets, _ = studio_plan.plan(deck, layout, images=True, folder=folder)
+            self.assertEqual([n for p in packets for n in p["figures"]], [2, 4])
+            choices = {x["page"]: x for p in packets for x in p["figureChoices"]}
+            self.assertFalse(choices[1]["attached"])
+            self.assertEqual(choices[3]["duplicateOf"], 2)
+            proof = [s for p in packets for s in p["material"]["slides"] if s["page"] == 3][0]
+            self.assertEqual(proof["sameFigureAsPage"], 2)
+            changed, _ = studio_plan.plan(
+                deck, layout, images=True, folder=folder, choices={1: True, 2: False}
+            )
+            self.assertEqual([n for p in changed for n in p["figures"]], [1, 3, 4])
+
+    def test_many_rows_split_without_throwing_away_a_figure(self):
+        from server import studio_images, studio_plan
+
+        deck = dict(
+            id="slides",
+            kind="lecture",
+            pages=[
+                dict(n=n, title="一次推演", text=f"第{n}步，比较图中的区域和边界条件。") for n in range(1, 10)
+            ],
+        )
+        layout = dict(pages=[dict(role="diagram", metrics=dict(picture=22)) for _ in deck["pages"]])
+        with patch.object(studio_images.Figures, "inspect", return_value=(650 * 1024, 0)):
+            packets, _ = studio_plan.plan(deck, layout, depth="compact", images=True)
+        self.assertEqual([n for p in packets for n in p["figures"]], list(range(1, 10)))
+        self.assertEqual([len(p["figures"]) for p in packets], [3, 3, 3])
+        self.assertEqual(sum(p["imageSplit"] for p in packets), 2)
+        with self.assertRaisesRegex(ValueError, "超出"):
+            studio_plan.plan(deck, layout, images=True, choices={10: True})
 
     def test_keep_equations_and_detect_partial_or_damaged_translation(self):
         from server import translation as mt, lessons

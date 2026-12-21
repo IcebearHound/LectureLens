@@ -15,6 +15,7 @@ import pymupdf as pdf
 from PIL import Image
 
 from .config import ROOT
+from . import pdf_text
 from .kinds import TEXT, IMAGES
 from .documents import text_pdf, epub_pdf, image_pdf
 
@@ -116,28 +117,37 @@ def _outline(title, body):
 
 def extract(page: pdf.Page, n: int) -> dict:
     width, height = page.rect.width, page.rect.height
+    rotation = page.rotation_matrix if page.rotation else None
     lines, spans, headings, banner = [], [], [], []
     section = ""
     lead = ""
-    for bi, block in enumerate(page.get_text("rawdict", flags=0)["blocks"]):
+    missing = 0
+    for bi, block in enumerate(pdf_text.blocks(page, raw=True)):
         for line in block.get("lines", []):
             if not line["spans"]:
                 continue
             raw = line["spans"]
             chars = [c for s in raw for c in s["chars"]]
+            unreadable = sum(1 for c in chars if c.get("unreadable"))
+            missing += unreadable
             original = "".join(c["c"] for c in chars)
             text = tidy(original)
             if not text or CONTACT.search(text):
                 continue
-            box = pdf.Rect(line["bbox"]) * page.rotation_matrix
-            y = box.y0 / height
+            y = ((pdf.Rect(line["bbox"]) * rotation).y0 if rotation else line["bbox"][1]) / height
             white = all(s["color"] == 0xFFFFFF for s in raw)
             is_section = white and y < 0.065 and re.match(r"^(第.{1,5}章|\d+\.\d+)", text)
             if is_section:
                 section = text
             if y > 0.89 and len(text) < 6 and text.isdigit():
                 continue
-            if not is_section and len(text) > 1 and text != str(n):
+            if (
+                not is_section
+                and not unreadable
+                and pdf_text.OBJECT not in text
+                and len(text) > 1
+                and text != str(n)
+            ):
                 if not lead:
                     lead = text
                 if y < 0.28 or n == 1:
@@ -152,7 +162,7 @@ def extract(page: pdf.Page, n: int) -> dict:
             # Integer ten-thousandths of the page keep the on-disk index small.
             positions = []
             for c in chars:
-                r = pdf.Rect(c["bbox"]) * page.rotation_matrix
+                r = pdf.Rect(c["bbox"]) * rotation if rotation else c["bbox"]
                 positions.append([round(a * 10000 / b) for a, b in zip(r, (width, height, width, height))])
             # Keep the recurring section in a separate hit layer. It must not
             # dominate keyword discovery, OCR thresholds or duplicate detection.
@@ -163,7 +173,7 @@ def extract(page: pdf.Page, n: int) -> dict:
         title = section or title[:42] or f"第 {n} 页"
     body = [tidy(entry[0]) for entry in lines]
     text = strip_private("\n".join(body))
-    return dict(
+    result = dict(
         n=n,
         title=title,
         section=section,
@@ -174,6 +184,9 @@ def extract(page: pdf.Page, n: int) -> dict:
         lines=lines,
         banner=banner,
     )
+    if missing:
+        result["missingGlyphs"] = missing
+    return result
 
 
 def _pixels(page, distance=1920):
@@ -309,25 +322,28 @@ def render(folder: Path, progress=lambda *args: None, filename="", book=False) -
     return items
 
 
+def native_pages(folder: Path):
+    with gzip.open(folder / "raw.json.gz", "rt", encoding="utf-8") as f:
+        if f.read(2) == "[\n":
+            yield from (json.loads(line.rstrip(",\n")) for line in f if not line.startswith("]"))
+        else:
+            f.seek(0)
+            yield from json.load(f)
+
+
 def raw_pages(folder: Path):
     from .ocr import scan_pages, merge_page
 
     scans = scan_pages(folder)
     scan_at, lines = next(scans, (None, None))
-    with gzip.open(folder / "raw.json.gz", "rt", encoding="utf-8") as f:
-        if f.read(2) == "[\n":
-            rows = (json.loads(line.rstrip(",\n")) for line in f if not line.startswith("]"))
-        else:
-            f.seek(0)
-            rows = json.load(f)
-        for row in rows:
-            if row["outline"]:
-                # Old cached text layers also counted decimal axis labels.
-                row["outline"] = _outline(row["title"], [tidy(line[0]) for line in row["lines"]])
-            if row["n"] == scan_at:
-                merge_page(row, lines)
-                scan_at, lines = next(scans, (None, None))
-            yield row
+    for row in native_pages(folder):
+        if row["outline"]:
+            # Old cached text layers also counted decimal axis labels.
+            row["outline"] = _outline(row["title"], [tidy(line[0]) for line in row["lines"]])
+        if row["n"] == scan_at:
+            merge_page(row, lines)
+            scan_at, lines = next(scans, (None, None))
+        yield row
 
 
 def load_raw(folder: Path) -> list[dict]:

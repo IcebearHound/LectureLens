@@ -72,6 +72,162 @@ def upload(cid, name="01 系统.pdf"):
     return did
 
 
+class TextRecovery(TestCase):
+    def test_read_embedded_cmap_on_rotated_pdf_without_tounicode(self):
+        import pymupdf as pdf
+        from server import render, ocr, pdf_text, pdf_layout
+
+        title = "测量误差与重复试验"
+        with pdf.open() as doc:
+            page = doc.new_page(width=640, height=430)
+            xref = page.insert_font(fontname="F1", fontbuffer=pdf.Font(fontname="china-s").buffer)
+            page.insert_text((52, 68), title, fontname="F1", fontsize=24)
+            page.set_rotation(90)
+            doc.xref_set_key(xref, "ToUnicode", "null")
+            data = doc.tobytes()
+        with pdf.open(stream=data, filetype="pdf") as doc:
+            page = doc[0]
+            self.assertIn("\ufffd", page.get_text(flags=0))
+            rec = render.extract(page, 1)
+            self.assertEqual(rec["title"], title)
+            self.assertEqual(rec["text"], title)
+            self.assertEqual(len(rec["lines"][0][1]), len(title))
+            self.assertEqual(
+                pdf_text.blocks(page, pdf_layout.FLAGS)[0]["lines"][0]["spans"][0]["text"], title
+            )
+            self.assertFalse(ocr.needs_scan(rec, page))
+            with patch.object(pdf_text, "_positions", return_value={}):
+                rec = render.extract(page, 1)
+            self.assertEqual(rec["missingGlyphs"], len(title))
+            self.assertEqual(rec["title"], "第 1 页")
+            self.assertTrue(ocr.needs_scan(dict(rec, text="other words" * 50), page))
+            self.assertTrue(ocr.needs_scan(dict(text="\ufffd" * 500, outline=True), page))
+            lines = list(line_boxes(dict(w=100, h=100, lines=[[[title, 3, 10, 20, 60]]]), rec))
+            self.assertEqual(ocr.merge_page(rec, lines)["title"], title)
+            self.assertEqual(rec["ocr"], title)
+
+    def test_different_glyphs_and_ocr_holes(self):
+        import pymupdf as pdf
+        from server import pdf_text
+
+        f = pdf.Font(fontname="china-s")
+        gid = f.has_glyph(ord("测"))
+        self.assertTrue(pdf_text._equivalent(f, f, gid))
+        self.assertFalse(pdf_text._equivalent(f, pdf.Font(fontname="helv"), 50))
+        raw = dict(
+            lines=[["AB  CD", [[n * 1000, 0, n * 1000 + 999, 1000] for n in range(6)], 0, 0]], missingGlyphs=2
+        )
+        scan = dict(w=100, h=100, lines=[[["ABCD", 0, 1, 18, 8], ["误差", 21, 1, 18, 8]]])
+        self.assertEqual([r[0] for r in line_boxes(scan, raw)], ["误差"])
+
+    def test_upgrade_keeps_page_identity_records_and_originals_and_rolls_back(self):
+        import gzip
+        from server import repair_text, render
+
+        cid = course()
+        did = upload(cid)
+        folder = ASSETS / did
+        path = folder / "raw.json.gz"
+        original = (folder / "document.pdf").read_bytes()
+        pages = list(render.native_pages(folder))
+        clean = pages[2]["text"]
+        pages[2]["title"] = pages[2]["text"] = "\ufffd" * 40
+        path.write_bytes(gzip.compress(store.dumps(pages).encode()))
+        store.save(cid, {"notes": {"kept": "my note"}})
+        with store.database() as db:
+            db.execute(
+                "UPDATE lesson_paths SET path=replace(path,?,?) WHERE deck=?", ("存储层次", "\ufffd" * 8, did)
+            )
+            store.rebuild(cid, db)
+        old = store.snapshot(cid)
+        self.assertIn("\ufffd", old)
+        with (
+            patch.object(store, "rebuild", side_effect=ValueError("index failed")),
+            self.assertRaises(ValueError),
+        ):
+            repair_text.repair(cid)
+        self.assertEqual(list(render.native_pages(folder)), pages)
+        self.assertEqual(store.snapshot(cid), old)
+        with store.database() as db:
+            db.execute(
+                "INSERT INTO studio_jobs(id,course,status,info) VALUES (?,?,'running','{}')",
+                (store.uid(), cid),
+            )
+        url = f"/api/course/{cid}/repair-text"
+        headers = {"X-LectureLens": "1"}
+        self.assertEqual(request(url, json={}).status_code, 403)
+        self.assertEqual(request(url, json={}, headers=headers).status_code, 400)
+        with store.database() as db:
+            db.execute("UPDATE studio_jobs SET status='stopped' WHERE course=?", (cid,))
+        self.assertEqual(request(url, json={}, headers=headers).json(), {"pages": 1, "unresolved": 0})
+        self.assertEqual(repair_text.repair(cid)["pages"], 0)
+        deck = json.loads(store.snapshot(cid))["decks"][0]
+        self.assertEqual(deck["id"], did)
+        self.assertEqual(deck["pages"][2]["text"], clean)
+        self.assertEqual((folder / "document.pdf").read_bytes(), original)
+        self.assertEqual(store.study(cid)["notes"], {"kept": "my note"})
+        self.assertEqual(
+            [(g["anchor"], g["start"], g["end"]) for g in deck["guides"]],
+            [(g["anchor"], g["start"], g["end"]) for g in json.loads(old)["decks"][0]["guides"]],
+        )
+
+    def test_smart_images_and_explicit_selection_only_use_disclosed_slides(self):
+        from server import studio_plan
+
+        rows = [dict(role="diagram", metrics={}) for _ in range(7)]
+        pages = [dict(n=i + 1, title="\ufffd" * 8, text="\ufffd" * 200) for i in range(7)]
+        pages[-1]["text"] = "hello@example.org"
+        pages[2]["ocr"] = "识别到的图示"
+        deck = dict(id="any", kind="lecture", pages=pages)
+
+        def plan(images=True, **kw):
+            return studio_plan.plan(deck, dict(pages=rows), images=images, **kw)[0][0]
+
+        smart = plan()
+        self.assertNotIn("\ufffd", str(smart))
+        self.assertEqual(smart["title"], "识别到的图示")
+        self.assertEqual(smart["figures"], list(range(1, 7)))
+        self.assertFalse(smart["unpictured"])
+        self.assertEqual(smart["figures"], smart["material"]["figures"])
+        self.assertEqual(plan(choices={1: False, 4: False, 5: False})["figures"], [2, 3, 6])
+        self.assertEqual(plan(False)["figures"], [])
+        self.assertFalse(plan(False)["eligible"])
+        for value in ({7: True}, {True: True}, {0: True}, {"3": True}, {1: 1}, {99: True}, [1]):
+            with self.assertRaises(ValueError):
+                plan(choices=value)
+        with self.assertRaises(ValueError):
+            plan(False, choices={4: True})
+
+    def test_independent_figure_batches_do_not_rely_on_images_in_other_requests(self):
+        from server.studio_images import slices
+
+        def image(n, key, keep=False):
+            return dict(n=n, attach=True, imageBytes=650 * 1024, repeatKey=("region", key), keep=keep)
+
+        groups = slices(
+            [image(1, 1), image(2, 1), image(3, 2), image(4, 3), image(5, 4), image(6, 1), image(7, 1, True)]
+        )
+        self.assertEqual([[p["n"] for p in g if p["attach"]] for g in groups], [[1, 3, 4], [5, 6, 7]])
+        self.assertEqual(groups[0][1]["sameImage"], 1)
+
+    def test_large_photo_fits_single_request_without_altering_original(self):
+        from server import studio_images
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            image = Image.effect_noise((720, 480), 120).convert("RGB")
+            image.save(folder / "1.png")
+            original = (folder / "1.png").read_bytes()
+            self.assertEqual(studio_images.attachment(folder, 1), original)
+            with patch.object(studio_images, "MAX_PNG", 65000):
+                data = studio_images.attachment(folder, 1)
+                self.assertEqual(data, studio_images.attachment(folder, 1))
+            self.assertLessEqual(len(data), 65000)
+            with Image.open(BytesIO(data)) as preview:
+                self.assertAlmostEqual(preview.width / preview.height, 1.5, delta=0.01)
+            self.assertEqual(original, (folder / "1.png").read_bytes())
+
+
 class Pairing(TestCase):
     def test_loopback_issues_only_once_and_can_revoke(self):
         from server import control
@@ -2614,10 +2770,15 @@ class StudioFlow(TestCase):
 
     def test_focus_must_be_taught_and_attachments_are_only_the_disclosed_sources(self):
         body = dict(deck=self.did, n=6)
-        plan = self.plan(target=body, images=True)
+        auto = self.plan(target=body, images=True)
+        self.assertNotIn(6, auto["tasks"][0]["figures"])
+        with self.assertRaisesRegex(ValueError, "超出"):
+            self.plan(target=body, images=True, figureChoices={self.did: {"2": True}})
+        plan = self.plan(target=body, images=True, figureChoices={self.did: {"6": True}})
         task = plan["tasks"][0]
         self.assertIn(6, task["figures"])
         self.assertNotIn(2, task["figures"])
+        self.assertEqual(next(p for p in task["figureChoices"] if p["page"] == 6)["reason"], "手动补选")
         with patch.object(tutor, "request_model", return_value=json.dumps(self.story)) as call:
             job = self.send(plan)
             self.assertEqual(job["status"], "partial")

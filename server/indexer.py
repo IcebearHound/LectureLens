@@ -1362,6 +1362,8 @@ class Matcher:
                     if w > 0 and h > 0:
                         hits.append([name, x, y, w, h, white])
         result = {k: page[k] for k in ("n", "title", "section", "text", "ratio", "outline")}
+        if page.get("missingGlyphs"):
+            result["missingGlyphs"] = page["missingGlyphs"]
         if page.get("ocr"):
             result["ocr"] = page["ocr"]
         if page["section"] and (

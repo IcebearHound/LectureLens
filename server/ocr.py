@@ -29,6 +29,8 @@ def embedded(rect, box):
 
 
 def needs_scan(raw, page):
+    if raw.get("missingGlyphs") or "\ufffd" in raw["text"]:
+        return True
     length = len(raw["text"])
     if length > 260 or raw["outline"]:
         return False
@@ -56,8 +58,17 @@ def line_boxes(scan, raw):
     """Convert OCR word rectangles to approximate glyphs, avoiding native text."""
     w, h = scan["w"], scan["h"]
     existing = []
-    for _, rects, _, _ in [*raw["lines"], *raw.get("banner", [])]:
-        if rects:
+    for label, boxes, _, _ in [*raw["lines"], *raw.get("banner", [])]:
+        # A damaged run has become spaces. Do not cover the hole between
+        # two legible words with one big "already present" rectangle.
+        parts = (
+            [boxes[m.start() : m.end()] for m in re.finditer(r"[^\s\ufffd]+", label)]
+            if raw.get("missingGlyphs") or "\ufffd" in label
+            else [boxes]
+        )
+        for rects in parts:
+            if not rects:
+                continue
             existing.append(
                 (
                     min(r[0] for r in rects),
@@ -113,6 +124,7 @@ def line_boxes(scan, raw):
 
 
 def recognize(folder, raw, progress):
+    by_number = {p["n"]: p for p in raw}
     if raw and "scan" in raw[0]:
         selected = [p["n"] for p in raw if p["scan"]]
     else:
@@ -151,7 +163,7 @@ def recognize(folder, raw, progress):
                 continue
             result = json.loads(line)
             n = result["page"]
-            lines = list(line_boxes(result, raw[n - 1]))
+            lines = list(line_boxes(result, by_number[n]))
             if lines:
                 yield n, lines
 
@@ -176,20 +188,24 @@ def ensure_layer(folder, raw, progress=lambda *args: None, *, supplement=False):
             scans = sorted((prior | extra).items())
         else:
             scans = recognize(folder, raw, progress)
-        temp = folder / "scan.part.json.gz"
-        with gzip.open(temp, "wt", encoding="utf-8", compresslevel=3) as out:
-            # Index scanned books one page at a time instead of retaining
-            # several hundred thousand OCR glyph boxes until the end.
-            out.write("{\n")
-            for idx, (n, lines) in enumerate(scans):
-                if idx:
-                    out.write(",\n")
-                out.write('"' + str(n) + '":' + json.dumps(lines, ensure_ascii=False, separators=(",", ":")))
-            out.write("\n}")
-        temp.replace(folder / LAYER)
+        save_layer(folder, scans)
     except (OSError, subprocess.TimeoutExpired, ValueError, RuntimeError) as exc:
         # This is optional. The lossless page images and text layer remain usable.
         log.warning("未启用图片识别，保留原页与原生文字索引：%s", exc)
+
+
+def save_layer(folder, scans):
+    temp = folder / "scan.part.json.gz"
+    with gzip.open(temp, "wt", encoding="utf-8", compresslevel=3) as out:
+        # Index scanned books one page at a time instead of retaining
+        # several hundred thousand OCR glyph boxes until the end.
+        out.write("{\n")
+        for idx, (n, lines) in enumerate(scans):
+            if idx:
+                out.write(",\n")
+            out.write('"' + str(n) + '":' + json.dumps(lines, ensure_ascii=False, separators=(",", ":")))
+        out.write("\n}")
+    temp.replace(folder / LAYER)
 
 
 def scan_pages(folder):
@@ -211,6 +227,10 @@ def merge_page(page, lines):
     if lines:
         page["lines"].extend(lines)
         page["ocr"] = "\n".join(tidy(line[0]) for line in lines)
-        if not page["text"] and not page["section"] and lines:
+        if (
+            (not page["text"] or (page.get("missingGlyphs") and page["title"] == f"第 {page['n']} 页"))
+            and not page["section"]
+            and lines
+        ):
             page["title"] = tidy(lines[0][0])[:45]
     return page

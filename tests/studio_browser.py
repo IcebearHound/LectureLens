@@ -3,6 +3,7 @@
 from argparse import ArgumentParser
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
+import base64
 import json
 
 from playwright.sync_api import expect, sync_playwright
@@ -20,7 +21,8 @@ class Writer(BaseHTTPRequestHandler):
         assert req["model"] == "test-only"
         assert self.headers.get("Authorization") == "Bearer temporary-key"
         self.requests.append(req)
-        source = json.loads(req["messages"][-1]["content"])
+        content = req["messages"][-1]["content"]
+        source = json.loads(content[0]["text"] if isinstance(content, list) else content)
         if "slides" in source:
             answer = studio_story()
         else:
@@ -123,6 +125,26 @@ def run(page, base, endpoint):
     button("修改").click()
     field("每日调用上限", "3")
     button("预览处理范围").click()
+
+    def select_image():
+        button("核对附图").first.click()
+        button("查看第 3 页原图").click()
+        expect(loc(".figure-detail img")).to_have_js_property("naturalWidth", 1920)
+        button("下一张原图").click()
+        expect(loc(".figure-detail")).to_contain_text("第 4 页原图")
+        close()
+        expect(loc(".figure-option input:checked")).to_have_count(0)
+        expect(page.get_by_label("附上第 2 页原图", exact=True)).to_have_count(0)
+        page.get_by_label("附上第 3 页原图", exact=True).check()
+        button("更新附图预览").click()
+        expect(loc(".planned-line")).to_contain_text("附图 P3")
+
+    select_image()
+    button("预览").first.click()
+    image = loc(".studio-peek img")
+    expect(image).to_have_count(1)
+    expected = page.request.get(image.evaluate("e=>e.src")).body()
+    close()
     button("先试一节").click()
     assert len(Writer.requests) == 0
     button("制作 1 节").click()
@@ -130,6 +152,9 @@ def run(page, base, endpoint):
     first = loc(".finished-line").filter(has_text=unit["title"])
     expect(first).to_be_visible(timeout=25000)
     assert len(Writer.requests) == 1
+    sent = Writer.requests[0]["messages"][-1]["content"]
+    assert len(sent) == 2 and json.loads(sent[0]["text"])["figures"] == [3]
+    assert base64.b64decode(sent[1]["image_url"]["url"].split(",", 1)[1]) == expected
     assert Writer.requests[0]["reasoning_effort"] == "high"
     assert Writer.requests[0]["max_completion_tokens"] == 6000 and Writer.requests[0]["temperature"] == 0
     assert "temporary-key" not in page.evaluate("JSON.stringify(localStorage)")
@@ -173,6 +198,9 @@ def run(page, base, endpoint):
     expect(loc(".audit-result")).to_have_count(3)
     button("制作精讲").click()
     button("预览处理范围").click()
+    expect(loc(".planned")).to_contain_text("已讲过")
+    expect(loc(".planned-line input:checked")).to_have_count(0)
+    select_image()
     expect(loc(".planned")).to_contain_text("已保存")
     expect(loc(".planned-line input:checked")).to_have_count(0)
     button("学习成果").click()

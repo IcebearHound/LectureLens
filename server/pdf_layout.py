@@ -17,15 +17,16 @@ from threading import RLock
 import pymupdf as pdf
 
 from .render import CONTACT, PDF_LOCK, strip_private, tidy
+from . import pdf_text
 
-VERSION = 13
+VERSION = 14
 FLAGS = pdf.TEXTFLAGS_TEXT & ~pdf.TEXT_PRESERVE_LIGATURES
 _LOCK = RLock()
 _MATH_FONT = re.compile(
     r"(?:CMMI|CMSY|CMEX|MSAM|MSBM|CMMIB|[LM]MSY|[LM]MEX|[LM]MMI|STIX|Math|Symbol|MTExtra|Euclid|MTMI|MTSY|CMSSI\d)",
     re.I,
 )
-_SPECIAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffd\ue000-\uf8ff✓↵✏⁇]")
+_SPECIAL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffc\ufffd\ue000-\uf8ff✓↵✏⁇]")
 _OPERATOR = re.compile(r"[=+−×÷≤≠≥≈→←∂∫ℝℤ∀∃∇∑∏√∈∼∝∞⇒⊆∧∨∪∩⊕⊗^_]")
 _FUNCTION = re.compile(
     r"(?i)\b(?:count|arg(?:max|min)?|log|ln|exp|sign|sin|cos|tan|tanh|max|min|lim|inf|sup|rank|diag|tr|det|dom|relint|var|cov|pr|prob|vec|dim|mod|ker|erf|sinh|cosh|trace|softmax|relu|s\.t)\b"
@@ -486,11 +487,10 @@ def analyze(page, blocks, paragraphs):
     for group in paragraphs:
         positions.append(positions[-1] + len(group))
     regions = list(_regions(blocks, bounds))
-    # The original reader uses flags=0 (replacement characters), whereas
-    # translation uses CIDs. Those flags can split a single matrix into a
-    # different number of blocks. Index each representation independently.
+    # Reader and translation use different whitespace and clipping flags.
+    # Index each representation independently, using the same Unicode map.
     raw_blocks = (
-        [b for b in page.get_text("dict", flags=0)["blocks"] if b["type"] == 0]
+        [b for b in pdf_text.blocks(page) if b["type"] == 0]
         if regions or any(_MATH_FONT.search(s["font"]) for b in blocks for s in _spans(b))
         else []
     )
@@ -566,7 +566,7 @@ def analyze(page, blocks, paragraphs):
 def page_layout(page):
     from .translation import _block_text
 
-    blocks = [b for b in page.get_text("dict", flags=FLAGS)["blocks"] if b["type"] == 0]
+    blocks = [b for b in pdf_text.blocks(page, FLAGS) if b["type"] == 0]
     return analyze(page, blocks, [_block_text(b) for b in blocks])
 
 

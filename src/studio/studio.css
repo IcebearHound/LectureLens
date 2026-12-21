@@ -526,6 +526,93 @@
 .planned-line .link-quiet {
   flex-shrink: 0;
 }
+.planned-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.figure-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+.figure-option {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 8px;
+}
+.figure-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--light);
+}
+.figure-option img {
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: white;
+}
+.modal .figure-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.figure-option > small {
+  color: var(--dim);
+  line-height: 1.55;
+}
+.figure-thumb {
+  width: 100%;
+  position: relative;
+  cursor: zoom-in;
+}
+.figure-thumb svg {
+  position: absolute;
+  color: var(--dim);
+  bottom: 4px;
+  right: 4px;
+  background: white;
+}
+.figure-thumb:hover svg {
+  color: var(--accent);
+}
+.figure-modal > .modal-content {
+  padding-bottom: 0;
+}
+.figure-bar {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding: 12px clamp(16px, 4vw, 26px);
+  border-top: 1px solid var(--line);
+  z-index: 1;
+}
+.figure-bar small {
+  color: var(--dim);
+}
+.figure-detail {
+  width: min(1140px, 96vw);
+}
+.figure-detail > img {
+  max-height: calc(89dvh - 144px);
+  object-fit: contain;
+}
+.planned-actions {
+  column-gap: 8px;
+  row-gap: 5px;
+}
+@media (max-width: 600px) {
+  .planned-actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
 .studio-scroll .warn,
 .parallel-reader .warn,
 .coverage-detail .warn {

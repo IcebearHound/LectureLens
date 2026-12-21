@@ -102,6 +102,7 @@ export type Page = {
   ratio: number
   text: string
   ocr?: string
+  missingGlyphs?: number
   formulas?: string[]
   passages?: [number, number, string, number][]
   tables?: string[][][]
