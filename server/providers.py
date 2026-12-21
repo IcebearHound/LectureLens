@@ -14,6 +14,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
+import httpx
+
 from .config import ROOT
 
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -45,24 +47,131 @@ def api_endpoint(value):
     return url if url.endswith("/chat/completions") else url + "/chat/completions"
 
 
+def generation_options(config):
+    kind = config.get("provider", "api")
+    options = {}
+    effort = config.get("reasoningEffort")
+    if effort:
+        if not isinstance(effort, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,47}", effort):
+            raise ProviderError("推理等级无效。")
+        if kind == "codex" and effort not in (
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "ultra",
+        ):
+            raise ProviderError("请为 Codex 选择一次性请求支持的推理等级。")
+        options["reasoning_effort"] = effort
+    if (limit := config.get("maxCompletionTokens")) is not None:
+        if kind != "api" or type(limit) is not int or not 1 <= limit <= 2147483647:
+            raise ProviderError("输出上限请输入 API 支持的正整数。")
+        options["max_completion_tokens"] = limit
+    if (temperature := config.get("temperature")) is not None:
+        if kind != "api" or type(temperature) not in (int, float) or not 0 <= temperature <= 2:
+            raise ProviderError("温度须为 0 到 2 之间的数字，仅用于模型 API。")
+        options["temperature"] = temperature
+    return options
+
+
+def _model_name(name):
+    if not isinstance(name, str) or re.search(r"[\x00-\x1f\x7f]", name):
+        raise ProviderError("模型名称无效。")
+    return name.strip()
+
+
 def identity(config):
     """The stable cache partition. Authentication and budgets aren't prompts."""
     if not isinstance(config, dict):
         raise ProviderError("请先选择模型连接。")
     kind = config.get("provider", "api")
+    options = generation_options(config)
     if kind == "codex":
-        return ["codex", "cli-default-v1"]
-    name = str(config.get("name") or "").strip()
-    url = str(config.get("url") or "")
-    if kind == "mcp":
-        if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", name):
-            raise ProviderError("请从 MCP 的工具列表中选一个文本生成工具。")
-        return ["mcp", address(url), name, str(config.get("mcpModel") or "").strip()]
-    if kind != "api":
-        raise ProviderError("请选择 API、Codex 或 MCP。")
-    if not name:
-        raise ProviderError("请填写模型名称。")
-    return [api_endpoint(url), name]
+        model = _model_name(config.get("codexModel", ""))
+        if model and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,191}", model):
+            raise ProviderError("请输入有效的 Codex 模型 ID。")
+        key = ["codex", model or "cli-default-v1"]
+    else:
+        name = _model_name(config.get("name", ""))
+        url = str(config.get("url") or "")
+        if kind == "mcp":
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", name):
+                raise ProviderError("请从 MCP 的工具列表中选一个文本生成工具。")
+            key = ["mcp", address(url), name, _model_name(config.get("mcpModel", ""))]
+        elif kind == "api":
+            if not name:
+                raise ProviderError("请填写模型名称。")
+            key = [api_endpoint(url), name]
+        else:
+            raise ProviderError("请选择 API、Codex 或 MCP。")
+    return [*key, options] if options else key
+
+
+def api_models(config):
+    """An explicit metadata request only. Never follow redirects with a bearer token."""
+    url = api_endpoint(config.get("url", "")).removesuffix("/chat/completions") + "/models"
+    key = config.get("key", "").strip()
+    try:
+        with httpx.Client(timeout=12, trust_env=False, follow_redirects=False) as client:
+            res = client.get(url, headers={"Authorization": "Bearer " + key} if key else {})
+            if not res.is_success:
+                raise ProviderError(f"读取模型列表失败（HTTP {res.status_code}），可以直接填写模型名称。")
+            names = sorted({_model_name(m["id"]) for m in res.json()["data"] if m.get("id")})
+    except (
+        httpx.HTTPError,
+        httpx.InvalidURL,
+        UnicodeError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        json.JSONDecodeError,
+    ) as exc:
+        raise ProviderError("此服务未返回可用的模型列表，可直接填写模型名称。") from exc
+    return {"models": [{"name": name} for name in names if name]}
+
+
+def codex_models():
+    """Only use the installed CLI's bundled catalogue; never start an agent."""
+    binary = codex_executable()
+    if binary:
+        try:
+            with TemporaryDirectory(prefix="lecture-models-") as path:
+                result = subprocess.run(
+                    [binary, "debug", "models", "--bundled"],
+                    cwd=path,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    timeout=10,
+                    creationflags=HIDDEN,
+                )
+            if not result.returncode:
+                return [
+                    dict(
+                        name=m["slug"],
+                        levels=[
+                            r["effort"]
+                            for r in m.get("supported_reasoning_levels", [])
+                            if r["effort"] != "persistent"
+                        ],
+                        default=m.get("default_reasoning_level"),
+                    )
+                    for m in json.loads(result.stdout)["models"]
+                    if m.get("visibility", "list") == "list"
+                ]
+        except (
+            OSError,
+            UnicodeError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            subprocess.SubprocessError,
+            json.JSONDecodeError,
+        ):
+            pass
+    return []
 
 
 def codex_executable():
@@ -148,7 +257,7 @@ def codex_status():
     return dict(ready=True, installed=True, reason="已连接本机 Codex，沿用其登录状态。")
 
 
-def codex_request(messages, attachments, schema):
+def codex_request(messages, attachments, schema, *, config=None):
     binary = codex_executable()
     if not binary:
         raise ProviderError("未找到 Codex CLI，请重新连接。")
@@ -173,6 +282,12 @@ def codex_request(messages, attachments, schema):
                 "-o",
                 str(output),
             ]
+            if config:
+                identity(config)
+                if model := config.get("codexModel", "").strip():
+                    args.extend(["--model", model])
+                if effort := config.get("reasoningEffort"):
+                    args.extend(["-c", 'model_reasoning_effort="' + effort + '"'])
             for feature in CODEX_FEATURES:
                 args.extend(["--disable", feature])
             if schema:
@@ -199,7 +314,7 @@ def codex_request(messages, attachments, schema):
             )
             if result.returncode or not output.is_file():
                 raise ProviderError(
-                    "Codex 未生成回答。请检查 CLI 版本、登录、网络和剩余额度；已完成的小节已保存。"
+                    "Codex 未生成回答。请检查模型、推理等级、CLI 版本、登录和剩余额度；未自动重试。"
                 )
             text = output.read_text(encoding="utf-8-sig").strip()
             if not text:
@@ -217,8 +332,10 @@ def mcp_request(config, messages=None):
         raise ProviderError("未找到 Node.js，暂时无法启动 MCP 客户端。")
     data = dict(action="list", url=address(config["url"]), key=config.get("key", "").strip())
     if messages is not None:
-        _, _, name, model = identity(config)
-        data.update(action="call", name=name, model=model, messages=messages)
+        _, _, name, model = identity(config)[:4]
+        data.update(
+            action="call", name=name, model=model, messages=messages, effort=config.get("reasoningEffort", "")
+        )
     try:
         result = subprocess.run(
             [node, str(ROOT / "scripts" / "model-client.mjs")],
@@ -237,6 +354,7 @@ def mcp_request(config, messages=None):
         raise ProviderError(
             {
                 "schema": "请重新选择支持文本生成的 MCP 工具，并检查是否须填写模型名。",
+                "settings": "MCP 工具不接受所选模型或推理等级。请读取工具列表并按其支持的选项填写。",
                 "refused": "MCP 工具报告错误，请检查该工具的输入要求与权限。",
                 "empty": "MCP 工具没有返回文字或 JSON。",
             }.get(obj["error"], "无法连接 MCP。请检查 Streamable HTTP 地址、密钥和服务器状态。")

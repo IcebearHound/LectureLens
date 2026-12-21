@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import { reader } from './lens/portable.ts'
+import { serviceFetch } from './service.ts'
 import type { Marks } from './pageMarks'
 import type { CourseExercise } from './practice/courseExamples'
 
@@ -85,7 +86,15 @@ export type Drawing = {
     derived: Reach
   }
 }
+/** Normalized PDF coordinates (ten-thousandths) and width in font em. */
+export type MathBox = [number, number, number, number, number]
+export type MathRun = [string, MathBox, number?]
+export type MathBlock = [number, number, MathBox | null]
 export type Page = {
+  ligatures?: [string, string][]
+  mathBlocks?: MathBlock[]
+  mathJoins?: number[]
+  mathRuns?: MathRun[]
   n: number
   title: string
   section: string
@@ -137,12 +146,22 @@ export type Deck = DeckMeta & {
 }
 export type Book = { id: string; decks: Deck[]; terms: Term[]; archived: DeckMeta[]; ignored: string[] }
 export type Mode = 'guide' | 'page' | 'lesson' | 'parallel'
-export type Place = { deck: string; mode: Mode; n: number; article?: string; step?: number }
+export type SummaryLevel = 'chapter' | 'section'
+export type Place = {
+  deck: string
+  mode: Mode
+  n: number
+  article?: string
+  step?: number
+  summary?: SummaryLevel
+}
 export type Stage = 'study' | 'materials' | 'terms' | 'review' | 'notes' | 'map'
 export type Route = { cid: string; stage: Stage; place?: Place; term?: string }
 export type Panel = 'terms' | 'chat' | 'notes'
 export type Activity = 'regex' | 'll' | 'lr' | 'block'
 export type DialogName =
+  | 'backend'
+  | 'agent'
   | ''
   | 'library'
   | 'import'
@@ -168,6 +187,18 @@ export type ModelConfig = {
   provider?: Engine
   mcpModel?: string
   mcpRequired?: boolean
+  codexModel?: string
+  reasoningEffort?: string
+  maxCompletionTokens?: number
+  temperature?: number
+  capabilities?: {
+    model: boolean
+    models: string[]
+    effort: string
+    levels: string[]
+    effortRequired: boolean
+  }
+  codexModels?: { name: string; levels: string[]; default?: string }[]
 }
 export type Review = { due: number; level: number; count: number; at: number }
 export type Grade = { choice: number; ok: boolean; at: number }
@@ -247,6 +278,7 @@ export interface Room {
   save: (patch: Study) => void
   progress: { done: number; total: number }
   config: ModelConfig
+  applyModel: (value: ModelConfig) => void
   usage: Usage
   chat: Exchange[]
   ask: (question: string, options?: AskOptions) => Promise<void>
@@ -415,6 +447,12 @@ export function resolvePlace(book: Book, place?: Place) {
       })
   const rendered = mode === 'page' || guide.kind === 'extract'
   const actual: Place = article ? lessonPlace(deck, n) : { deck: deck.id, mode, n }
+  if (
+    deck.kind === 'lecture' &&
+    place?.deck === deck.id &&
+    (place.summary === 'chapter' || place.summary === 'section')
+  )
+    actual.summary = place.summary
   if (article && step > 1) actual.step = step
   const names =
     deck.kind !== 'lecture' || mode === 'parallel'
@@ -444,11 +482,14 @@ export function readRoute(): Route {
   const base: Route = { cid: /^[\w-]+$/.test(cid) ? cid : '', stage }
   try {
     if (stage === 'study' && a && b && c) {
-      if (b === 'lesson') {
+      const [, summary, mode] = /^(?:(chapter|section)-)?(guide|lesson|page|parallel)$/.exec(b) || []
+      if (mode === 'lesson') {
         const [article, index] = c.split('~')
         base.place = { deck: a, mode: 'lesson', article, n: 1 }
         if (Number.isSafeInteger(Number(index)) && Number(index) > 1) base.place.step = Number(index)
-      } else base.place = { deck: a, mode: b === 'page' || b === 'parallel' ? b : 'guide', n: Number(c) }
+      } else
+        base.place = { deck: a, mode: mode === 'page' || mode === 'parallel' ? mode : 'guide', n: Number(c) }
+      if (summary === 'section' || summary === 'chapter') base.place.summary = summary
       base.term = t ? decodeURIComponent(t) : undefined
     } else if (stage === 'map' && a && b && /^[\w-]+$/.test(a) && /^\d+$/.test(b)) {
       base.term = a + '/' + b
@@ -475,7 +516,11 @@ export function routeHash(r: Route) {
   const segments = [r.cid, r.stage]
   if (r.stage === 'study' && r.place) {
     const { deck, mode, n, article, step } = r.place
-    segments.push(deck, mode, article ? article + (step && step > 1 ? '~' + step : '') : String(n))
+    segments.push(
+      deck,
+      (r.place.summary ? r.place.summary + '-' : '') + mode,
+      article ? article + (step && step > 1 ? '~' + step : '') : String(n),
+    )
   }
   if (r.term)
     segments.push(
@@ -511,7 +556,7 @@ export function reviewTime(value: Review) {
 export async function api<T>(url: string, payload?: unknown): Promise<T> {
   if (reader) return (await reader.request(url, payload)) as T
   const form = payload instanceof FormData
-  const res = await fetch(
+  const res = await serviceFetch(
     '/api/' + url,
     payload === undefined
       ? {}

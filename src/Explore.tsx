@@ -1,3 +1,4 @@
+import { Inline, Prose } from './Prose'
 import { reader } from './lens/portable'
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -299,8 +300,14 @@ export function BrowseTerms({ refresh }: { refresh: () => Promise<void> }) {
                   }}
                 >
                   <div>
-                    <b>{t.name}</b>
-                    {t.en && <span>{t.en}</span>}
+                    <b>
+                      <Inline text={t.name} />
+                    </b>
+                    {t.en && (
+                      <span>
+                        <Inline text={t.en} />
+                      </span>
+                    )}
                   </div>
                   {!!state['star:' + t.name] && <Star size={14} className="favorited" fill="currentColor" />}
                   <ChevronRight size={16} />
@@ -602,8 +609,12 @@ export function SearchDialog({ close }: { close: () => void }) {
           <button key={i} aria-current={active === i} onClick={() => select(r)}>
             <span>{r.type}</span>
             <div>
-              <b>{r.title}</b>
-              <small>{r.subtitle}</small>
+              <b>
+                <Inline text={r.title} />
+              </b>
+              <small>
+                <Inline text={r.subtitle} />
+              </small>
             </div>
             {active === i && <CornerDownLeft size={16} />}
           </button>
@@ -814,7 +825,11 @@ export function ReviewView() {
               <div className="spread">
                 <span>
                   {card.deck?.title || '课程术语'}
-                  {card.why && <small className="why-card">{card.why}</small>}
+                  {card.why && (
+                    <small className="why-card">
+                      <Inline text={card.why} />
+                    </small>
+                  )}
                 </span>
                 {card.term && <StarTerm name={card.term.name} />}
               </div>
@@ -823,11 +838,19 @@ export function ReviewView() {
                   <small>
                     {card.note.personal ? '我的自测' : '补讲自测'} · P{card.note.start}
                   </small>
-                  <h2>{card.note.question}</h2>
+                  <h2>
+                    <Inline text={card.note.question} />
+                  </h2>
                   {revealed ? (
                     <div className="flash-answer">
-                      <p>{card.note.answer}</p>
-                      {card.note.body && <p>{card.note.body}</p>}
+                      <p>
+                        <Prose text={card.note.answer} terms={false} />
+                      </p>
+                      {card.note.body && (
+                        <p>
+                          <Prose text={card.note.body} terms={false} />
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <button className="primary-btn" onClick={() => show(true)}>
@@ -837,17 +860,33 @@ export function ReviewView() {
                 </div>
               ) : card.term ? (
                 <div className="flash">
-                  <h2>{card.term.name}</h2>
-                  {card.term.en && <small>{card.term.en}</small>}
+                  <h2>
+                    <Inline text={card.term.name} />
+                  </h2>
+                  {card.term.en && (
+                    <small>
+                      <Inline text={card.term.en} />
+                    </small>
+                  )}
                   {revealed ? (
                     <div className="flash-answer">
-                      <p>{card.term.meaning}</p>
+                      <p>
+                        <Prose text={card.term.meaning} terms={false} />
+                      </p>
                       {card.caution && <small>{card.caution}</small>}
                       {!card.caution && card.term.source === 'excerpt' && (
                         <small>原文摘录 · 请结合上下文理解</small>
                       )}
-                      {card.term.example && <p>{card.term.example}</p>}
-                      {card.term.tip && <p>{card.term.tip}</p>}
+                      {card.term.example && (
+                        <p>
+                          <Prose text={card.term.example} terms={false} />
+                        </p>
+                      )}
+                      {card.term.tip && (
+                        <p>
+                          <Prose text={card.term.tip} terms={false} />
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <button className="primary-btn" onClick={() => show(true)}>
@@ -858,7 +897,9 @@ export function ReviewView() {
               ) : (
                 card.q && (
                   <div className="practice-quiz">
-                    <h2>{card.q.q}</h2>
+                    <h2>
+                      <Inline text={card.q.q} />
+                    </h2>
                     {card.q.options.map((v, i) => (
                       <button
                         key={i}
@@ -876,12 +917,13 @@ export function ReviewView() {
                         }
                       >
                         <span>{'ABC'[i]}</span>
-                        {v}
+                        <Inline text={v} />
                       </button>
                     ))}
                     {revealed && (
                       <p>
-                        <b>{picked === card.q.answer ? '答对了。' : '再看看这一步。'}</b> {card.q.why}
+                        <b>{picked === card.q.answer ? '答对了。' : '再看看这一步。'}</b>{' '}
+                        <Prose text={card.q.why} terms={false} />
                       </p>
                     )}
                   </div>
@@ -1066,7 +1108,7 @@ export function ReviewView() {
               {paths.map((p, i) => (
                 <button key={p.lab} onClick={() => open(p.lab)}>
                   <span>0{i + 1}</span>
-                  {p.title}
+                  <Inline text={p.title} />
                   <ChevronRight size={16} />
                 </button>
               ))}
@@ -1081,7 +1123,9 @@ export function ReviewView() {
             </h3>
             {upcoming.slice(0, 8).map((c) => (
               <button key={c.id} onClick={() => begin([c])}>
-                <span>{c.term?.name || c.q?.q}</span>
+                <span>
+                  <Inline text={c.term?.name || c.q?.q || ''} />
+                </span>
                 <small>{localDay(rating(c)!.due)}</small>
               </button>
             ))}
@@ -1178,8 +1222,12 @@ export function NotesView() {
                 <article className="clip" key={t.name}>
                   <StarTerm name={t.name} />
                   <button onClick={() => navigate('terms', t.name)}>
-                    <h3>{t.name}</h3>
-                    <p>{t.meaning}</p>
+                    <h3>
+                      <Inline text={t.name} />
+                    </h3>
+                    <p>
+                      <Prose text={t.meaning} terms={false} />
+                    </p>
                   </button>
                   <ChevronRight size={18} />
                 </article>
@@ -1202,13 +1250,19 @@ export function NotesView() {
                   />
                 </button>
                 <button onClick={() => go(n.place)}>
-                  <h3>{n.title}</h3>
+                  <h3>
+                    <Inline text={n.title} />
+                  </h3>
                   <small>
                     {n.deck.title} ·{' '}
                     {{ guide: '精讲', lesson: '拓展精讲', page: '原页', parallel: '双语' }[n.place.mode]}{' '}
                     {n.place.n}　{localDay(n.stamp)}
                   </small>
-                  {n.body && <p>{n.body}</p>}
+                  {n.body && (
+                    <p>
+                      <Prose text={n.body} terms={false} />
+                    </p>
+                  )}
                 </button>
                 <button className="link-quiet" onClick={() => setEdit(n)}>
                   <NotebookPen size={15} />

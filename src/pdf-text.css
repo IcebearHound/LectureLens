@@ -1,0 +1,125 @@
+.pdf-clip {
+  display: inline-block;
+  position: relative;
+  cursor: zoom-in;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  max-width: 100%;
+  background: white;
+  line-height: 0;
+  vertical-align: middle;
+}
+.pdf-clip:hover,
+.pdf-clip:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent, #5b45ef);
+}
+.pdf-clip.inline-clip {
+  margin: 0 0.08em;
+}
+.pdf-clip.block-clip {
+  display: block;
+  padding: 6px;
+  margin: 0.38em auto 0.85em;
+  max-width: 100%;
+  border-radius: 8px;
+  width: 100%;
+  line-height: 0;
+  text-align: center;
+  box-sizing: border-box;
+}
+.pdf-clip.block-clip > svg {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  color: #6a6c8b;
+  background: white;
+  opacity: 0;
+}
+.pdf-clip.block-clip:hover svg,
+.pdf-clip.block-clip:focus-visible svg {
+  opacity: 1;
+}
+.formula-window {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.formula-window img {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  object-fit: fill;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  display: block;
+}
+.formula-zoom.modal {
+  width: min(95vw, 1120px);
+}
+.formula-zoom-body {
+  padding: 20px;
+  overflow: auto;
+}
+.formula-zoom-body details {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.formula-zoom-body summary {
+  cursor: pointer;
+}
+.formula-pan {
+  overflow: auto;
+  max-height: 65vh;
+}
+.formula-pan > div {
+  margin: auto;
+}
+.formula-zoom-body pre,
+.pdf-transcript pre {
+  font: 14px/1.6 var(--code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  margin: 9px 0;
+}
+.pdf-transcript {
+  white-space: pre-wrap;
+  min-width: 0;
+  font: inherit;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.pdf-transcript .raw-switch {
+  font-size: 12px;
+  line-height: 1.65;
+  font-weight: 500;
+  color: var(--accent-ink);
+  margin: 0 0 0.5em;
+}
+.pdf-transcript > p {
+  margin: 0.35em 0;
+}
+.pdf-transcript .math,
+.parallel-part .math {
+  max-width: 100%;
+}
+.parallel-equation .pdf-clip.block-clip {
+  margin: 0.2em auto 0.4em;
+}
+.parallel-equation .parallel-originals {
+  margin: 0 0 10px;
+}
+.parallel-equation .parallel-originals p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.parallel-part .unknown-source {
+  font-size: 12.5px;
+  color: var(--orange);
+}

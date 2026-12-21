@@ -1,4 +1,6 @@
 import { reader } from './lens/portable'
+import { ServiceButton } from './control/Connect'
+import { linked } from './service'
 import { Contents, ExportDialog } from './lens/Package'
 import { preferences } from './preferences'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -52,6 +54,7 @@ import { live, lessonTerm, type Topic } from './studio/types'
 import { Blank, Brand, Spinner } from './common'
 import type { CourseExercise } from './practice/courseExamples'
 import { Jump, StudyView, SourceShelf } from './Study'
+import { turnRecap } from './summary/outline'
 import { Materials } from './Materials'
 import { corrected, withReadings } from './pageMarks'
 import { BrowseTerms, ReviewView, NotesView, SearchDialog } from './Explore'
@@ -73,6 +76,7 @@ import './studio/studio.css'
 
 const Workshop = lazy(() => import('./practice/Workshop'))
 const KnowledgeMap = lazy(() => import('./atlas/KnowledgeMap'))
+const Control = lazy(() => import('./control/Control'))
 
 const tabs = [
   { id: 'study', title: '课件学习', icon: BookOpen },
@@ -86,7 +90,7 @@ const tabs = [
 function loadModel(): ModelConfig {
   const defaults = { url: '', name: '', key: '', budget: 15, enabled: false }
   try {
-    if (reader) return defaults
+    if (reader || linked()) return defaults
     const options = JSON.parse(preferences.get('ll:model') || '{}')
     return { ...defaults, ...options, key: '', enabled: false }
   } catch {
@@ -164,7 +168,23 @@ export default function App() {
   const [error, setError] = useState('')
   const [message, say] = useState('')
   const timer = useRef(0)
-  const [modal, setModal] = useState<DialogName>('')
+  const [modal, setModal] = useState<DialogName>(() =>
+    !reader && new URLSearchParams(location.search).has('backend') ? 'backend' : '',
+  )
+  useEffect(() => {
+    if (modal !== 'backend' && !reader) {
+      const url = new URL(location.href)
+      if (url.searchParams.has('backend')) {
+        url.searchParams.delete('backend')
+        history.replaceState(null, '', url)
+      }
+    }
+  }, [modal])
+  const [draftId, setDraftId] = useState(() => {
+    if (reader) return
+    const value = new URLSearchParams(location.search).get('draft')
+    return value && /^[a-z0-9-]+$/.test(value) ? value : undefined
+  })
   const [edit, setEdit] = useState<Term>()
   const [exercise, setExercise] = useState<{ source: CourseExercise; page: number }>()
   const [config, setConfig] = useState(loadModel)
@@ -212,6 +232,7 @@ export default function App() {
   const { studio, syncStudio } = useStudio(reader ? '' : cid, loadStudioBook, refresh)
   const apply = (value: ModelConfig) => {
     setConfig(value)
+    if (linked()) return
     preferences.set(
       'll:model',
       JSON.stringify({
@@ -221,6 +242,11 @@ export default function App() {
         provider: value.provider,
         mcpModel: value.mcpModel,
         mcpRequired: value.mcpRequired,
+        codexModel: value.codexModel,
+        reasoningEffort: value.reasoningEffort,
+        maxCompletionTokens: value.maxCompletionTokens,
+        temperature: value.temperature,
+        capabilities: value.capabilities,
       }),
     )
   }
@@ -242,7 +268,7 @@ export default function App() {
       return
     }
     let stale = false
-    if (!reader) preferences.set('ll:course', cid)
+    if (!reader && !linked()) preferences.set('ll:course', cid)
     setError('')
     Promise.all([api<Book>('course/' + cid), api<Study>('course/' + cid + '/study')])
       .then(([b, info]) => {
@@ -267,6 +293,14 @@ export default function App() {
     : undefined
   const terms = useMemo(() => {
     const base = new Map(activeBook?.terms.map((t) => [t.name, t]) || [])
+    if (here?.place.summary) {
+      for (const a of here.deck.lessons || [])
+        for (const t of a.terms) {
+          const prior = base.get(t.name)
+          if (!prior || (!prior.lesson && ['definition', 'scan', 'excerpt'].includes(prior.source)))
+            base.set(t.name, lessonTerm(t, here.deck.id, a.id))
+        }
+    }
     if (route.stage === 'study' && here?.article)
       for (const entry of here.article.terms) {
         const existing = base.get(entry.name)
@@ -274,7 +308,7 @@ export default function App() {
           base.set(entry.name, lessonTerm(entry, here.deck.id, here.article.id))
       }
     return base
-  }, [activeBook, here?.article, route.stage])
+  }, [activeBook, here?.article, here?.deck, here?.place.summary, route.stage])
   const progress = useMemo(() => {
     let done = 0,
       total = 0
@@ -295,6 +329,7 @@ export default function App() {
       else history.pushState(null, '', url)
     }
     changeRoute(next)
+    setDraftId(undefined)
     setDrawer('')
     setModal('')
     select(next.term || '')
@@ -313,22 +348,31 @@ export default function App() {
   }, [])
   useEffect(() => {
     if (!here || !cid) return
+    if (draftId) {
+      const clean = new URL(location.href)
+      clean.searchParams.delete('draft')
+      history.replaceState(null, '', clean)
+      setModal('studio')
+      return
+    }
     if (route.stage === 'study') {
       if (
         route.cid !== cid ||
         !route.place ||
         placeKey(route.place) !== key ||
-        route.place.step !== here.place.step
+        route.place.step !== here.place.step ||
+        route.place.summary !== here.place.summary
       ) {
         const next: Route = { cid, stage: 'study', place: here.place }
         history.replaceState(null, '', routeHash(next))
         changeRoute(next)
       }
       if (
-        !state.last ||
-        placeKey(state.last) !== key ||
-        state.last.step !== here.place.step ||
-        !state['read:' + here.deck.id]
+        !here.place.summary &&
+        (!state.last ||
+          placeKey(state.last) !== key ||
+          state.last.step !== here.place.step ||
+          !state['read:' + here.deck.id])
       )
         save({
           last: here.place,
@@ -343,8 +387,15 @@ export default function App() {
       }
     }
     document.title =
-      course.name + ' · ' + (tabs.find((t) => t.id === route.stage)?.title || '课件学习') + ' | LectureLens'
-  }, [key, here?.place.step, cid, route.stage, route.term, course?.name])
+      course.name +
+      ' · ' +
+      (here.place.summary === 'chapter'
+        ? '本章总结'
+        : here.place.summary === 'section'
+          ? '本节总结'
+          : tabs.find((t) => t.id === route.stage)?.title || '课件学习') +
+      ' | LectureLens'
+  }, [key, here?.place.step, here?.place.summary, cid, route.stage, route.term, course?.name])
   useEffect(() => {
     setImmersive(false)
     setDrawer('')
@@ -422,9 +473,17 @@ export default function App() {
     setExercise(undefined)
     if (
       reader &&
-      ['library', 'manage', 'studio', 'translate', 'import', 'bookImport', 'custom', 'settings'].includes(
-        dialog,
-      )
+      [
+        'library',
+        'manage',
+        'studio',
+        'agent',
+        'translate',
+        'import',
+        'bookImport',
+        'custom',
+        'settings',
+      ].includes(dialog)
     )
       return setModal('package')
     setModal(dialog)
@@ -433,11 +492,18 @@ export default function App() {
     setExercise({ source: example, page: n })
     setModal(example.task.kind)
   }
-  const close = () => setModal('')
+  const close = () => {
+    setModal('')
+    setDraftId(undefined)
+  }
   const turn = (by: number) => {
     if (!activeBook || !here) return
     const { deck, place } = here
     const { mode, n } = place
+    if (place.summary) {
+      go(turnRecap(deck, place, terms, by))
+      return
+    }
     const count = sequenceSize(deck, mode)
     const target = n + by
     if (target > 0 && target <= count) {
@@ -498,7 +564,16 @@ export default function App() {
     )
       return
     const provider = model
-      ? JSON.stringify([config.provider, config.url, config.name, config.mcpModel])
+      ? JSON.stringify([
+          config.provider,
+          config.url,
+          config.name,
+          config.mcpModel,
+          config.codexModel,
+          config.reasoningEffort,
+          config.maxCompletionTokens,
+          config.temperature,
+        ])
       : undefined
     const entry: Exchange = { q, pending: true, model, provider, image: model && image, region }
     const set = (extra: Partial<Exchange>) =>
@@ -645,6 +720,7 @@ export default function App() {
       save,
       progress,
       config,
+      applyModel: apply,
       usage: lib.usage,
       chat,
       ask,
@@ -681,9 +757,11 @@ export default function App() {
           {modal === 'jump' && <Jump close={close} />}
           {modal === 'sources' && <SourceShelf close={close} />}
           {modal === 'paths' && <StudyPaths close={close} />}
-          {(modal === 'studio' || modal === 'translate') && (
+          {(modal === 'studio' || modal === 'translate' || modal === 'agent') && (
             <StudioDialog
+              agent={modal === 'agent'}
               key={cid}
+              initialDraft={draftId}
               initial={modal === 'translate' ? 'translate' : 'lessons'}
               studio={studio}
               sync={syncStudio}
@@ -861,6 +939,10 @@ export default function App() {
                 </button>
               </>
             )}
+            <ServiceButton
+              onClick={reader ? undefined : () => open('backend')}
+              online={!reader && !!lib && !error}
+            />
           </div>
         </header>
       )}
@@ -887,6 +969,28 @@ export default function App() {
       )}
       {lib && modal === 'manage' && activeBook && <ManageDecks {...globals} book={activeBook} />}
       {lib && modal === 'settings' && <Settings {...globals} config={config} apply={apply} />}
+      {!reader && modal === 'backend' && (
+        <Suspense
+          fallback={
+            <div className="toast">
+              <Spinner>打开本机服务…</Spinner>
+            </div>
+          }
+        >
+          <Control
+            lib={lib}
+            course={course}
+            ready={ready}
+            open={open}
+            close={close}
+            config={config}
+            apply={apply}
+            refresh={refresh}
+            switchCourse={switchCourse}
+            unsaved={unsaved}
+          />
+        </Suspense>
+      )}
       {message && (
         <div role="status" className="toast">
           {message}

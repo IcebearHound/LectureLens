@@ -75,11 +75,14 @@ def prepare():
             "package-lock.json",
             "index.html",
             "vite.config.ts",
+            "server/web_course.py",
             "tsconfig.json",
             "scripts/pdf-assets.ts",
         )
     ]
-    sources += [p for d in ("src", "public") for p in (ROOT / d).rglob("*") if p.is_file()]
+    sources += [
+        p for d in ("src", "site", "public", "materials") for p in (ROOT / d).rglob("*") if p.is_file()
+    ]
     if not page.exists() or any(p.stat().st_mtime > page.stat().st_mtime for p in sources):
         npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
         if not npm:
@@ -97,7 +100,7 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("端口需在 1 到 65535 之间。")
-    url = f"http://{HOST}:{args.port}/"
+    url = f"http://{HOST}:{args.port}/?backend"
     if running(args.port):
         print("LectureLens 正在运行：", url)
         if not args.no_open:

@@ -9,6 +9,7 @@
 ## 在浏览器里试一遍
 
 - 从[第一讲](https://icebearhound.github.io/LectureLens/#/01/1)点「源程序」，再沿着释义里的链接查下一个词。用 `Ctrl+K` 搜中文名、别名、英文或讲解内容。
+- 想知道这章要解决什么，点「本章总结」。点目标或讲解回到对应位置，点术语直接看解释。「本节总结」把每一步用到的条件、结论和出处放在一起。
 - 试搜「一轮分组」，会直接展开[这条 DFA 化简补讲](https://icebearhound.github.io/LectureLens/#/03/7/note/71)，先自己想，再看答案。点补讲标题右侧的链接图标，可以单独分享一道题。
 - 用方向键翻讲，或在[构造子集](https://icebearhound.github.io/LectureLens/#/03/6)中改一段输入、按步验算。每讲下面都有自测；做错的题可以在「学习记录」里重答。
 - 进入「推演练习」，亲手改正规式、LL(1) 文法、LR 项目集的输入或基本块。推演在浏览器里算，不调用 AI。
@@ -22,16 +23,16 @@
 
 ## 从自己的 PPT、教材和作业生成课程
 
-GitHub Pages 承载公开课和课程包阅读器。导入原始资料、AI 生成、问答、离线翻译与课程管理由电脑上的后端完成，服务只监听本机。
+网页和下载包使用同一套界面。读公开课或 .lens 不需要连接；导入原稿、制作精讲或翻译时，再用[本机服务面板](https://icebearhound.github.io/LectureLens/?backend)。
 
 1. 准备 Python 3.11+，下载[本机后端](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)并完整解压。网页已经编译好，普通启动和模型 API 不需要 Node.js。使用 MCP 需另装 Node.js 24，使用 Codex 需本机已登录的 Codex CLI。
-2. Windows 双击 [启动学习平台.cmd](启动学习平台.cmd)；macOS / Linux 在解压后的目录运行 `python3 start.py`。首次启动会联网安装依赖。打开[本机平台](http://127.0.0.1:7315/)，保持启动窗口运行；结束时按 `Ctrl+C`。
+2. Windows 双击 [启动学习平台.cmd](启动学习平台.cmd)；macOS / Linux 在解压后的目录运行 `python3 start.py`。首次启动会联网安装依赖。可直接用[本机面板](http://127.0.0.1:7315/?backend)，也可以在「网页连接」生成一次性连接码，交给同一台电脑上的网页。保持启动窗口运行；结束时按 `Ctrl+C`。
 3. 选择「导入资料」，按学期和课程分组。支持多份 PPT/PPTX、PDF、教材 EPUB、作业、实验和只读源码。Office 文档需要对应的桌面 Office 或 LibreOffice，也可以先转成 PDF。新安装的资料库为空，公开阅读版无需导入。
 4. 导入时勾选「导入后制作 AI 精讲」，或在「精讲工坊」挑选已有资料。选择 **Codex、模型 API 或 MCP**，先看分组、出处、附图和调用预估，再确认生成。只想阅读或检索时，无需模型。
-5. 全英文 PDF 可选本机 CPU 翻译、在线翻译，或只让模型复核有警告的句段。支持对照阅读和导出双语 PDF。
+5. 全英文 PDF 可选本机 CPU 翻译或上述三种模型连接，也能只复核有警告的译文。对照阅读和双语 PDF 保留识别出的原稿公式；在网页点一下可放大。离线默认 QuickMT，另有两种 Hy-MT3，模型须另行下载。
 6. 打开「课程包 → 导出 .lens 课程包」。打包时可继续阅读，完成后点「下载课程包」保存。导出不会触发生成。[查看包含的文件与压缩方式](docs/课程包.md)。
 
-[详细说明：整学期导入、教材校页、精讲与翻译、用 MCP 读课件、备份](docs/本机使用.md)
+**想自己控制每一屏？** 在「本机服务 → Agent 编排」复制这门课的 MCP 配置。让 Agent 只读所需原页，分屏编写推演、热点、公式实验和讲解。可只改一屏，核对引用和遗漏后预览，满意再加入课程。[Agent 编排与权限](docs/Agent编排.md) · [整学期导入、教材校页、精讲与翻译、备份](docs/本机使用.md)
 
 ## 阅读版开发与部署
 
@@ -45,9 +46,9 @@ npm run build:pages
 npm run preview:pages -- --port 7415
 ```
 
-公开阅读版的入口在 [site/](site/)，通过 [server/web_course.py](server/web_course.py) 读取项目编写的讲解、术语和补充例题。只需要 Python 标准库，不连接学习资料库。项目路径为 `/LectureLens/`；改仓库名时同步修改 [vite.pages.config.ts](vite.pages.config.ts) 的 `base`。
+统一入口是 [src/entry.tsx](src/entry.tsx)。`?public` 打开公开课，`?lens` 打开课程书架，`?backend` 打开服务面板。构建时通过 [server/web_course.py](server/web_course.py) 读取项目公开讲解、术语和补充例题，只用 Python 标准库，不读取个人资料库。前端资源使用相对路径，Pages 预览路径为 `/LectureLens/`。自托管网页不会自动获得本机访问权限。
 
-[Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新后构建，**仅上传 `dist-pages/`**。其中的后端 ZIP 由[发布脚本](scripts/package-backend.mjs)按清单打包，包含 Python 服务、独立预编译界面和 MCP 桥。普通 `npm run build` 输出给本机 Python 服务使用的 `dist/`，不能替代 Pages 构建。仓库不分发原始课件、教材、作业文件、实验项目、模型权重、密钥或个人资料库。
+[Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新后构建，**仅上传 `dist-pages/`**。后端 ZIP 由[发布脚本](scripts/package-backend.mjs)按清单打包，包含 Python 服务、同一次构建的前端文件和可选 MCP 桥。普通 `npm run build` 输出给本机 Python 服务使用的 `dist/`，不生成下载包。仓库不分发原始课件、教材、作业文件、实验项目、模型权重、密钥或个人资料库。
 
 ### 检查
 
@@ -61,6 +62,7 @@ python -m playwright install chromium
 # 在另一个窗口保持 preview:pages 运行
 python tests/pages_browser.py --sweep
 python tests/lens_browser.py
+python tests/author_browser.py http://127.0.0.1:7415/LectureLens/ --pair
 ```
 
 本机导入与生成链路可用 `python tests/studio_browser.py` 在构建后检查，使用测试材料和本机模拟服务，不需要模型密钥。原始课件版本专用的复核与回放需要在有对应资料的本机执行。

@@ -1,3 +1,4 @@
+import { Inline } from './Prose'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader, preload } from './lens/portable'
 import { preferences as settings } from './preferences'
@@ -45,7 +46,6 @@ import {
   placeKey,
   useRoom,
   kindNames,
-  readingText,
   resume,
   sequenceSize,
   currentLesson,
@@ -57,6 +57,7 @@ import { PageTasks, PageMarkEditor, LinkedWork } from './Materials'
 import { ReadText } from './ReadText'
 import { Inspector } from './Details'
 import { RegionTrigger } from './Region'
+import { ExtractedText } from './PdfText'
 import { LessonSurface, Checkpoint } from './Teaching'
 import { sourcePages } from './focus'
 import { StudyAtlas } from './atlas/Learning'
@@ -68,6 +69,7 @@ import { useAtlas, pathTo, frameSrc, previewStep } from './atlas/model'
 import { StepButton } from './atlas/Steps'
 import { SlideHits } from './atlas/SlideHits'
 import { PathEntry, PathBar, PracticeLink } from './practice/Paths'
+import { Recap, RecapBar, StudyHandoff } from './summary/Recap'
 
 function chapterSections(d: Deck) {
   const sections = new Map<string, number[]>()
@@ -179,7 +181,9 @@ function Sidebar() {
           <>
             <button className="back-list" onClick={() => setThumbs(false)}>
               <ChevronLeft size={16} />
-              <span>{deck.title}</span>
+              <span>
+                <Inline text={deck.title} />
+              </span>
             </button>
             {deck.pages.map((p) => (
               <button
@@ -197,7 +201,9 @@ function Sidebar() {
                     alt={p.title}
                     style={{ aspectRatio: p.ratio }}
                   />
-                  <small>{p.title}</small>
+                  <small>
+                    <Inline text={p.title} />
+                  </small>
                 </div>
               </button>
             ))}
@@ -228,7 +234,9 @@ function Sidebar() {
                   onClick={() => choose(d)}
                 >
                   {d.code === 'exam' ? <FileText size={16} /> : <span>{d.code || pad(i + 1)}</span>}
-                  <strong>{d.title}</strong>
+                  <strong>
+                    <Inline text={d.title} />
+                  </strong>
                   {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 </button>
                 {open && !lecture && (
@@ -245,7 +253,9 @@ function Sidebar() {
                           onClick={() => go({ deck: d.id, mode: 'page', n: item.n })}
                         >
                           <i />
-                          <span style={{ paddingLeft: Math.min(3, item.level - 1) * 10 }}>{item.title}</span>
+                          <span style={{ paddingLeft: Math.min(3, item.level - 1) * 10 }}>
+                            <Inline text={item.title} />
+                          </span>
                           <small>{item.n}</small>
                         </button>
                       )
@@ -298,7 +308,9 @@ function Sidebar() {
                             title={label}
                           >
                             {complete ? <CheckCircle2 size={13} className="ok" /> : <i />}
-                            <span>{label}</span>
+                            <span>
+                              <Inline text={label} />
+                            </span>
                           </button>
                         )
                       })}
@@ -411,7 +423,9 @@ export function SourceShelf({ close }: { close: () => void }) {
                   <small>例题</small>
                 ) : null}
               </div>
-              <strong>{page.title}</strong>
+              <strong>
+                <Inline text={page.title} />
+              </strong>
               {extra.length > 0 && !page.outline ? (
                 <p>补充 · {extra.slice(0, 3).join('、')}</p>
               ) : (
@@ -461,7 +475,9 @@ function TrailBar() {
         title={guide.title + (guided ? ' · 查看全部原页' : ' · 回到本节导读')}
         onClick={() => (guided ? open('sources') : read(guide.anchor))}
       >
-        <b>{guide.title}</b>
+        <b>
+          <Inline text={guide.title} />
+        </b>
         <span>{guided ? range : '回到导读'}</span>
         <ChevronDown size={13} />
       </button>
@@ -906,7 +922,9 @@ function LocalCheckpoint() {
       ) : repeat ? (
         <>
           <p className="question">
-            第 {repeat.n} 页也定义了「{repeat.name}」。两页各用它解决什么问题？
+            第 {repeat.n} 页也定义了「
+            <Inline text={repeat.name} />
+            」。两页各用它解决什么问题？
           </p>
           <button className="outline-btn" onClick={() => navigate('map', pathTo(place.deck, repeat.n))}>
             回看第 {repeat.n} 页 <ArrowRight size={15} />
@@ -914,13 +932,17 @@ function LocalCheckpoint() {
         </>
       ) : term ? (
         <>
-          <p className="question">不看课件，你能用自己的话解释「{term.name}」吗？</p>
+          <p className="question">
+            不看课件，你能用自己的话解释「
+            <Inline text={term.name} />
+            」吗？
+          </p>
           <button className="outline-btn" onClick={() => set(!reveal)}>
             {reveal ? '收起' : '查看参考解释'}
           </button>
           {reveal && (
             <div className="quiz-result pass">
-              {term.meaning}{' '}
+              <Prose text={term.meaning} terms={false} />{' '}
               <button className="link-btn" onClick={() => selectTerm(term.name)}>
                 展开词条
               </button>
@@ -1001,9 +1023,7 @@ function OriginalExtras() {
       {page.text && (
         <details>
           <summary>查看提取的文字{page.passages && ' · 已对照 PPTX 段落'}</summary>
-          <p>
-            <Marked text={readingText(page)} />
-          </p>
+          <ExtractedText page={page} did={deck.id} />
         </details>
       )}
       {page.ocr && (
@@ -1059,7 +1079,7 @@ export function StudyView() {
     remember((prev) => ({ ...prev, [deck.id]: value }))
   }
   const center = useRef<HTMLElement>(null)
-  const local = placeKey(place)
+  const local = placeKey(place) + (place.summary || '')
   const title = useMemo(() => chapter(deck), [deck])
   useEffect(() => {
     if (center.current) center.current.scrollTop = 0
@@ -1081,7 +1101,7 @@ export function StudyView() {
     </button>
   ) : null
   const enterLesson = () => {
-    if (article) return
+    if (article) return place.summary ? go({ ...place, summary: undefined }) : undefined
     if (!deck.lessons?.length) return open('studio')
     go(lessonPlace(deck, currentLesson(deck, page.n), place.mode === 'page' ? page.n : undefined))
   }
@@ -1120,7 +1140,9 @@ export function StudyView() {
                   onClick={() => open('jump')}
                   title={deck.title + ' · 查看目录 (G)'}
                 >
-                  <b>{deck.title}</b>
+                  <b>
+                    <Inline text={deck.title} />
+                  </b>
                   <ChevronDown size={14} />
                 </button>
               </div>
@@ -1137,7 +1159,7 @@ export function StudyView() {
                   <button
                     aria-pressed={place.mode === 'guide'}
                     onClick={() => {
-                      if (place.mode !== 'guide') switchMode('guide')
+                      if (place.mode !== 'guide' || place.summary) switchMode('guide')
                     }}
                   >
                     <BookOpenCheck size={15} />
@@ -1151,7 +1173,7 @@ export function StudyView() {
                   <button
                     aria-pressed={place.mode === 'page'}
                     onClick={() => {
-                      if (place.mode !== 'page') switchMode('page')
+                      if (place.mode !== 'page' || place.summary) switchMode('page')
                     }}
                   >
                     <Presentation size={15} />
@@ -1205,38 +1227,48 @@ export function StudyView() {
               )}
             </div>
           </div>
-          {!immersive && lecture && !article && !parallel && <PathBar />}
-          <div className={'slide-card' + (rendered ? ' raw-card' : '')}>
-            <div
-              className="stage-content"
-              key={parallel ? deck.id + '-parallel' : local + (!lecture ? view : '')}
-            >
-              {!immersive && lecture && !parallel && guide.trail && <TrailBar />}
-              {article ? (
-                <>
-                  <StudioLesson unit={article} />
-                  <Controls />
-                </>
-              ) : parallel ? (
-                <>
-                  <ParallelView />
-                  <Controls />
-                </>
-              ) : asText ? (
-                <>
-                  <ReadText />
-                  <Controls />
-                </>
-              ) : rendered ? (
-                <Original fitWidth={!lecture && view === 'wide'} />
-              ) : (
-                <>
-                  <Lesson />
-                  <Controls />
-                </>
-              )}
+          {!immersive && lecture && <RecapBar go={go} place={place} />}
+          {place.summary ? (
+            <div className="slide-card">
+              <Recap source={deck} place={place} go={go} />
             </div>
-          </div>
+          ) : (
+            <>
+              {!immersive && lecture && !article && !parallel && <PathBar />}
+              <div className={'slide-card' + (rendered ? ' raw-card' : '')}>
+                <div
+                  className="stage-content"
+                  key={parallel ? deck.id + '-parallel' : local + (!lecture ? view : '')}
+                >
+                  {!immersive && lecture && !parallel && guide.trail && <TrailBar />}
+                  {article ? (
+                    <>
+                      <StudioLesson unit={article} />
+                      <Controls />
+                    </>
+                  ) : parallel ? (
+                    <>
+                      <ParallelView />
+                      <Controls />
+                    </>
+                  ) : asText ? (
+                    <>
+                      <ReadText />
+                      <Controls />
+                    </>
+                  ) : rendered ? (
+                    <Original fitWidth={!lecture && view === 'wide'} />
+                  ) : (
+                    <>
+                      <Lesson />
+                      <Controls />
+                    </>
+                  )}
+                </div>
+              </div>
+              {!immersive && lecture && <StudyHandoff />}
+            </>
+          )}
           {overlay && (
             <div className="mobile-tools">
               <button onClick={() => showPanel('terms')}>
@@ -1255,38 +1287,42 @@ export function StudyView() {
               </button>
             </div>
           )}
-          {!immersive && !guided && <PageTasks />}
-          {!immersive && lecture && !article && !parallel && <NearbyLessons />}
-          {!immersive && lecture && !article && !parallel && <PracticeLink />}
-          {!immersive && guided && !guide.contextOnly && <LocalCheckpoint key={local} />}
-          {!immersive && lecture && !article && !parallel && <StudyAtlas key={'atlas:' + local} />}
-          {!immersive && !guided && !asText && !parallel && <OriginalExtras />}
-          {!immersive && guided && !article && <LinkedWork />}
-          {!immersive && (
-            <div className="foot-hint">
-              {guided && guide.kind === 'hero' ? (
-                <span>
-                  <MousePointerClick size={14} />
-                  单击标注词查看解释
-                </span>
-              ) : (
-                <span>
-                  <BrainCircuit size={14} />
-                  {article
-                    ? '精讲对照 ' + article.pages.length + ' 页原稿'
-                    : guided
-                      ? (deck.code ? '精讲' : guide.trail ? '导读' : '重点页') +
-                        '关联 ' +
-                        (guide.end - guide.start + 1) +
-                        ' 页原稿'
-                      : '第 ' + page.n + ' 页 · 共 ' + deck.count + ' 页'}
-                </span>
+          {!place.summary && (
+            <>
+              {!immersive && !guided && <PageTasks />}
+              {!immersive && lecture && !article && !parallel && <NearbyLessons />}
+              {!immersive && lecture && !article && !parallel && <PracticeLink />}
+              {!immersive && guided && !guide.contextOnly && <LocalCheckpoint key={local} />}
+              {!immersive && lecture && !article && !parallel && <StudyAtlas key={'atlas:' + local} />}
+              {!immersive && !guided && !asText && !parallel && <OriginalExtras />}
+              {!immersive && guided && !article && <LinkedWork />}
+              {!immersive && (
+                <div className="foot-hint">
+                  {guided && guide.kind === 'hero' ? (
+                    <span>
+                      <MousePointerClick size={14} />
+                      单击标注词查看解释
+                    </span>
+                  ) : (
+                    <span>
+                      <BrainCircuit size={14} />
+                      {article
+                        ? '精讲对照 ' + article.pages.length + ' 页原稿'
+                        : guided
+                          ? (deck.code ? '精讲' : guide.trail ? '导读' : '重点页') +
+                            '关联 ' +
+                            (guide.end - guide.start + 1) +
+                            ' 页原稿'
+                          : '第 ' + page.n + ' 页 · 共 ' + deck.count + ' 页'}
+                    </span>
+                  )}
+                  <button onClick={() => open('keys')}>
+                    <Keyboard size={14} />
+                    快捷键
+                  </button>
+                </div>
               )}
-              <button onClick={() => open('keys')}>
-                <Keyboard size={14} />
-                快捷键
-              </button>
-            </div>
+            </>
           )}
         </div>
       </main>

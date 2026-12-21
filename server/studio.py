@@ -5,13 +5,14 @@ course revision and provider. Secrets only live in the worker's in-memory queue.
 After shutdown only checked results are kept; continuing needs fresh consent.
 """
 
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 import json
 from queue import Empty, Queue
 import threading
 import time
 
-from . import atlas_store, lessons, providers, store, studio_plan, translation, tutor
+from . import atlas_store, install_mt, lessons, pdf_layout, providers, store, studio_plan, translation, tutor
 from .config import ASSETS
 from .render import page_png
 from .store import database, dumps, uid
@@ -30,6 +31,7 @@ def decorated_snapshot(db, course):
     by_deck = {d["id"]: d for d in book["decks"] if not d["sourceCode"]}
     for d in by_deck.values():
         d["english"] = translation.english(d)
+        pdf_layout.apply_reading(d, ASSETS / d["id"])
     for r in db.execute(
         """SELECT s.id,s.deck,s.body,s.provider FROM studio_lessons s
                 JOIN decks d ON d.id=s.deck WHERE d.course=? AND s.hidden=0 AND d.archived=0
@@ -42,14 +44,19 @@ def decorated_snapshot(db, course):
                 dict(json.loads(r["body"]), id=r["id"], provider=r["provider"])
             )
     for r in db.execute(
-        """SELECT t.deck,count(*) AS total,
-              sum(json_extract(t.body,'$.issues')) AS issues
+        """SELECT t.deck,count(*) AS total, sum(json_extract(t.body,'$.issues')) AS issues
               FROM studio_translations t JOIN decks d ON d.id=t.deck
               WHERE d.course=? AND d.archived=0 GROUP BY t.deck""",
         (course,),
     ):
-        if r["deck"] in by_deck:
-            by_deck[r["deck"]]["translation"] = dict(total=r["total"], issues=r["issues"])
+        did = r["deck"]
+        if d := by_deck.get(did):
+            issues = r["issues"]
+            # Old editions can now have a missing-formula warning. Report
+            # exactly what the reader and targeted repair preview will show.
+            if any(p.get("mathRuns") or p.get("mathJoins") or p.get("ligatures") for p in d["pages"]):
+                issues = sum(p["issues"] for p in translations(db, course, did)["pages"])
+            d["translation"] = dict(total=r["total"], issues=issues)
     return book
 
 
@@ -75,6 +82,7 @@ def translations(db, course, did):
         dict(json.loads(r["body"]), provider=r["provider"])
         for r in db.execute("SELECT body,provider FROM studio_translations WHERE deck=? ORDER BY n", (did,))
     ]
+    pdf_layout.apply_translations(pages, ASSETS / did)
     return dict(title=row["title"], count=row["count"], pages=pages)
 
 
@@ -104,16 +112,19 @@ def stamp(course):
         return atlas_store._stamp(db, course, True)
 
 
-def _identity(config):
-    return providers.identity(config) if config is not None else ["offline", translation.CPU_VERSION]
+def _identity(config, offline_engine=install_mt.DEFAULT):
+    if config is not None:
+        return providers.identity(config)
+    model = install_mt.model_for(offline_engine)
+    return ["offline", translation.CPU_VERSION, model.id, model.rev]
 
 
-def _batches(items, offline):
+def _batches(items, offline, *, cpu_batch=64):
     batch = []
     size = 0
     for item in items:
         length = len(item[1])
-        if batch and (len(batch) >= (64 if offline else 45) or (not offline and size + length > 3100)):
+        if batch and (len(batch) >= (cpu_batch if offline else 45) or (not offline and size + length > 3100)):
             yield batch
             batch = []
             size = 0
@@ -128,6 +139,7 @@ class TranslationPlan:
     course: str
     identity: list
     provider: str
+    offline_engine: str = install_mt.DEFAULT
     documents: dict = field(default_factory=dict)
     known: dict = field(default_factory=dict)
     pending: list = field(default_factory=list)
@@ -139,32 +151,23 @@ class TranslationPlan:
         return dumps([translation.VERSION, self.identity])
 
     def _memory(self):
-        # The prompt key already includes source, masked text and every
-        # protected value. Reuse identical v2 CPU translations, except for
-        # failed fragment recovery. Even a failed v3 retry is cached.
-        engines = [self.engine]
-        if self.provider == "offline":
-            engines.append(dumps([2, ["offline", 2]]))
-        memory = {}
+        # Published editions remain readable; no old model's cached text can
+        # stand in for the engine explicitly selected for a new job.
         with database() as db:
-            for engine in engines:
+            return {
+                prompt: (text, flag)
                 for prompt, text, flag in db.execute(
                     "SELECT prompt,result,flag FROM studio_memory WHERE course=? AND engine=?",
-                    (self.course, engine),
-                ):
-                    if engine != engines[0] and (
-                        not text or flag in {"split", "original"} or text.count("[") != text.count("]")
-                    ):
-                        continue
-                    memory.setdefault(prompt, (text, flag))
-        return memory
+                    (self.course, self.engine),
+                )
+            }
 
     def prepare(self, decks, glossary, *, repair=False):
         offline = self.provider == "offline"
         self.repair = repair
-        if offline and repair:
-            raise ValueError("定向重译需选择 AI 连接。")
-        rules = translation.Rules(glossary, not offline)
+        rules = translation.Rules(
+            glossary, not offline, natural_terms=offline and self.offline_engine != install_mt.DEFAULT
+        )
         fresh = {}
         details = []
         memory = self._memory()
@@ -187,25 +190,35 @@ class TranslationPlan:
                 page_changed = False
                 if not any(x["type"] == "text" for x in page["parts"]):
                     unread.append(page["n"])
-                for part in page["parts"]:
-                    if part["type"] != "text":
+                protected = {idx for a, b, _ in page.pop("mathBlocks", []) for idx in range(a, b)}
+                for idx, part in enumerate(page["parts"]):
+                    runs = part.pop("mathRuns", [])
+                    part.pop("zhRuns", None)
+                    if idx in protected or part["type"] != "text":
                         continue
+                    previous = None
                     if repair:
                         if not part.get("flag"):
                             retained += 1
                             continue
+                        if offline and part.get("zh"):
+                            previous = dict(part)
                         # Only send original source, never existing machine prose.
-                        for k in ("zh", "method", "flag"):
+                        if part.pop("repaired", False) and not translation.BROKEN.search(part["en"]):
+                            part.pop("broken", None)
+                        for k in ("zh", "method", "flag", "reflow", "mathMissing"):
                             part.pop(k, None)
                         page_changed = True
                     text = part["en"]
-                    template, values, value = rules.prepare(text)
+                    template, values, value = rules.prepare(text, runs)
                     if value:
                         part.update(zh=value, method="glossary" if text != value else "keep")
                         direct += 1
                         continue
                     key = dumps([text, template, values])
                     part["key"] = key
+                    if previous:
+                        part["_previous"] = previous
                     if key in memory:
                         self.known[key] = memory[key]
                         used += 1
@@ -229,7 +242,11 @@ class TranslationPlan:
                     updates=len(self.documents.get(did, [])),
                 )
             )
-        self.pending = list(_batches(fresh.values(), offline))
+        self.pending = list(
+            _batches(
+                fresh.values(), offline, cpu_batch=64 if self.offline_engine == install_mt.DEFAULT else 8
+            )
+        )
         return dict(
             documents=details,
             repair=repair,
@@ -255,10 +272,14 @@ class TranslationPlan:
                         zh, flag = self.known[key]
                         if self.provider == "offline":
                             zh, flag = translation.offline_result(x["en"], zh, flag)
-                        if zh:
-                            x["zh"] = zh
-                        if flag:
-                            x["flag"] = flag
+                        previous = x.pop("_previous", None)
+                        if previous and not zh:
+                            x.update(previous)
+                        else:
+                            if zh:
+                                x["zh"] = zh
+                            if flag:
+                                x["flag"] = flag
                     if x.get("zh") and x["zh"] != x["en"]:
                         missing = False
                     if x.get("flag") or x.get("broken") or x.get("ocr"):
@@ -280,9 +301,9 @@ class TranslationPlan:
             if any(_edition(db, did) != revision for did, revision in self.editions.items()):
                 raise ValueError("译文已经更新，请重新预览。")
 
-    def execute(self, batch, model):
+    def execute(self, batch, model, cpu=None):
         if model is None:
-            values = translation.local().translate(batch)
+            values = cpu.translate(batch)
             mode = "offline"
         else:
             prompts = translation.messages([v[1] for v in batch])
@@ -315,6 +336,7 @@ class Plan:
     identity: list
     version: str
     provider: str
+    offline_engine: str = install_mt.DEFAULT
     token: str = field(default_factory=uid)
     time: float = field(default_factory=time.monotonic)
     packets: dict = field(default_factory=dict)
@@ -323,7 +345,10 @@ class Plan:
     def preview(self, decks, body):
         result = dict(token=self.token, what=self.what, provider=self.provider)
         if self.what == "translate":
-            self.translation = TranslationPlan(self.course, self.identity, self.provider)
+            self.translation = TranslationPlan(self.course, self.identity, self.provider, self.offline_engine)
+            if self.provider == "offline":
+                result["offlineEngine"] = self.offline_engine
+                result["engineLabel"] = install_mt.model_for(self.offline_engine).label
             result.update(
                 self.translation.prepare(decks, body.get("glossary", ""), repair=bool(body.get("repair")))
             )
@@ -358,7 +383,10 @@ class Plan:
             for packet in packets:
                 key = uid()
                 spec = dumps([lessons.VERSION, self.identity, packet["material"]])
-                packet.update(spec=spec, saved=saved.get((did, spec)))
+                # Keep prior courses opt-in: an improved template alone should not
+                # make every completed section look unprocessed and bill it again.
+                prior = saved.get((did, dumps([3, self.identity, packet["material"]])))
+                packet.update(spec=spec, saved=saved.get((did, spec)) or prior)
                 self.packets[key] = packet
                 data = {k: v for k, v in packet.items() if k not in ("spec", "material", "evidence")}
                 tasks.append(dict(data, key=key))
@@ -375,14 +403,17 @@ class Plan:
             return dict(messages=translation.messages([v[1] for v in self.translation.pending[i]]))
         return dict(messages=lessons.messages(self.packets[key]))
 
-    def validate(self, keys, model):
-        if _identity(model) != self.identity:
+    def validate(self, keys, model, offline_engine=install_mt.DEFAULT):
+        if _identity(model, offline_engine) != self.identity:
             raise ValueError("连接已改变，请重新预览。")
         if self.version != stamp(self.course):
             raise ValueError("课程已改变，请重新预览。")
         if self.translation:
-            if model is None and self.translation.pending and not translation.available():
-                raise ValueError("请先安装离线译包，或选择 AI 翻译后重新预览。")
+            if model is None and self.translation.pending and not translation.available(self.offline_engine):
+                selected = install_mt.model_for(self.offline_engine)
+                raise ValueError(
+                    selected.requirement() if selected.installed() else "请先下载 " + selected.label + "。"
+                )
             self.translation.check_editions()
             if self.translation.repair and not self.translation.documents:
                 raise ValueError("当前没有可重译的待核句段。")
@@ -450,6 +481,7 @@ def history(course):
 
 class Studio:
     def __init__(self):
+        self.downloads = install_mt.Downloads()
         self.plans = {}
         self.guard = threading.RLock()
         self.queue = Queue()
@@ -466,6 +498,7 @@ class Studio:
 
     def stop(self):
         self.shutdown.set()
+        self.downloads.close()
         with self.guard:
             for event in self.events.values():
                 event.set()
@@ -475,6 +508,9 @@ class Studio:
         version = stamp(course)
         what = body.get("what")
         model = body.get("model")
+        offline_engine = (
+            body.get("offlineEngine", install_mt.DEFAULT) if model is None else install_mt.DEFAULT
+        )
         if what not in ("lessons", "translate") or what == "lessons" and not model:
             raise ValueError("请选择生成方式和模型。")
         book = json.loads(store.snapshot(course))
@@ -492,9 +528,10 @@ class Studio:
         plan = Plan(
             course,
             what,
-            _identity(model),
+            _identity(model, offline_engine),
             version,
             model.get("provider", "api") if model is not None else "offline",
+            offline_engine,
         )
         result = plan.preview(selected, body)
         with self.guard:
@@ -516,7 +553,7 @@ class Studio:
             plan = self.get(course, body["token"])
             keys = body.get("keys", [])
             model = body.get("model")
-            total = plan.validate(keys, model)
+            total = plan.validate(keys, model, body.get("offlineEngine", install_mt.DEFAULT))
             limit = body.get("limit")
             if limit is not None:
                 if not plan.translation or model is None or type(limit) is not int or not 1 <= limit <= total:
@@ -540,6 +577,8 @@ class Studio:
                 message="等待处理",
                 lessons=[],
             )
+            if plan.provider == "offline":
+                info["engineLabel"] = install_mt.model_for(plan.offline_engine).label
             event = threading.Event()
             _persist(info, create=True)
             self.events[course, ident] = event
@@ -570,6 +609,8 @@ class Studio:
 
     def _execute(self, plan, keys, model, info, event):
         tr = plan.translation
+        runtime = ExitStack()
+        cpu = None
         try:
             info.update(status="running", message="准备原页")
             _persist(info)
@@ -586,7 +627,9 @@ class Studio:
                 _persist(info)
                 try:
                     if tr:
-                        mode = tr.execute(item, model)
+                        if model is None and cpu is None:
+                            cpu = runtime.enter_context(translation.local(plan.offline_engine))
+                        mode = tr.execute(item, model, cpu)
                         info["finished"] += tr.flush()
                     else:
                         ident, mode = plan.write(item, model)
@@ -620,4 +663,7 @@ class Studio:
                 status="failed", message="本机处理失败，请检查模型文件和可用空间。已完成的部分仍可使用。"
             )
         finally:
-            _persist(info)
+            try:
+                runtime.close()
+            finally:
+                _persist(info)

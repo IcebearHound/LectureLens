@@ -1,3 +1,4 @@
+import { Inline } from '../Prose'
 import { PageImage } from '../lens/Media'
 import { reader, preload } from '../lens/portable'
 import { useEffect, useRef, useState } from 'react'
@@ -202,12 +203,7 @@ function StepReader({
     mark(false)
     lookup('')
     if (!version || original || !frames[index + 1]) return
-    if (reader) return preload(frameSrc(course.id, d.id, p.n, index + 2, version))
-    const id = window.setTimeout(() => {
-      const image = new Image()
-      image.src = frameSrc(course.id, d.id, p.n, index + 2, version)
-    }, 180)
-    return () => clearTimeout(id)
+    return preload(frameSrc(course.id, d.id, p.n, index + 2, version))
   }, [index, version, original, course.id, d.id, p.n, value, rule])
   useEffect(() => {
     function keys(e: KeyboardEvent) {
@@ -429,7 +425,10 @@ function StepReader({
               {term ? (
                 <div className="step-meaning">
                   <p>
-                    <b>{term.name}</b>　<Marked text={term.meaning} skip={term.name} choose={lookup} />
+                    <b>
+                      <Inline text={term.name} />
+                    </b>
+                    　<Marked text={term.meaning} skip={term.name} choose={lookup} />
                     {term.example && (
                       <>
                         <br />
@@ -455,7 +454,10 @@ function StepReader({
                     <div className="step-cue">
                       <span>解读</span>
                       <p>
-                        <b>{cue.title}</b>　<Marked text={cue.note} choose={lookup} />
+                        <b>
+                          <Inline text={cue.title} />
+                        </b>
+                        　<Marked text={cue.note} choose={lookup} />
                       </p>
                     </div>
                   )}

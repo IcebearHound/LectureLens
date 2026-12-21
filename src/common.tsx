@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, X, LoaderCircle, ChevronRight, Star, FileSymlink } from 'lucide-react'
-import { type Deck, useRoom, useTeaching, refLabel, type Place, placeKey } from './model'
-import { inlineTerms } from './termTokens'
+import { type Deck, useRoom, refLabel, type Place, placeKey } from './model'
+import { Inline, Markdown } from './Prose'
+export { Marked } from './Prose'
 
 export function Brand() {
   return (
@@ -63,8 +64,14 @@ export function Modal({
     >
       <header>
         <div>
-          <h2>{title}</h2>
-          {subtitle && <p>{subtitle}</p>}
+          <h2>
+            <Inline text={title} />
+          </h2>
+          {subtitle && (
+            <p>
+              <Inline text={subtitle} />
+            </p>
+          )}
         </div>
         {actions}
         <button className="icon-btn" aria-label="关闭" onClick={close}>
@@ -149,44 +156,10 @@ export function SourceLink({
   )
 }
 
-export function Marked({
-  text,
-  skip,
-  only,
-  choose,
-  force = false,
-}: {
-  text: string
-  skip?: string
-  only?: string[]
-  choose?: (term: string) => void
-  force?: boolean
-}) {
-  const { terms, selectTerm, marked } = useTeaching()
-  if (!marked && !force) return <>{text}</>
-  const pieces: ReactNode[] = []
-  let pos = 0
-  for (const { at, s, name } of inlineTerms(text, terms, skip, only)) {
-    pieces.push(text.slice(pos, at))
-    pieces.push(
-      <button
-        key={at}
-        className="inline-term"
-        onClick={() => (choose || selectTerm)(name)}
-        title={'查看释义：' + name}
-      >
-        {s}
-      </button>,
-    )
-    pos = at + s.length
-  }
-  pieces.push(text.slice(pos))
-  return <>{pieces}</>
-}
-
 export function NoteEditor({ place, title }: { place: Place; title: string }) {
   const { state, save } = useRoom()
   const key = 'note:' + placeKey(place)
+  const [preview, setPreview] = useState(false)
   const [draft, setDraft] = useState((state[key] as string) || '')
   const prev = useRef(draft)
   const persist = () => {
@@ -212,14 +185,27 @@ export function NoteEditor({ place, title }: { place: Place; title: string }) {
   const text = (state[key] || '') === draft
   return (
     <div className="note-editor">
-      <h3>{title}</h3>
-      <textarea
-        value={draft}
-        placeholder="记下你的理解、疑问或解题步骤…"
-        aria-label="本页笔记"
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={persist}
-      />
+      <div className="spread note-heading">
+        <h3>
+          <Inline text={title} />
+        </h3>
+        <button className="link-btn" aria-pressed={preview} onClick={() => setPreview(!preview)}>
+          {preview ? '继续编辑' : '预览排版'}
+        </button>
+      </div>
+      {preview ? (
+        <div className="note-preview">
+          <Markdown text={draft || '笔记为空'} />
+        </div>
+      ) : (
+        <textarea
+          value={draft}
+          placeholder="记下你的理解、疑问或解题步骤…"
+          aria-label="本页笔记"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={persist}
+        />
+      )}
       <small>
         {draft && !text ? (
           '正在保存…'

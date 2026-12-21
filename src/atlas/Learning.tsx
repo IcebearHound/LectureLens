@@ -1,3 +1,4 @@
+import { Inline } from '../Prose'
 import { Fragment, useState } from 'react'
 import {
   ArrowRight,
@@ -40,7 +41,9 @@ export function Recall({ d, card, choose }: { d: AtlasDeck; card: Note; choose?:
         <MessageCircleQuestion size={17} />
         想一想
       </h4>
-      <p>{card.question}</p>
+      <p>
+        <Inline text={card.question} />
+      </p>
       {revealed ? (
         <div className="recall-answer">
           <p>
@@ -96,7 +99,9 @@ export function Supplement({ d, card, choose }: { d: AtlasDeck; card: Note; choo
             <BookOpenCheck size={16} />
             原稿补讲 · {span(card)}
           </span>
-          <h3>{card.title}</h3>
+          <h3>
+            <Inline text={card.title} />
+          </h3>
           <p>
             <Marked text={card.body} choose={choose} />
           </p>
@@ -241,7 +246,7 @@ export function StudyAtlas() {
           <details className="more-insight inline-supplement" key={card.start} open={i === 0}>
             <summary>
               <span>{span(card)}</span>
-              {card.title}
+              <Inline text={card.title} />
               <ChevronDown size={16} />
             </summary>
             <Supplement d={d} card={card} />
@@ -258,7 +263,7 @@ export function StudyAtlas() {
       <div className="study-insight">
         <h3>
           <ScanLine size={18} />
-          {p.label || data.roles[p.role]}
+          <Inline text={p.label || data.roles[p.role]} />
         </h3>
         <button className="link-btn" onClick={() => open(p.n)}>
           <MapIcon size={15} />
@@ -276,7 +281,7 @@ export function StudyAtlas() {
         <details key={card.start} className="more-insight">
           <summary>
             <BookOpenCheck size={16} />
-            补讲 · {card.title} <ChevronDown size={15} />
+            补讲 · <Inline text={card.title} /> <ChevronDown size={15} />
           </summary>
           <Supplement d={d} card={card} />
         </details>

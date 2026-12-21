@@ -1,6 +1,7 @@
 """Open a real static build at its project subpath, without a local API."""
 
 from argparse import ArgumentParser
+import re
 from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
@@ -33,6 +34,20 @@ def verify(base, output=None, sweep=False):
         expect(element(".brand img")).to_have_js_property("complete", True)
         assert element(".brand img").evaluate("img => img.naturalWidth>0")
         shot("reader")
+        button("本章总结").click()
+        expect(page).to_have_url(base + "#/01/1/chapter")
+        expect(element(".recap h1")).to_contain_text("编译器概述")
+        element(".recap-focus .recap-source").first.click()
+        expect(page).to_have_url(base + "#/01/1/section")
+        page.keyboard.press("ArrowRight")
+        expect(page).to_have_url(re.compile(r"/01/(?!1/)\d+/section$"))
+        page.keyboard.press("ArrowLeft")
+        expect(page).to_have_url(base + "#/01/1/section")
+        element(".recap-head .inline-term").filter(has_text="源程序").first.click()
+        expect(element(".term-title h2")).to_have_text("源程序")
+        element(".recap-goals .recap-source").first.click()
+        expect(page).to_have_url(base + "#/01/1")
+        expect(element(".recap")).to_have_count(0)
         element(".scene-captions button").first.click()
         expect(element(".term-title h2")).to_have_text("源程序")
         button("收藏术语").click()
@@ -130,7 +145,9 @@ def verify(base, output=None, sweep=False):
         element("dialog .sections button").first.click()
         expect(element(".lesson h1")).to_be_visible()
         assert page.url.endswith("#/04/1"), page.url
-        button("本机完整版").click()
+        button("本机服务").click()
+        expect(button("连接本机服务")).to_be_visible()
+        expect(element(".gateway a[download]")).to_have_attribute("href", "./LectureLens-Backend.zip")
         expect(element(".about-site")).to_contain_text("API 或 MCP")
         page.keyboard.press("Escape")
         if sweep:

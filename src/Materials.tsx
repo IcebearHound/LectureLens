@@ -1,3 +1,4 @@
+import { Inline, Prose } from './Prose'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader } from './lens/portable'
 import { useState, useMemo, useDeferredValue } from 'react'
@@ -91,7 +92,9 @@ function TaskHints({ item }: { item: Assessment }) {
           return (
             <li key={i}>
               <div>
-                <b>{title}</b>
+                <b>
+                  <Inline text={title} />
+                </b>
                 <button
                   className="link-btn"
                   onClick={() => navigate('map', pathTo(deck, n) + (step ? '/' + step : ''))}
@@ -101,7 +104,9 @@ function TaskHints({ item }: { item: Assessment }) {
                   <ArrowRight size={13} />
                 </button>
               </div>
-              <p>{body}</p>
+              <p>
+                <Prose text={body} terms={false} />
+              </p>
             </li>
           )
         })}
@@ -158,7 +163,7 @@ function Lessons({ d, task, inline = false }: { d: Deck; task: Task; inline?: bo
             <BookOpenCheck size={14} />
             <span>
               {ref?.part ? '第 ' + ref.part + ' 问 · ' : ''}
-              {ref?.cue ? cue : [cue, g.title].filter(Boolean).join(' · ')}
+              <Inline text={ref?.cue ? cue : [cue, g.title].filter(Boolean).join(' · ')} />
               {ref?.match && ' · P' + ref.n}
             </span>
             <ChevronRight size={13} />
@@ -218,8 +223,14 @@ function Assignment({ d, t }: { d: Deck; t: Task }) {
         title="打开原题"
         onClick={() => go({ deck: d.id, n: t.n, mode: 'page' })}
       >
-        {t.title !== t.label && <span>{t.label}</span>}
-        <strong>{t.title}</strong>
+        {t.title !== t.label && (
+          <span>
+            <Inline text={t.label} />
+          </span>
+        )}
+        <strong>
+          <Inline text={t.title} />
+        </strong>
         <small>
           {d.kind === 'lecture'
             ? [chapter(d), d.title, '第 ' + t.n + ' 页'].join(' · ')
@@ -245,7 +256,9 @@ function Lab({ d, t }: { d: Deck; t: Task }) {
       <div className="project-heading">
         <Complete d={d} t={t} />
         <button className="project-title" onClick={open}>
-          <strong>{t.title}</strong>
+          <strong>
+            <Inline text={t.title} />
+          </strong>
           <small>
             {d.kind === 'lecture'
               ? refLabel(d, t.n)
@@ -286,7 +299,9 @@ function SlideRow({ d, i }: { d: Deck; i: number }) {
           {d.code === 'exam' ? <ClipboardList size={22} /> : d.code || pad(i + 1)}
         </span>
         <div>
-          <strong>{d.title}</strong>
+          <strong>
+            <Inline text={d.title} />
+          </strong>
           <small>
             {d.filename.split('.').pop()?.toUpperCase()} · {d.count} 页 · {d.guides.length} 个
             {d.code ? '精讲主题' : d.guides[0]?.trail ? '导读主题' : '重点页'}
@@ -338,7 +353,9 @@ function BookRow({ d, query }: { d: Deck; query: string }) {
           <PageImage src={imgUrl(d.id, 1, true)} loading="lazy" alt="" />
         </button>
         <div>
-          <h2>{d.title}</h2>
+          <h2>
+            <Inline text={d.title} />
+          </h2>
           <small>
             {d.filename.split('.').pop()?.toUpperCase()} · {d.count.toLocaleString()} 页
             {d.toc.length > 0 && ' · ' + d.toc.length + ' 条目录'}
@@ -379,7 +396,9 @@ function BookRow({ d, query }: { d: Deck; query: string }) {
                 onClick={() => go({ deck: d.id, n: t.n, mode: 'page' })}
                 style={{ paddingLeft: Math.min(t.level - 1, 4) * 16 + 8 + 'px' }}
               >
-                <span>{t.title}</span>
+                <span>
+                  <Inline text={t.title} />
+                </span>
                 <small>{t.n}</small>
               </button>
             ))}
@@ -416,7 +435,9 @@ export function PageTasks() {
         <div className="page-task" key={taskKey(deck, t)}>
           <Complete d={deck} t={t} />
           <div>
-            <strong>{t.title === t.label ? t.title : t.label + ' · ' + t.title}</strong>
+            <strong>
+              <Inline text={t.title === t.label ? t.title : t.label + ' · ' + t.title} />
+            </strong>
             <Lessons d={deck} task={t} inline />
           </div>
         </div>
@@ -457,7 +478,9 @@ export function LinkedWork() {
           ) : (
             <FileText size={17} />
           )}
-          <span>{t.title === t.label ? t.title : t.label + ' · ' + t.title}</span>
+          <span>
+            <Inline text={t.title === t.label ? t.title : t.label + ' · ' + t.title} />
+          </span>
           <small>{t.kind === 'lab' ? '查看实验' : '看原题'}</small>
           <ChevronRight size={15} />
         </button>

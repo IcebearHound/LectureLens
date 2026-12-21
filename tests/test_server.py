@@ -72,6 +72,57 @@ def upload(cid, name="01 系统.pdf"):
     return did
 
 
+class Pairing(TestCase):
+    def test_loopback_issues_only_once_and_can_revoke(self):
+        from server import control
+
+        local = {"X-LectureLens": "1"}
+        remote = {**local, "origin": control.PAGES, "sec-fetch-site": "cross-site"}
+        with patch.object(api.app.state, "links", control.Links(), create=True):
+            code = request(control.ADMIN, json={"action": "issue"}, headers=local).json()["code"]
+            self.assertRegex(code, r"^[0-9]{8}$")
+            self.assertEqual(request("/api/library", headers=remote).status_code, 401)
+            self.assertEqual(
+                request(control.JOIN, json={"code": code}, headers={"origin": control.PAGES}).status_code, 403
+            )
+            wrong = request(
+                control.JOIN, json={"code": code}, headers={**remote, "origin": control.PAGES + ".invalid"}
+            )
+            self.assertEqual(wrong.status_code, 403)
+            self.assertNotIn("Access-Control-Allow-Origin", wrong.headers)
+            joined = request(control.JOIN, json={"code": code}, headers=remote)
+            self.assertEqual(joined.headers.get("Access-Control-Allow-Origin"), control.PAGES)
+            grant = {**remote, "X-LectureLens-Link": joined.json()["token"]}
+            self.assertEqual(request(control.JOIN, json={"code": code}, headers=remote).status_code, 400)
+            self.assertEqual(request("/api/library", headers=grant).status_code, 200)
+            self.assertEqual(request(control.ADMIN, json={"action": "issue"}, headers=grant).status_code, 403)
+            self.assertEqual(
+                request(control.ADMIN, json={"action": "revoke"}, headers=local).status_code, 200
+            )
+            self.assertEqual(request("/api/library", headers=grant).status_code, 401)
+
+    def test_attempt_limit_and_expiration(self):
+        from server import control
+
+        links = control.Links()
+        now = links.started
+        with patch.object(control, "monotonic", return_value=now) as seconds:
+            code = links.issue()["code"]
+            for _ in range(5):
+                with self.assertRaises(ValueError):
+                    links.join("no")
+            with self.assertRaises(ValueError):
+                links.join(code)
+            code = links.issue()["code"]
+            seconds.return_value = now + control.CODE_LIFETIME
+            with self.assertRaises(ValueError):
+                links.join(code)
+            session = links.join(links.issue()["code"])
+            seconds.return_value += control.SESSION_LIFETIME
+            self.assertFalse(links.valid(session["token"]))
+            self.assertEqual(links.count(), 0)
+
+
 class PortableCourses(TestCase):
     def setUp(self):
         self.cid = course()
@@ -2632,7 +2683,7 @@ class StudioFlow(TestCase):
             self.assertTrue(request(path + "/parallel.pdf").content.startswith(b"%PDF"))
             self.assertNotEqual(request(path.replace(self.course, course())).status_code, 200)
 
-    def test_cpu_upgrade_reuses_intact_translations_and_retries_failures_once(self):
+    def test_cpu_models_do_not_reuse_incompatible_editions(self):
         from server import translation
 
         sentences = ["Stay here.", "Move back.", "Look ahead.", "Stand still."]
@@ -2655,23 +2706,88 @@ class StudioFlow(TestCase):
             patch.object(translation, "available", return_value=True),
             patch.object(translation, "local") as cpu,
         ):
-            cpu.return_value.translate.return_value = [
+            cpu.return_value.__enter__.return_value.translate.return_value = [
+                ("请留在这里。", ""),
                 ("", "original"),
                 ("向前看。", "split"),
                 ("站着不动。", ""),
             ]
             first = self.plan(what="translate", model=None)
-            self.assertEqual((first["documents"][0]["memory"], first["unique"], first["calls"]), (1, 3, 0))
+            self.assertEqual(first["offlineEngine"], "quickmt")
+            self.assertEqual((first["documents"][0]["memory"], first["unique"], first["calls"]), (0, 4, 0))
+            with self.assertRaisesRegex(ValueError, "连接已改变"):
+                self.send(first, model=None, offlineEngine="hy-mt3-7b")
             job = self.send(first, model=None)
             self.assertEqual(job["status"], "done", job)
             page = self.studio.translation_pages(self.course, self.did)["pages"][0]
             self.assertEqual(
-                [p.get("zh") for p in page["parts"]], ["留在这儿。", None, "向前看。", "站着不动。"]
+                [p.get("zh") for p in page["parts"]], ["请留在这里。", None, "向前看。", "站着不动。"]
             )
             self.assertEqual(page["issues"], 2)
             self.assertEqual(self.plan(what="translate", model=None)["unique"], 0)
+            other = self.plan(what="translate", model=None, offlineEngine="hy-mt3-1.8b")
+            self.assertEqual(other["offlineEngine"], "hy-mt3-1.8b")
+            self.assertEqual(other["unique"], 4)
             self.assertEqual(self.plan(what="translate")["unique"], 4)
-            cpu.return_value.translate.assert_called_once()
+            cpu.assert_called_once_with("quickmt")
+            cpu.return_value.__exit__.assert_called_once()
+
+    def test_model_downloads_are_explicit_and_local(self):
+        from server import install_mt
+
+        path = "/api/studio/offline-models"
+        headers = {"X-LectureLens": "1"}
+        with patch.object(install_mt, "download") as fetch:
+            self.assertEqual(request(path).status_code, 200)
+            fetch.assert_not_called()
+            self.assertEqual(request(path, json={"engine": "quickmt", "action": "download"}).status_code, 403)
+            self.assertEqual(
+                request(
+                    path, json={"engine": "../quickmt", "action": "download"}, headers=headers
+                ).status_code,
+                400,
+            )
+            fetch.assert_not_called()
+            self.assertEqual(
+                request(
+                    path, json={"engine": "hy-mt3-1.8b", "action": "download"}, headers=headers
+                ).status_code,
+                202,
+            )
+            self.writer.downloads.thread.join(timeout=3)
+            fetch.assert_called_once()
+            self.assertEqual(fetch.call_args.args[0].id, "hy-mt3-1.8b")
+
+    def test_cpu_targeted_repair_keeps_good_sentences_and_retains_a_failed_attempt(self):
+        from server import translation
+
+        keep = dict(type="text", en="Leave this unchanged.", zh="已经校对。")
+        bad = dict(type="text", en="Proceed with caution.", zh="待改。", flag="review")
+        old = dict(type="text", en="Inspect this line.", zh="旧译。", flag="split")
+        with store.database() as db:
+            for n in range(1, 7):
+                page = dict(
+                    n=n, parts=[keep, bad, old] if n == 2 else [keep], issues=2 if n == 2 else 0, noText=False
+                )
+                db.execute(
+                    "INSERT INTO studio_translations VALUES(?,?,?,?)", (self.did, n, "api", store.dumps(page))
+                )
+        with (
+            patch.object(translation, "available", return_value=True),
+            patch.object(translation, "local") as cpu,
+        ):
+            run = cpu.return_value.__enter__.return_value.translate
+            run.return_value = [("小心操作。", ""), ("", "original")]
+            plan = self.plan(what="translate", repair=True, model=None)
+            self.assertEqual((plan["calls"], plan["unique"], plan["documents"][0]["retained"]), (0, 2, 6))
+            result = self.send(plan, model=None)
+            self.assertEqual((result["status"], result["finished"]), ("done", 1))
+            run.assert_called_once()
+            self.assertNotIn(keep["en"], str(run.call_args))
+            pages = self.studio.translation_pages(self.course, self.did)["pages"]
+            self.assertEqual(pages[1]["parts"], [keep, dict(type="text", en=bad["en"], zh="小心操作。"), old])
+            self.assertEqual(pages[1]["issues"], 1)
+            self.assertEqual(pages[0]["provider"], "api")
 
     def test_repair_uses_only_flagged_original_and_preserves_all_other_work(self):
         from server import translation

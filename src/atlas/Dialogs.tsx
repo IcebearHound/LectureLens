@@ -1,3 +1,6 @@
+import { Inline, Prose } from '../Prose'
+import { CopyBlock } from '../studio/Agent'
+import { ModelSwitch } from '../studio/Connection'
 import { PageImage } from '../lens/Media'
 import { useEffect, useState } from 'react'
 import {
@@ -5,7 +8,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
   Eye,
   MonitorCog,
   ScanLine,
@@ -283,14 +285,18 @@ export function Inspect({ data, d, p, close }: DialogProps) {
                       checked={commit.includes(row.n)}
                       onChange={() => approve(toggle(commit, row.n))}
                     />
-                    P{row.n} · {data.roles[row.role]} · {row.title}
+                    P{row.n} · {data.roles[row.role]} · <Inline text={row.title} />
                   </b>
-                  <span>{row.note}</span>
+                  <span>
+                    <Prose text={row.note} terms={false} />
+                  </span>
                   {row.question && (
                     <span>
-                      自测：{row.question}
+                      自测：
+                      <Prose text={row.question} terms={false} />
                       <br />
-                      参考答案：{row.answer}
+                      参考答案：
+                      <Prose text={row.answer} terms={false} />
                     </span>
                   )}
                   {d.pages[row.n - 1].edit && <em>采用后将替换本页已有的讲解、小标题、角色和自测。</em>}
@@ -399,7 +405,7 @@ export function Inspect({ data, d, p, close }: DialogProps) {
             <div className="inspect-cost">
               <ShieldCheck size={17} />
               <span>
-                {config.name} · {new URL(config.url).host}
+                <ModelSwitch localOnly disabled={busy} /> · {new URL(config.url).host}
                 <br />
                 至多调用 1 次 · 今日已用 {usage.calls}
                 {config.budget === null ? '' : ' / ' + config.budget} 次 · 相同请求优先复用
@@ -438,7 +444,7 @@ export function Routes({ goals, close }: { goals: Assessment[]; close: Close }) 
             <div className="spread">
               <h3>
                 <span>{String(i + 1).padStart(2, '0')}</span>
-                {item.title}
+                <Inline text={item.title} />
               </h3>
               <button
                 className="link-quiet"
@@ -481,32 +487,6 @@ export function Routes({ goals, close }: { goals: Assessment[]; close: Close }) 
 
 type Connection = { mcpServers: Record<string, { command: string; args: string[] }>; url: string }
 
-function CopyBlock({ title, text }: { title: string; text: string }) {
-  const [status, set] = useState('复制')
-  return (
-    <section className="atlas-code">
-      <div className="spread">
-        <h3>{title}</h3>
-        <button
-          className="link-btn"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(text)
-              set('已复制')
-            } catch {
-              set('请选中文本复制')
-            }
-          }}
-        >
-          <Copy size={15} />
-          {status}
-        </button>
-      </div>
-      <pre>{text}</pre>
-    </section>
-  )
-}
-
 export function Connect({ close }: { close: Close }) {
   const { course, open } = useRoom()
   const [info, set] = useState<Connection>()
@@ -531,7 +511,19 @@ export function Connect({ close }: { close: Close }) {
         </p>
         {info ? (
           <>
-            <CopyBlock title="MCP · 本课程" text={JSON.stringify({ mcpServers: info.mcpServers }, null, 2)} />
+            <button
+              className="link-btn"
+              onClick={() => {
+                close()
+                open('studio')
+              }}
+            >
+              需要制作 .lens？打开精讲工坊 → Agent 编排 <ArrowRight size={14} />
+            </button>
+            <CopyBlock
+              title="MCP · 本课程（只读）"
+              text={JSON.stringify({ mcpServers: info.mcpServers }, null, 2)}
+            />
             <CopyBlock title="HTTP · GET" text={info.url + '?view=overview'} />
             <p className="subtle">
               查导读用 view=path，先学词表用 view=term&amp;mode=first。搜索用 search 加 q； 原页和演示用 page

@@ -4,7 +4,6 @@ import {
   ArrowRight,
   BookOpen,
   Check,
-  Download,
   FolderOpen,
   Layers,
   LibraryBig,
@@ -268,16 +267,9 @@ export default function Desk({ local = false }: { local?: boolean }) {
               <li>在「精讲工坊」生成讲解或译文，也可以直接使用已有内容。</li>
               <li>点「课程包」导出 .lens，再到这里打开。</li>
             </ol>
-            {local ? (
-              <a className="link-btn" href="./">
-                去本机版 <ArrowRight size={16} />
-              </a>
-            ) : (
-              <a className="outline-btn" href="LectureLens-Backend.zip" download>
-                <Download size={17} />
-                下载本机后端
-              </a>
-            )}
+            <a className="outline-btn" href="?backend">
+              {local ? '管理本机服务' : '下载并连接本机服务'} <ArrowRight size={16} />
+            </a>
           </aside>
         </div>
         {!!shelf.length && (

@@ -42,7 +42,7 @@ def _course(db, cid):
     return dict(row)
 
 
-def _snapshot(cid, personal):
+def _snapshot(cid, personal, drafts=None):
     atlas = atlas_routes._with_frames(atlas_store.load(cid))
     with store.database() as db:
         db.execute("BEGIN")
@@ -50,6 +50,10 @@ def _snapshot(cid, personal):
         if atlas["stamp"] != atlas_store._stamp(db, cid, True):
             raise ValueError(CHANGED)
         book = studio.decorated_snapshot(db, cid)
+        if drafts:
+            from . import author
+
+            author.overlay(db, cid, book, drafts)
         book["archived"] = []
         decks = book["decks"]
         if not decks:
@@ -185,7 +189,7 @@ def _animation(z, deck, folder, prefix, scratch, matcher, revision, advance):
     return len(timelines), total
 
 
-def write_course(cid, destination, *, personal=False, progress=lambda *args: None):
+def write_course(cid, destination, *, personal=False, drafts=None, progress=lambda *args: None):
     """Publish atomically. A progress callback may raise InterruptedError to cancel."""
     target = Path(destination)
     if target.suffix.lower() != ".lens":
@@ -195,7 +199,7 @@ def write_course(cid, destination, *, personal=False, progress=lambda *args: Non
     progress("正在核对课程与知识地图", 0, 0)
     with store.database() as db:
         _course(db, cid)
-    course, book, atlas, translations, study, indexes = _snapshot(cid, personal)
+    course, book, atlas, translations, study, indexes = _snapshot(cid, personal, drafts)
     atlas_decks = {d["id"]: d for d in atlas["decks"]}
     matcher = Matcher(book["terms"])
     lessons = [a for d in book["decks"] for a in d.get("lessons", [])]

@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import data from 'virtual:teaching-texts'
-import { placeKey, type Guide, type Term, type Place } from '../src/model'
+import { placeKey, type Guide, type Term, type Place, type SummaryLevel } from '../src/model'
 import { norm } from '../src/termTokens'
 
 export const repo = 'https://github.com/IcebearHound/LectureLens'
@@ -17,13 +17,16 @@ export type Item = {
   index: number
   search: string
 }
-export type Reading = { item: Item; extra?: Extra }
+export type Reading = { item: Item; extra?: Extra; summary?: SummaryLevel }
 export type Jump = (item: Item, highlight?: string, extra?: Extra) => void
-export const address = ({ item, extra }: Reading) => '#/' + item.path + (extra ? '/note/' + extra.anchor : '')
+export const address = ({ item, extra, summary }: Reading) =>
+  '#/' + item.path + (summary ? '/' + summary : extra ? '/note/' + extra.anchor : '')
 export function resolveReading(paths: Map<string, Item>, path: string, fallback: Item): Reading {
   const [base, anchor] = path.split('/note/')
-  const item = paths.get(base)
+  const [key, summary] = base.split(/\/(?=chapter$|section$)/)
+  const item = paths.get(key)
   if (!item) return { item: fallback }
+  if (summary === 'chapter' || summary === 'section') return { item, summary }
   return { item, extra: item.guide.extras.find((e) => e.anchor === anchor) }
 }
 type Passage = Reading & { title: string; text: string; search: string }

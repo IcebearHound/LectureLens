@@ -36,6 +36,14 @@ class BackendRelease(unittest.TestCase):
                 "requirements-mt.txt",
                 "server/lens.py",
                 "server/lens_routes.py",
+                "server/author.py",
+                "server/control.py",
+                "server/author_routes.py",
+                "server/install_mt.py",
+                "server/llama_translate.py",
+                "server/pdf_layout.py",
+                "server/narrative.py",
+                "docs/Agent编排.md",
                 "server/ocr.ps1",
                 "src/term-case.json",
                 "src/term-context.json",
@@ -56,13 +64,19 @@ class BackendRelease(unittest.TestCase):
                 if name.startswith("server/"):
                     self.assertEqual(archive.read("LectureLens/" + name), (ROOT / name).read_bytes(), name)
             entry = archive.read("LectureLens/dist/index.html").decode()
-            scripts = re.findall(r'src="/(assets/[^"]+\.js)"', entry)
+            self.assertIn(b"markdown-it", archive.read("LectureLens/dist/third-party.md"))
+            scripts = re.findall(r'src="\./(assets/[^"]+\.js)"', entry)
             self.assertTrue(scripts)
             for js in scripts:
                 self.assertIn("dist/" + js, files)
             self.assertTrue(any(n.startswith("dist/assets/pdf.worker") and n.endswith(".mjs") for n in files))
             self.assertNotIn(b"\n", archive.read("LectureLens/启动学习平台.cmd").replace(b"\r\n", b""))
             pages = ROOT / "dist-pages"
+            shared = {p.relative_to(pages).as_posix() for p in pages.rglob("*") if p.is_file() and p != ZIP}
+            self.assertEqual(shared, {name[5:] for name in files if name.startswith("dist/")})
+            for name in shared:
+                self.assertEqual((pages / name).read_bytes(), archive.read("LectureLens/dist/" + name), name)
+            self.assertFalse(any(n.endswith((".gguf", ".spm.model", "model.bin")) for n in files))
             self.assertFalse(list(pages.rglob("*.lens")))
 
     def test_bridges_need_no_node_modules(self):

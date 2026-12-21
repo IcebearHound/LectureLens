@@ -8,7 +8,11 @@ import {
 } from '@zip.js/zip.js/index-native.js'
 import { type Book, type Hit, type Study, kinds, lessonPlace } from '../model'
 import type { Atlas, Timeline } from '../atlas/model'
-import type { Translation } from '../studio/types'
+import type { Article, Translation } from '../studio/types'
+import { validBoard, validPlot } from '../studio/visuals'
+import { checkExperiment } from '../studio/scalar'
+import { isBox } from '../pdfRanges'
+import type { MathBlock, MathRun } from '../model'
 import type { LensReader, Summary } from './portable'
 import { loadProgress, updateProgress } from './shelf'
 
@@ -89,6 +93,105 @@ async function contents(file: Blob) {
   return { entries, read, json }
 }
 
+function checkRanges(count: number, ranges?: MathBlock[], runs?: MathRun[]) {
+  if (ranges !== undefined) {
+    let end = 0
+    check(Array.isArray(ranges))
+    for (const range of ranges) {
+      check(Array.isArray(range) && range.length === 3)
+      const [start, to, box] = range
+      check(
+        Number.isInteger(start) &&
+          Number.isInteger(to) &&
+          start >= end &&
+          to > start &&
+          to <= count &&
+          (box === null || isBox(box)),
+      )
+      end = to
+    }
+  }
+  if (runs !== undefined)
+    check(
+      Array.isArray(runs) &&
+        runs.every(
+          (r) =>
+            Array.isArray(r) &&
+            (r.length === 2 || (r.length === 3 && Number.isInteger(r[2]) && r[2]! >= 0 && r[2]! < count)) &&
+            text(r[0]) &&
+            isBox(r[1]),
+        ),
+    )
+}
+
+function checkLesson(a: Article, length: number) {
+  const at = (n: number) => Number.isInteger(n) && n >= 1 && n <= a.steps.length
+  const page = (n: number) => Number.isInteger(n) && n >= 1 && n <= length
+  check(
+    [
+      a.title,
+      a.question,
+      a.takeaway,
+      a.bridge,
+      a.trap,
+      a.example.given,
+      a.example.result,
+      a.figure.caption,
+    ].every(text),
+  )
+  check(Array.isArray(a.example.work) && a.example.work.every(text) && page(a.figure.page))
+  check(Array.isArray(a.pages) && a.pages.every(page) && Array.isArray(a.cited) && a.cited.every(page))
+  check(a.terms.every((t) => [t.name, t.meaning, t.en, t.quote, t.example].every(text) && page(t.page)))
+  check(a.steps.every((s) => [s.mark, s.body, s.title, s.why, s.quote].every(text) && page(s.page)))
+  if (a.thread !== undefined) {
+    check(text(a.thread.gist))
+    for (const links of [a.thread.goals, a.thread.joins])
+      check(Array.isArray(links) && links.every((j) => text(j.text) && at(j.step)))
+  }
+  for (const collection of [a.screens, a.experiments, a.labs, a.boards, a.plots, a.hotspots, a.tables]) {
+    if (collection !== undefined) check(Array.isArray(collection))
+  }
+  for (const table of a.tables || []) {
+    check(
+      text(table.title) &&
+        Array.isArray(table.columns) &&
+        table.columns.every(text) &&
+        Array.isArray(table.rows),
+    )
+    for (const row of table.rows)
+      check(at(row.step) && row.cells.length === table.columns.length && row.cells.every(text))
+  }
+  for (const s of a.screens || [])
+    check(
+      at(s.step) &&
+        text(s.cue) &&
+        ['stage', 'side', 'notes'].includes(s.layout) &&
+        ['violet', 'teal', 'blue', 'amber'].includes(s.tone),
+    )
+  for (const p of a.plots || []) check(at(p.step) && validPlot(p))
+  for (const b of a.boards || []) check(at(b.step) && validBoard(b))
+  for (const e of a.experiments || []) {
+    check(at(e.step) && text(e.title) && text(e.insight) && e.controls.every((c) => text(c.label)))
+    checkExperiment(e)
+  }
+  for (const s of a.hotspots || []) {
+    check(at(s.step) && page(s.page) && text(s.title) && Array.isArray(s.marks) && s.marks.length)
+    for (const m of s.marks)
+      check(text(m.label) && text(m.reason) && Array.isArray(m.box) && isBox([...m.box, 1]))
+  }
+  for (const lab of a.labs || []) {
+    check(at(lab.step) && text(lab.title) && Array.isArray(lab.states))
+    const ids = new Set(lab.states.map((s) => s.id))
+    check(ids.has(lab.start) && ids.size === lab.states.length)
+    for (const s of lab.states) {
+      check([s.id, s.label, s.note].every(text) && Array.isArray(s.cells) && Array.isArray(s.actions))
+      check(
+        s.cells.every((c) => text(c.name) && text(c.value)) &&
+          s.actions.every((c) => text(c.label) && ids.has(c.to)),
+      )
+    }
+  }
+}
 function verify(m: Manifest, book: Book, atlas: Atlas, entries: Map<string, FileEntry>) {
   const c = m.course,
     counts = m.counts
@@ -152,6 +255,27 @@ function verify(m: Manifest, book: Book, atlas: Atlas, entries: Map<string, File
       Array.isArray(d.guides) &&
         d.guides.every((g) => text(g.title) && d.pages[g.anchor - 1] && Array.isArray(g.steps)),
     )
+    for (const p of d.pages) {
+      if (p.mathBlocks || p.mathRuns || p.mathJoins !== undefined) {
+        const count = p.text.split('\n').length
+        if (p.mathJoins !== undefined)
+          check(
+            Array.isArray(p.mathJoins) &&
+              p.mathJoins.every((n, j, a) => Number.isInteger(n) && n > (a[j - 1] || 0) && n < count),
+          )
+        checkRanges(count - (p.mathJoins?.length || 0), p.mathBlocks, p.mathRuns)
+      }
+      if (p.ligatures !== undefined)
+        check(
+          Array.isArray(p.ligatures) &&
+            p.ligatures.every(
+              ([a, b]) =>
+                text(a) &&
+                /^[A-Za-z]+[↵✏][A-Za-z]+$/.test(a) &&
+                a.replaceAll('↵', 'ff').replaceAll('✏', 'ffl') === b,
+            ),
+        )
+    }
     pages += d.count
     guides += d.guides.length
     for (const a of d.lessons || []) {
@@ -163,6 +287,7 @@ function verify(m: Manifest, book: Book, atlas: Atlas, entries: Map<string, File
           Array.isArray(a.terms) &&
           Array.isArray(a.quiz.options),
       )
+      checkLesson(a, d.count)
       lessons++
       lessonSteps += a.steps.length
       tables += a.tables?.length || 0
@@ -321,6 +446,14 @@ export async function openPackage(file: Blob) {
             data.pages.length === d.translation?.total &&
             data.pages.every((p) => d.pages[p.n - 1] && Array.isArray(p.parts)),
         )
+        for (const p of data.pages) {
+          checkRanges(p.parts.length, p.mathBlocks)
+          for (const s of p.parts) {
+            check(text(s.en) && (s.zh == null || text(s.zh)))
+            checkRanges(0, undefined, s.mathRuns)
+            checkRanges(0, undefined, s.zhRuns)
+          }
+        }
         return data
       }
       const step = /^atlas\/steps\/([a-z0-9-]+)\/(\d+)$/.exec(tail)

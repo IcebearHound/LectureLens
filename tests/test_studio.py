@@ -42,7 +42,18 @@ class MCP(BaseHTTPRequestHandler):
                 )
 
             if payload.get("params", {}).get("cursor"):
-                value = {"tools": [tool("talk", ["messages", "model"])]}
+                reasoning = tool("solve", ["messages", "model", "reasoning"])
+                reasoning["inputSchema"]["properties"].update(
+                    {
+                        "model": {"type": "string", "enum": ["classroom", "math"]},
+                        "reasoning": {
+                            "type": "object",
+                            "properties": {"effort": {"type": "string", "enum": ["low", "high"]}},
+                            "required": ["effort"],
+                        },
+                    }
+                )
+                value = {"tools": [tool("talk", ["messages", "model"]), reasoning]}
             else:
                 value = {
                     "tools": [
@@ -90,15 +101,25 @@ class ModelConnections(TestCase):
                 )
                 messages = [dict(role="system", content="仅作解释"), dict(role="user", content="一句话？")]
                 options = p.mcp_request(config)
-                self.assertEqual([v["name"] for v in options["tools"]], ["ask", "talk"])
+                self.assertEqual([v["name"] for v in options["tools"]], ["ask", "talk", "solve"])
+                self.assertEqual(options["tools"][-1]["levels"], ["low", "high"])
                 self.assertFalse(any(r["method"] == "tools/call" for r in peer.seen))
                 with self.assertRaisesRegex(p.ProviderError, "模型名"):
                     p.mcp_request(config, messages)
                 self.assertFalse(any(r["method"] == "tools/call" for r in peer.seen))
                 self.assertEqual(p.mcp_request(dict(config, mcpModel="fixture"), messages), "只传文字")
                 self.assertEqual(p.mcp_request(dict(config, name="ask"), messages), "段落")
+                settings = dict(config, name="solve", mcpModel="math", reasoningEffort="high")
+                self.assertEqual(p.mcp_request(settings, messages), "段落")
+                with self.assertRaises(p.ProviderError):
+                    p.mcp_request(dict(settings, reasoningEffort="unsupported"), messages)
+                with self.assertRaises(p.ProviderError):
+                    p.mcp_request(dict(config, mcpModel="plain", reasoningEffort="high"), messages)
                 calls = [r["params"] for r in peer.seen if r["method"] == "tools/call"]
-                self.assertEqual(len(calls), 2)
+                self.assertEqual(len(calls), 3)
+                self.assertEqual(
+                    calls[2]["arguments"], dict(messages=messages, model="math", reasoning={"effort": "high"})
+                )
                 self.assertEqual(calls[0]["arguments"], dict(messages=messages, model="fixture"))
                 self.assertEqual(calls[1]["arguments"], dict(input="system:\n仅作解释\n\nuser:\n一句话？"))
                 self.assertNotIn(config["key"], str(peer.seen))
@@ -128,6 +149,8 @@ class ModelConnections(TestCase):
             self.assertEqual(args[1], "exec")
             self.assertIn("--no-subagents", args)
             self.assertIn("--ephemeral", args)
+            self.assertEqual(args[args.index("--model") + 1], "teaching-model")
+            self.assertIn('model_reasoning_effort="high"', args)
             self.assertIn("--ignore-user-config", args)
             self.assertEqual(args[args.index("--sandbox") + 1], "read-only")
             self.assertIn("shell_tool", args)
@@ -147,13 +170,35 @@ class ModelConnections(TestCase):
         ):
             self.assertTrue(p.codex_status()["ready"])
             self.assertEqual(
-                p.codex_request([dict(role="user", content=private)], [b"illustration"], SCHEMA), "校验结果"
+                p.codex_request(
+                    [dict(role="user", content=private)],
+                    [b"illustration"],
+                    SCHEMA,
+                    config=dict(provider="codex", codexModel="teaching-model", reasoningEffort="high"),
+                ),
+                "校验结果",
             )
         self.assertTrue(all(not p.exists() for p in workdirs))
         with patch.object(p, "codex_executable", return_value=None):
             self.assertFalse(p.codex_status()["ready"])
             with self.assertRaises(p.ProviderError):
                 p.codex_request([], [], None)
+
+    def test_provider_settings_change_cache_identity_but_auth_does_not(self):
+        from server import providers as p
+
+        config = dict(provider="api", url="https://example.org/v1", name="chat")
+        options = dict(config, reasoningEffort="medium", maxCompletionTokens=2048, temperature=0)
+        self.assertEqual(
+            p.generation_options(options),
+            dict(reasoning_effort="medium", max_completion_tokens=2048, temperature=0),
+        )
+        self.assertNotEqual(p.identity(config), p.identity(options))
+        self.assertEqual(p.identity(options), p.identity(dict(options, budget=5, key="secret")))
+        self.assertEqual(p.generation_options(config), {})
+        for bad in [dict(temperature=-1), dict(maxCompletionTokens=0), dict(reasoningEffort="two words")]:
+            with self.assertRaises(p.ProviderError):
+                p.identity(dict(config, **bad))
 
 
 class Planning(TestCase):
@@ -307,6 +352,10 @@ class Planning(TestCase):
         self.assertEqual(offline_result("Given α and β", "已知α和b", "")[1], "review")
         self.assertEqual(offline_result("Adler", "阿德勒，你好吗？", ""), ("", "original"))
         self.assertEqual(offline_result("If p ≤ q", "若 p ≤ q", "split")[1], "split")
+        self.assertEqual(
+            offline_result("Substitute x into the expression.", "将 x 替换为表达式。", "")[1],
+            "review",
+        )
 
     def test_local_recovery_keeps_math_and_only_unresolved_english(self):
         from server import translation as mt

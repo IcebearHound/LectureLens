@@ -1,4 +1,5 @@
 import type { Course, Study } from '../model'
+import { linked, serviceFetch } from '../service.ts'
 
 export type Summary = {
   course: Course & { groupName: string }
@@ -40,7 +41,15 @@ export function downloadBlob(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000)
 }
 
+export async function imageBlob(path: string, signal: AbortSignal) {
+  if (reader) return reader.image(path, signal)
+  const res = await serviceFetch(path, { signal })
+  if (!res.ok) throw Error('原图暂不可用。')
+  return res.blob()
+}
+
 export function preload(path: string) {
+  if (linked()) return
   if (!reader) {
     const img = new Image()
     img.src = path
@@ -48,7 +57,7 @@ export function preload(path: string) {
   }
   const controller = new AbortController()
   const timer = window.setTimeout(() => {
-    void reader!.image(path, controller.signal).catch(() => {})
+    void imageBlob(path, controller.signal).catch(() => {})
   }, 150)
   return () => {
     clearTimeout(timer)

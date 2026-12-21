@@ -1,6 +1,6 @@
+import { Inline } from '../src/Prose'
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowRight,
   BookA,
   Bookmark,
   BookOpen,
@@ -8,24 +8,25 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
-  Download,
-  ExternalLink,
   FlaskConical,
   FolderOpen,
   History,
   Layers,
   Link2,
   List,
-  MonitorDown,
   NotebookPen,
   PanelLeft,
   PanelRight,
   Search,
   X,
 } from 'lucide-react'
+import { Gateway, ServiceButton } from '../src/control/Connect'
+import { hosted } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
 import { TeachingContext, pad, useTeaching, type Activity, type Study } from '../src/model'
 import { Checkpoint, LessonSurface } from '../src/Teaching'
+import { Handoff, Recap, RecapBar } from '../src/summary/Recap'
+import { linkGuide, turnRecap } from '../src/summary/outline'
 import {
   CatalogContext,
   address,
@@ -33,7 +34,6 @@ import {
   catalog,
   chapterLabel,
   pinKey,
-  repo,
   resolveReading,
   useCatalog,
   type Item,
@@ -95,7 +95,9 @@ function Extras({ current }: { current: Item }) {
         <details key={e.anchor} id={'note-' + e.anchor}>
           <summary>
             <ChevronRight size={16} />
-            <span>{e.title}</span>
+            <span>
+              <Inline text={e.title} />
+            </span>
             <a
               className="extra-link"
               title="复制补讲链接"
@@ -121,7 +123,9 @@ function Extras({ current }: { current: Item }) {
             <Marked text={e.body} />
           </p>
           <div className="think">
-            <strong>{e.question}</strong>
+            <strong>
+              <Inline text={e.question} />
+            </strong>
             <details>
               <summary>查看解答</summary>
               <p>
@@ -199,49 +203,7 @@ function Controls({
   )
 }
 
-function About({ close }: { close: () => void }) {
-  return (
-    <Modal title="下载本机后端" close={close} className="web-dialog">
-      <div className="modal-content about-site">
-        <p>
-          已有 .lens 文件？
-          <a className="link-btn" href="?lens">
-            打开课程包
-          </a>{' '}
-          就能阅读，不用安装后端。
-        </p>
-        <h3>用自己的资料生成课程</h3>
-        <ol>
-          <li>准备 Python 3.11 或更高版本。下载后端并完整解压，已包含编译好的网页。</li>
-          <li>
-            Windows 双击「启动学习平台.cmd」，其他系统在目录中运行 <code>python3 start.py</code>
-            。首次运行会下载依赖。
-          </li>
-          <li>
-            打开「导入资料」。要生成图文精讲，勾选「导入后制作 AI 精讲」，再选 Codex、API 或
-            MCP，先查看范围与调用次数。
-          </li>
-          <li>生成后，点「课程包」导出 .lens 文件。在网页上打开即可继续学习。</li>
-        </ol>
-        <p className="subtle">
-          读取 PowerPoint 或 Word 需本机安装 Office 或 LibreOffice。后端不附带个人课程、模型或密钥。
-        </p>
-        <div className="row">
-          <a className="primary-btn" href="LectureLens-Backend.zip" download>
-            <Download size={16} />
-            下载后端 ZIP
-          </a>
-          <a href={repo + '#readme'} target="_blank" rel="noreferrer" className="link-btn">
-            GitHub 使用说明
-            <ExternalLink size={14} />
-          </a>
-        </div>
-      </div>
-    </Modal>
-  )
-}
-
-function Reader() {
+function Reader({ connect }: { connect: () => void }) {
   const { course, items, paths, terms } = useCatalog()
   const storage = 'lecturelens:pages:' + course.id + ':v1'
   const [state, update] = useState(() => initial(storage))
@@ -250,7 +212,9 @@ function Reader() {
     resolveReading(paths, location.hash ? location.hash.slice(2) : String(state.position || ''), items[0])
   const [reading, move] = useState(find)
   const { item: current, extra } = reading
-  const [sheet, open] = useState<Sheet>('study')
+  const [sheet, open] = useState<Sheet>(() =>
+    new URLSearchParams(location.search).has('backend') ? 'about' : 'study',
+  )
   const [mobile, setMobile] = useState(mobileQuery.matches)
   const [left, outline] = useState(true)
   const [right, pane] = useState(true)
@@ -266,6 +230,18 @@ function Reader() {
     timer.current = window.setTimeout(() => show(''), 2300)
   }
   const { guide, chapter, index, place } = current
+  const visiblePlace = { ...place, summary: reading.summary }
+  const go = (to: typeof place) => {
+    const item = paths.get(to.deck + '/' + to.n)
+    if (!item) return
+    if (!to.summary) return jump(item)
+    const dest = { item, summary: to.summary }
+    const hash = address(dest)
+    if (location.hash !== hash) history.pushState(null, '', hash)
+    move(dest)
+    setTrail([])
+    close()
+  }
   const close = () => open('study')
   const jump: Jump = (item, highlight, extra) => {
     if (!item) return
@@ -313,7 +289,15 @@ function Reader() {
     return () => mobileQuery.removeEventListener('change', resize)
   }, [])
   useLayoutEffect(() => {
-    document.title = (extra?.title || guide.title) + ' · ' + course.name + ' | LectureLens'
+    document.title =
+      (reading.summary === 'chapter'
+        ? chapter.title + ' · 本章总结'
+        : reading.summary === 'section'
+          ? guide.section + ' · 本节总结'
+          : extra?.title || guide.title) +
+      ' · ' +
+      course.name +
+      ' | LectureLens'
     const hash = address(reading)
     if (location.hash !== hash) window.history.replaceState(null, '', hash)
     if (extra) {
@@ -328,7 +312,7 @@ function Reader() {
   useLayoutEffect(() => {
     document.querySelector('.side-scroll .active')?.scrollIntoView({ block: 'nearest' })
   }, [current, left, sheet])
-  useEffect(() => {
+  useLayoutEffect(() => {
     const follow = () => {
       move(find())
       setTrail([])
@@ -353,12 +337,14 @@ function Reader() {
         case 'arrowleft':
         case 'pageup':
           e.preventDefault()
-          jump(items[index - 1])
+          if (reading.summary) go(turnRecap({ ...chapter, id: chapter.code }, visiblePlace, terms, -1))
+          else jump(items[index - 1])
           break
         case 'arrowright':
         case 'pagedown':
           e.preventDefault()
-          jump(items[index + 1])
+          if (reading.summary) go(turnRecap({ ...chapter, id: chapter.code }, visiblePlace, terms, 1))
+          else jump(items[index + 1])
           break
         case '/':
           e.preventDefault()
@@ -454,15 +440,7 @@ function Reader() {
               <FolderOpen size={17} />
               打开课程包
             </a>
-            <button
-              className="link-quiet web-backend"
-              title="下载本机后端"
-              aria-label="本机完整版"
-              onClick={() => open('about')}
-            >
-              <MonitorDown size={17} />
-              <span>下载后端</span>
-            </button>
+            <ServiceButton onClick={hosted ? () => open('about') : undefined} />
           </div>
         </header>
         {!stored && (
@@ -488,13 +466,15 @@ function Reader() {
                     <span>{chapterLabel(chapter)}</span>
                     <ChevronRight size={14} />
                     <button className="crumb-title" onClick={() => open('outline')}>
-                      <b>{chapter.title}</b>
+                      <b>
+                        <Inline text={chapter.title} />
+                      </b>
                       <ChevronsUpDown size={14} />
                     </button>
                   </div>
                 </div>
                 <div className="row">
-                  {guide.extras.length > 0 && (
+                  {!reading.summary && guide.extras.length > 0 && (
                     <button
                       className="link-quiet web-more"
                       onClick={() =>
@@ -515,46 +495,54 @@ function Reader() {
                   </button>
                 </div>
               </div>
-              <section key={current.path} className="stage-content">
+              <RecapBar place={visiblePlace} go={go} />
+              {reading.summary ? (
                 <div className="slide-card">
-                  <LessonSurface>
-                    <small className="web-section">
-                      第 {place.n} / {chapter.guides.length} 讲
-                    </small>
-                  </LessonSurface>
-                  <Controls
-                    current={current}
-                    jump={jump}
-                    toggle={() => open('outline')}
-                    showNotes={() => side('notes')}
-                  />
+                  <Recap place={visiblePlace} go={go} source={{ ...chapter, id: chapter.code }} />
                 </div>
-                <div className="mobile-tools">
-                  <button onClick={() => side('terms')}>
-                    <BookA size={16} />
-                    本讲术语
-                  </button>
-                  <button onClick={() => side('notes')}>
-                    <NotebookPen size={16} />
-                    笔记
-                  </button>
-                </div>
-                <Checkpoint />
-                <Extras current={current} />
-                <div className="web-next">
-                  {next ? (
-                    <button className="link-btn" onClick={() => jump(next)}>
-                      下一讲 · {next.guide.title}
-                      <ArrowRight size={16} />
+              ) : (
+                <section key={current.path} className="stage-content">
+                  <div className="slide-card">
+                    <LessonSurface>
+                      <small className="web-section">
+                        第 {place.n} / {chapter.guides.length} 讲
+                      </small>
+                    </LessonSurface>
+                    <Controls
+                      current={current}
+                      jump={jump}
+                      toggle={() => open('outline')}
+                      showNotes={() => side('notes')}
+                    />
+                  </div>
+                  <div className="mobile-tools">
+                    <button onClick={() => side('terms')}>
+                      <BookA size={16} />
+                      本讲术语
                     </button>
-                  ) : (
-                    <button className="link-btn" onClick={() => open('records')}>
-                      <BookOpenCheck size={16} />
-                      查看学习记录
+                    <button onClick={() => side('notes')}>
+                      <NotebookPen size={16} />
+                      笔记
                     </button>
-                  )}
-                </div>
-              </section>
+                  </div>
+                  <Checkpoint />
+                  <Extras current={current} />
+                  <div className="web-next">
+                    {next ? (
+                      <Handoff
+                        {...linkGuide(guide, next.guide)}
+                        label={next.chapter === chapter ? '下一讲' : '下一章'}
+                        go={() => jump(next)}
+                      />
+                    ) : (
+                      <button className="link-btn" onClick={() => open('records')}>
+                        <BookOpenCheck size={16} />
+                        查看学习记录
+                      </button>
+                    )}
+                  </div>
+                </section>
+              )}
             </div>
           </main>
           {!mobile && right && <aside className="inspector">{inspector}</aside>}
@@ -597,16 +585,25 @@ function Reader() {
             <Workshop kind={sheet} close={close} />
           </Suspense>
         )}
-        {sheet === 'about' && <About close={close} />}
+        {sheet === 'about' && (
+          <Gateway
+            connect={connect}
+            close={() => {
+              if (new URLSearchParams(location.search).has('backend'))
+                history.replaceState(null, '', location.pathname + location.hash)
+              close()
+            }}
+          />
+        )}
       </div>
     </TeachingContext.Provider>
   )
 }
-export default function App() {
+export default function App({ connect }: { connect: () => void }) {
   const current = useMemo(() => catalog(builtIn), [])
   return (
     <CatalogContext.Provider value={current}>
-      <Reader />
+      <Reader connect={connect} />
     </CatalogContext.Provider>
   )
 }

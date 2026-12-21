@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Check, Circle, CircleCheck, Lightbulb, RotateCcw, Target, X } from 'lucide-react'
 import { useTeaching, placeKey, schedule, type Grade } from './model'
 import { Marked } from './common'
-import { Prose } from './Prose'
+import { Prose, Inline } from './Prose'
 import { LessonBody } from './Labs'
 
 export function LessonSurface({ children }: { children?: ReactNode }) {
@@ -14,11 +14,13 @@ export function LessonSurface({ children }: { children?: ReactNode }) {
       <div className="spread slide-kicker">
         <span>
           <i />
-          {guide.section}
+          <Inline text={guide.section} />
         </span>
         {children}
       </div>
-      <h1>{guide.title}</h1>
+      <h1>
+        <Inline text={guide.title} />
+      </h1>
       <p className="slide-summary">
         <Marked text={guide.summary} only={guide.terms} />
       </p>
@@ -82,7 +84,7 @@ export function Checkpoint({ children }: { children?: ReactNode }) {
       {quiz ? (
         <>
           <p className="question">
-            {place.mode === 'lesson' ? <Prose text={quiz.q} terms={false} /> : quiz.q}
+            <Prose text={quiz.q} terms={false} />
           </p>
           <div className="quiz-choices">
             {quiz.options.map((option, i) => {
@@ -101,10 +103,10 @@ export function Checkpoint({ children }: { children?: ReactNode }) {
                     ) : status === ' incorrect' ? (
                       <X size={15} />
                     ) : (
-                      'ABC'[i]
+                      String.fromCharCode(65 + i)
                     )}
                   </span>
-                  {place.mode === 'lesson' ? <Prose text={option} terms={false} /> : option}
+                  <Prose text={option} terms={false} />
                 </button>
               )
             })}
@@ -112,7 +114,7 @@ export function Checkpoint({ children }: { children?: ReactNode }) {
           {grade && (
             <div role="status" className={'quiz-result' + (grade.ok ? ' pass' : '')}>
               <strong>{grade.ok ? '答对了。' : '已加入错题。'}</strong>
-              {place.mode === 'lesson' ? <Prose text={quiz.why} /> : quiz.why}
+              <Prose text={quiz.why} />
             </div>
           )}
         </>

@@ -185,9 +185,20 @@ def check_reader(browser, base, work, library):
                 select(path)
                 loc(".lens-index-btn").click()
                 expect(loc(".lens-catalog-body section")).to_have_count(course["decks"])
-                assert loc(".lens-unit b").all_text_contents() == [
-                    a["title"] for d in book["decks"] for a in d.get("lessons", [])
-                ]
+                # MathML and the visual KaTeX layer both contain text. Reconstruct
+                # the original TeX from the notation actually shown in the title.
+                titles = loc(".lens-unit b").evaluate_all("""
+                    nodes => nodes.map(n => {
+                      const copy = n.cloneNode(true)
+                      for (const m of copy.querySelectorAll('.math')) {
+                        const tex = m.querySelector('annotation[encoding="application/x-tex"]').textContent
+                        const sep = m.classList.contains('display-equation') ? '$$' : '$'
+                        m.replaceWith(sep + tex + sep)
+                      }
+                      return copy.textContent
+                    })
+                """)
+                assert titles == [a["title"] for d in book["decks"] for a in d.get("lessons", [])]
                 page.keyboard.press("Escape")
                 for d in book["decks"]:
                     if d["kind"] == "textbook":
@@ -244,7 +255,7 @@ def check_reader(browser, base, work, library):
 if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("base", nargs="?", default="http://127.0.0.1:7415/LectureLens/")
-    parser.add_argument("--dist", type=Path, default=ROOT / ".generated/backend-ui")
+    parser.add_argument("--dist", type=Path, default=ROOT / "dist-pages")
     parser.add_argument("--library", type=Path)
     args = parser.parse_args()
     with TemporaryDirectory(dir=CHECKS) as temporary, sync_playwright() as pw:

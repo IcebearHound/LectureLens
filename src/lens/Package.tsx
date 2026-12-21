@@ -1,3 +1,5 @@
+import { Inline } from '../Prose'
+import { ServiceDownload } from './Media'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -186,14 +188,14 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
                   。请在 30 分钟内下载。
                 </p>
                 <div className="lens-buttons">
-                  <a
+                  <ServiceDownload
                     className="primary-btn"
                     href={'/api/' + root + '/' + token + '/download'}
                     download={job.filename}
                   >
                     <Download size={17} />
                     下载课程包
-                  </a>
+                  </ServiceDownload>
                   <button className="link-quiet" onClick={clear}>
                     重新导出
                   </button>
@@ -334,7 +336,9 @@ export function Contents({ close }: { close: () => void }) {
         {docs.map((d) => (
           <section key={d.id}>
             <div className="spread">
-              <h3>{d.title}</h3>
+              <h3>
+                <Inline text={d.title} />
+              </h3>
               <SourceLink deck={d} className="link-quiet">
                 <Download size={15} />
                 原文件
@@ -364,7 +368,9 @@ export function Contents({ close }: { close: () => void }) {
             {d.lessons?.map((a, i) => (
               <button key={a.id} className="lens-unit" onClick={() => go(lessonPlace(d, i + 1))}>
                 <span>{String(i + 1).padStart(2, '0')}</span>
-                <b>{a.title}</b>
+                <b>
+                  <Inline text={a.title} />
+                </b>
                 <small>{a.steps.length} 步</small>
                 <ChevronRight size={15} />
               </button>

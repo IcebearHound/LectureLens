@@ -91,6 +91,10 @@ def init(path: Path | None = None):
           anchor INTEGER NOT NULL, provider TEXT NOT NULL, spec TEXT NOT NULL, body TEXT NOT NULL,
           hidden INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL DEFAULT (unixepoch()),
           UNIQUE(deck, spec));
+        CREATE TABLE IF NOT EXISTS teaching_drafts (
+          id TEXT PRIMARY KEY, deck TEXT NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+          parent TEXT, stamp TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL DEFAULT (unixepoch()));
+        CREATE INDEX IF NOT EXISTS teaching_drafts_deck ON teaching_drafts(deck);
         CREATE TABLE IF NOT EXISTS studio_translations (
           deck TEXT NOT NULL REFERENCES decks(id) ON DELETE CASCADE, n INTEGER NOT NULL,
           provider TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY(deck,n));

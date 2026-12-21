@@ -343,6 +343,67 @@
   gap: 13px;
   margin: 8px 0;
 }
+.generation-options {
+  border: none;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+}
+.generation-options input,
+.generation-options select {
+  max-width: 100%;
+  min-width: 0;
+}
+.connection-grid label {
+  min-width: 0;
+}
+.generation-extra label {
+  display: block;
+  margin: 7px 0;
+}
+.connection-grid .generation-extra summary {
+  font-size: 13px;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+.model-switch {
+  max-width: 100%;
+  font-size: 13px;
+  overflow: hidden;
+  line-height: 1.45;
+  gap: 6px;
+  color: var(--accent-ink);
+}
+.model-switch span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-meta .model-switch {
+  max-width: 66%;
+  vertical-align: middle;
+}
+.chat-meta:has(.model-switch) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.model-action {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+}
+.model-action .model-switch {
+  margin-left: auto;
+}
+.modal.model-selector {
+  max-height: 90dvh;
+  overflow: auto;
+}
 .connect-note {
   display: flex;
   gap: 7px;
@@ -1624,4 +1685,33 @@
     width: 100%;
     max-width: 100%;
   }
+}
+.studio-offline {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.studio-offline > label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.studio-offline select {
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+.studio-offline > .outline-btn {
+  justify-self: start;
+}
+.studio-download progress {
+  width: 100%;
+  accent-color: var(--accent);
 }

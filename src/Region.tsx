@@ -1,3 +1,4 @@
+import { ModelSwitch } from './studio/Connection'
 import { PageImage } from './lens/Media'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { BookOpen, RotateCcw, ScanText, Sparkles } from 'lucide-react'
@@ -224,6 +225,7 @@ export function RegionDialog({
           aria-label="选区问题"
           placeholder="请解释框选的部分。"
         />
+        <ModelSwitch disabled={!!pending} />
         <div className="region-submit spread">
           <small>
             {pending

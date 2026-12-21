@@ -1,3 +1,5 @@
+import { Inline } from '../Prose'
+import { ServiceDownload, PageImage } from '../lens/Media'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -18,6 +20,7 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react'
+import { AgentPanel } from './Agent'
 import { Modal, Spinner } from '../common'
 import {
   api,
@@ -29,7 +32,8 @@ import {
   type Deck,
   type ModelConfig,
 } from '../model'
-import { Connection, validateConnection } from './Connection'
+import { Connection, validateConnection, modelLabel } from './Connection'
+import { defaultOfflineEngine, OfflineModels } from './OfflineModels'
 import { Coverage, type PageTarget } from './Coverage'
 import { ListChecks } from 'lucide-react'
 import {
@@ -103,7 +107,7 @@ export function useStudio(cid: string, refreshBook: () => Promise<void>, refresh
   return { studio, syncStudio }
 }
 
-function JobLine({ job, stop }: { job: JobInfo; stop: () => void }) {
+export function JobLine({ job, stop }: { job: JobInfo; stop: () => void }) {
   const busy = live(job)
   return (
     <div className={'work-progress ' + job.status} aria-live="polite">
@@ -124,7 +128,7 @@ function JobLine({ job, stop }: { job: JobInfo; stop: () => void }) {
             本组后暂停
           </button>
         ) : (
-          <span>{engineNames[job.provider]}</span>
+          <span>{job.engineLabel || engineNames[job.provider]}</span>
         )}
       </div>
       {busy && job.total > 0 && <progress value={job.current} max={job.total} />}
@@ -149,6 +153,8 @@ function JobLine({ job, stop }: { job: JobInfo; stop: () => void }) {
 }
 
 type Props = {
+  agent?: boolean
+  initialDraft?: string
   initial: Topic
   studio?: StudioState
   sync: (changed?: boolean) => Promise<void>
@@ -160,6 +166,8 @@ type Props = {
 }
 
 export function StudioDialog({
+  agent,
+  initialDraft,
   initial,
   studio,
   sync,
@@ -172,10 +180,14 @@ export function StudioDialog({
   const { book, course, config, deck, go, notice, usage } = useRoom()
   const [topic, setTopic] = useState<Topic>(initial)
   const [depth, setDepth] = useState<Depth>('balanced')
-  const [tab, setTab] = useState<'setup' | 'history' | 'review'>(live(studio?.jobs[0]) ? 'history' : 'setup')
+  const [tab, setTab] = useState<'setup' | 'history' | 'review' | 'agent'>(
+    agent || initialDraft ? 'agent' : live(studio?.jobs[0]) ? 'history' : 'setup',
+  )
   const history = tab === 'history'
   const [target, aim] = useState<PageTarget>()
   const [local, offline] = useState(true)
+  const [offlineEngine, selectEngine] = useState(defaultOfflineEngine)
+  const [localReady, localAvailability] = useState(false)
   const [repair, setRepair] = useState(false)
   const [images, setImages] = useState(false)
   const [glossary, setGlossary] = useState('')
@@ -260,8 +272,9 @@ export function StudioDialog({
         images: !translate && images && model.provider !== 'mcp',
         glossary,
         target,
-        repair: translate && !local && repair,
+        repair: translate && repair,
         model: ai ? { ...model, key: '' } : null,
+        offlineEngine: ai ? undefined : offlineEngine,
       })
       setPlan(p)
       if (p.what === 'lessons')
@@ -293,6 +306,7 @@ export function StudioDialog({
         token: plan!.token,
         keys: selected,
         model: ai ? model : null,
+        offlineEngine: ai ? undefined : offlineEngine,
         limit: partial ? calls : undefined,
       })
       reset()
@@ -342,7 +356,7 @@ export function StudioDialog({
     nothing ||
     (plan
       ? (plan.what === 'lessons' && !list.length) || calls > available || (partial && calls === 0)
-      : !pick.length || (!ai && studio?.available === false) || (translate && !local && repair && !canRepair))
+      : !pick.length || (!ai && !localReady) || (translate && repair && !canRepair))
   const ready =
     plan?.what === 'translate'
       ? partial
@@ -391,6 +405,16 @@ export function StudioDialog({
           <Library size={16} />
           学习成果{running && <i className="studio-pulse" />}
         </button>
+        <button
+          disabled={!!busy}
+          aria-pressed={tab === 'agent'}
+          onClick={() => {
+            reset()
+            setTab('agent')
+          }}
+        >
+          Agent 编排
+        </button>
       </div>
       <div className="studio-scroll" ref={box}>
         {batches.length > 0 && (
@@ -424,7 +448,9 @@ export function StudioDialog({
         {running && latest?.id === paused && (
           <p className="subtle">已请求暂停。正在等待本组返回，不会再发送下一组。</p>
         )}
-        {tab === 'review' ? (
+        {tab === 'agent' ? (
+          <AgentPanel sync={sync} initial={initialDraft} />
+        ) : tab === 'review' ? (
           <Coverage
             prepare={(t) => {
               chooseTopic('lessons')
@@ -475,14 +501,14 @@ export function StudioDialog({
                         <Languages size={16} /> 阅读中英对照
                       </button>
                       {d.translation.total === d.count && (
-                        <a
+                        <ServiceDownload
                           className="link-btn"
-                          download
+                          download={d.title + ' · 中英对照.pdf'}
                           href={'/api/course/' + course.id + '/translations/' + d.id + '/parallel.pdf'}
                         >
                           <Download size={15} />
                           双语 PDF
-                        </a>
+                        </ServiceDownload>
                       )}
                     </div>
                   )}
@@ -490,7 +516,7 @@ export function StudioDialog({
                     <div className="finished-line" key={a.id}>
                       <button onClick={() => go(lessonPlace(d, i + 1))}>
                         <span>
-                          {a.title}
+                          <Inline text={a.title} />
                           <small>
                             {origin(a.provider)} · {span(a.start, a.end)} · 引证 {a.cited.length} 页
                           </small>
@@ -513,7 +539,7 @@ export function StudioDialog({
                 <summary>已隐藏 · {studio.hidden.length} 节</summary>
                 {studio.hidden.map((h) => (
                   <div className="finished-line" key={h.id}>
-                    {h.title}
+                    <Inline text={h.title} />
                     <button className="link-btn" onClick={() => visibility(h.id, false)}>
                       恢复
                     </button>
@@ -534,10 +560,7 @@ export function StudioDialog({
           <>
             <div className="spread studio-row">
               <h3>{translate ? '核对译文范围' : '选择精讲小节'}</h3>
-              <span>
-                {engineNames[plan.provider]}
-                {ai && plan.provider !== 'codex' ? ' · ' + model.name : ''}
-              </span>
+              <span>{ai ? modelLabel(model) : engineNames[plan.provider]}</span>
             </div>
             {plan.what === 'lessons' ? (
               <>
@@ -630,7 +653,9 @@ export function StudioDialog({
                               onChange={() => select(toggle(selected, t.key))}
                             />
                             <span>
-                              <strong>{t.title}</strong>
+                              <strong>
+                                <Inline text={t.title} />
+                              </strong>
                               <small>
                                 {ranges(t.pages)} · {t.chars.toLocaleString()} 字符
                                 {t.figures.length ? ' · 附图 ' + ranges(t.figures) : ' · 仅文字'}
@@ -664,6 +689,7 @@ export function StudioDialog({
                   {plan.repair ? '只重译带翻译警告的英文原句' : '按原页保留图表与算式'}，共 {plan.unique}{' '}
                   条新句段，分 {plan.batches} 批。{ai ? '不附图片。' : '全文留在电脑上，不调用在线模型。'}
                 </p>
+                {!ai && plan.engineLabel && <p className="subtle">本次引擎：{plan.engineLabel}</p>}
                 {nothing && <p className="warn">没有需要重译的句段。扫描识字、缺字和图示仍需对照原稿。</p>}
                 {!plan.repair && pick.some((d) => d.translation) && (
                   <p className="warn">重新翻译会逐页替换已有的对照译文。原页不受影响。</p>
@@ -778,22 +804,30 @@ export function StudioDialog({
                   <div className="depth-options two">
                     <button aria-pressed={local} onClick={() => offline(true)}>
                       <Cpu size={17} />
-                      本机离线<small>{studio?.available ? '已就绪 · CPU 轻量翻译' : '需安装本地译包'}</small>
+                      本机离线<small>CPU 翻译 · 模型按需下载</small>
                     </button>
                     <button aria-pressed={!local} onClick={() => offline(false)}>
                       <Sparkles size={17} />
-                      AI 翻译<small>按段合并，发送去重后的文本</small>
+                      LLM 翻译<small>Codex · 模型 API · MCP</small>
                     </button>
                   </div>
-                  {local && studio?.available === false && (
-                    <p className="warn">请在项目目录运行「安装离线英译中.cmd」，完成后重新打开工坊。</p>
-                  )}
                   {local && (
+                    <OfflineModels
+                      engine={offlineEngine}
+                      choose={(id) => {
+                        selectEngine(id)
+                        localAvailability(false)
+                      }}
+                      availability={localAvailability}
+                    />
+                  )}
+                  {!local && (
                     <p className="subtle">
-                      小模型适合速读，复杂句和公式可能误译。待核段落会保留英文，建议对照原稿。
+                      按句去重后分批翻译。已定位的独立公式直接取原图，行内公式和代码用占位符保护。只发送预览中的文字，不上传
+                      PDF。
                     </p>
                   )}
-                  {!local && (repair || canRepair) && (
+                  {(repair || canRepair) && (
                     <>
                       <label className="studio-attach">
                         <input
@@ -807,7 +841,11 @@ export function StudioDialog({
                         <p className="warn">请只勾选已有完整译文的资料，或取消定向重译。</p>
                       )}
                       {repair && canRepair && (
-                        <p className="subtle">只发送被标记的原句。单纯的识字疑点和图表不交给文字模型猜测。</p>
+                        <p className="subtle">
+                          {local
+                            ? '只在本机处理待核原句。换一个引擎或指定译名，可以避免重复使用同一份缓存。'
+                            : '只发送被标记的原句。单纯的识字疑点和图表不交给文字模型猜测。'}
+                        </p>
                       )}
                     </>
                   )}
@@ -910,7 +948,7 @@ export function StudioDialog({
             {preview.images.map((n) => (
               <details key={n} open>
                 <summary>第 {n} 页原图</summary>
-                <img src={imgUrl(preview.did, n)} alt={'第 ' + n + ' 页'} />
+                <PageImage src={imgUrl(preview.did, n)} alt={'第 ' + n + ' 页'} />
               </details>
             ))}
             <details>

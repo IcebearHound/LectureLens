@@ -237,6 +237,7 @@ def visible_hits(page, preview):
 
 def render(folder: Path, progress=lambda *args: None, filename="", book=False) -> list[dict]:
     from .ocr import ensure_layer, needs_scan, scan_pages, merge_page
+    from . import pdf_layout
 
     progress("转换文件", 0, 0)
     if Path(filename).suffix.lower() in TEXT | IMAGES | {".epub", ".zip"}:
@@ -264,6 +265,7 @@ def render(folder: Path, progress=lambda *args: None, filename="", book=False) -
                 if 1 <= p <= size and tidy(title)
             ]
         items = []
+        layout = {} if filename.lower().endswith(".pdf") else None
         pending = folder / "raw.part.json.gz"
         # One object per line, still a valid JSON array. Don't retain hundreds
         # of dense pages of glyph boxes in RAM during conversion or indexing.
@@ -276,6 +278,8 @@ def render(folder: Path, progress=lambda *args: None, filename="", book=False) -
                     page = doc[n - 1]
                     bitmap(page, folder, n, defer)
                     row = extract(page, n)
+                    if layout is not None and row["text"] and (idx := pdf_layout.page_layout(page)):
+                        layout[str(n)] = idx
                     scan = needs_scan(row, page)
                 if n == 1 and toc:
                     row["toc"] = toc
@@ -289,6 +293,8 @@ def render(folder: Path, progress=lambda *args: None, filename="", book=False) -
                 items.append(row)
             out.write("]")
         pending.replace(folder / "raw.json.gz")
+        if layout is not None:
+            pdf_layout.save_index(folder / "document.pdf", layout)
     finally:
         with PDF_LOCK:
             doc.close()

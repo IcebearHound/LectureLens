@@ -1,3 +1,4 @@
+import { Inline } from '../Prose'
 import { useMemo, useState } from 'react'
 import { ArrowRight, BookOpenCheck, ChevronDown, FileText, Search, Sparkles } from 'lucide-react'
 import { Spinner } from '../common'
@@ -67,7 +68,7 @@ export function Coverage({ prepare }: { prepare: (t: PageTarget) => void }) {
             <option value="">全部课件 · {docs.length} 份</option>
             {docs.map((d) => (
               <option value={d.id} key={d.id}>
-                {d.title}
+                <Inline text={d.title} />
               </option>
             ))}
           </select>
@@ -134,7 +135,7 @@ export function Coverage({ prepare }: { prepare: (t: PageTarget) => void }) {
           >
             {Object.entries(filters).map(([k, [name, match]]) => (
               <option value={k} key={k}>
-                {name} · {rows.filter(match).length}
+                <Inline text={name} /> · {rows.filter(match).length}
               </option>
             ))}
           </select>
@@ -159,7 +160,9 @@ export function Coverage({ prepare }: { prepare: (t: PageTarget) => void }) {
               {r.deck} · P{r.n} {r.body ? ' · ' + r.role : ''}{' '}
               {r.tasks.length ? ' · ' + r.tasks.join(' / ') : ''}
             </small>
-            <strong>{r.title}</strong>
+            <strong>
+              <Inline text={r.title} />
+            </strong>
             <p>
               {state}
               {note ? ' · ' + note : ''}
@@ -172,7 +175,7 @@ export function Coverage({ prepare }: { prepare: (t: PageTarget) => void }) {
                   onClick={() => go(lessonPlace(d, r.direct[j], r.n))}
                 >
                   <BookOpenCheck size={14} />
-                  {name}
+                  <Inline text={name} />
                   <ArrowRight size={13} />
                 </button>
               ))}

@@ -1,0 +1,202 @@
+.markdown {
+  font-size: inherit;
+  line-height: 1.8;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.md-p,
+.md-blockquote,
+.md-ol,
+.md-ul,
+.md-pre,
+.md-scroll,
+.md-rule {
+  display: block;
+  max-width: 100%;
+  margin: 0.65em 0;
+  white-space: normal;
+}
+.md-blockquote {
+  padding: 0.2em 0.85em;
+  border-left: 3px solid var(--accent, #5c4cef);
+  background: var(--wash, #f4f3ff);
+}
+.md-h1,
+.md-h2,
+.md-h3,
+.md-h4,
+.md-h5,
+.md-h6 {
+  display: block;
+  color: inherit;
+  font-size: 1.08em;
+  font-weight: 700;
+  margin: 0.8em 0 0.35em;
+  line-height: 1.55;
+}
+.md-h1 {
+  font-size: 1.3em;
+}
+.md-h2 {
+  font-size: 1.18em;
+}
+.md-ol,
+.md-ul {
+  padding-left: 1.6em;
+  list-style: decimal;
+}
+.md-ul {
+  list-style: disc;
+}
+.md-li {
+  display: list-item;
+  list-style: inherit;
+  margin: 0.22em 0;
+}
+.md-code,
+.md-pre,
+.math-fallback {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.94em;
+  padding: 0.07em 0.32em;
+  border-radius: 0.3em;
+  background: var(--wash, #f3f4fa);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.md-pre,
+.formatted .md-pre {
+  padding: 0.72em 1em;
+  white-space: pre;
+  overflow: auto;
+  line-height: 1.56;
+}
+.md-pre code,
+.formatted .md-pre code {
+  padding: 0;
+  background: none;
+  font: inherit;
+  white-space: pre;
+}
+.md-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  container-type: inline-size;
+}
+.md-table {
+  display: table;
+  border-collapse: collapse;
+  font-size: 0.94em;
+  min-width: 100%;
+}
+.md-tr {
+  display: table-row;
+}
+.md-thead {
+  display: table-header-group;
+}
+.md-tbody {
+  display: table-row-group;
+}
+.md-td,
+.md-th {
+  display: table-cell;
+  vertical-align: middle;
+  padding: 0.45em 0.7em;
+  border: 1px solid var(--line, #dde2f0);
+  text-align: left;
+  min-width: 4.5em;
+  overflow-wrap: normal;
+  line-height: 1.6;
+}
+.md-th {
+  font-weight: 600;
+  background: var(--wash, #f3f4fa);
+}
+.md-rule {
+  border-bottom: 1px solid var(--line, #dde2f0);
+}
+.markdown a {
+  color: var(--accent-ink, #4f40cd);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.math-end {
+  white-space: nowrap;
+}
+.math-end > .math {
+  max-width: calc(100% - 1.1em);
+}
+.math {
+  display: inline-block;
+  vertical-align: middle;
+  white-space: nowrap;
+  line-height: 1.32;
+  text-indent: 0;
+  letter-spacing: normal;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.09em 0.035em 0.14em;
+  scrollbar-width: thin;
+}
+.math .katex {
+  font-size: 1.09em;
+  line-height: 1.26;
+  text-align: initial;
+  color: inherit;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.math.display-equation {
+  display: block;
+  width: 100%;
+  margin: 0.55em 0;
+  padding: 0.4em 0.08em;
+}
+.math .katex-display {
+  margin: 0 auto;
+  width: max-content;
+  min-width: 100%;
+  text-align: center;
+}
+.math .katex-display > .katex {
+  font-size: 1.18em;
+  text-align: center;
+}
+.math .katex :where(span) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+.note-heading {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.draft-preview {
+  display: block;
+  padding: 6px 10px;
+  margin-bottom: 7px;
+  border-left: 2px solid var(--edge);
+  color: var(--text);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.note-heading button {
+  font-size: 12px;
+}
+.note-preview {
+  min-height: 11em;
+  padding: 14px;
+  font-size: 15px;
+  border: 1px solid var(--line, #dde2f0);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}

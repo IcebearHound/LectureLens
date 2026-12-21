@@ -1,5 +1,6 @@
+import { ModelSwitch, modelLabel } from './studio/Connection'
 import { reader } from './lens/portable'
-import { useMemo, useState, useRef, useEffect, lazy, Suspense } from 'react'
+import { useMemo, useState, useRef, useEffect } from 'react'
 import {
   ArrowRight,
   ArrowUp,
@@ -31,43 +32,19 @@ import { placeKey, useRoom, type Term, type Panel, type Answer, refLabel } from 
 import { Marked, NoteEditor, StarTerm, SourceLink, Spinner } from './common'
 import { RegionDialog, RegionPreview, type RegionDraft } from './Region'
 import { useAtlas, pathTo } from './atlas/model'
-import { Prose } from './studio/Reader'
+import { Prose, Inline, Markdown } from './Prose'
 
-const Formula = lazy(() => import('./Formula'))
-
-// Render only the supported inline features; model text never becomes executable HTML.
 export function RichText({ answer, onReference }: { answer: Answer; onReference?: () => void }) {
   const { go } = useRoom()
   return (
     <div className="formatted">
-      {answer.text
-        .split(/(```[\s\S]*?```|\$\$[\s\S]*?\$\$|\$[^\n$]+\$|\*\*[^*\n]+\*\*|`[^`\n]+`|\[\d+\])/g)
-        .map((s, i) => {
-          if (i % 2 === 0) return s
-          if (s.startsWith('```')) return <pre key={i}>{s.slice(3, -3).replace(/^[a-z0-9+-]+\n/i, '')}</pre>
-          if (s.startsWith('`')) return <code key={i}>{s.slice(1, -1)}</code>
-          if (s.startsWith('**')) return <b key={i}>{s.slice(2, -2)}</b>
-          if (s.startsWith('$')) {
-            const size = s.startsWith('$$') ? 2 : 1
-            return (
-              <Suspense key={i} fallback={s}>
-                <Formula display={size === 2} source={s.slice(size, -size)} />
-              </Suspense>
-            )
-          }
-          const ref = answer.refs[Number(s.slice(1, -1)) - 1]
-          if (ref)
-            return (
-              <button
-                key={i}
-                className="link-btn"
-                onClick={onReference || (() => go({ deck: ref.deck, n: ref.page, mode: 'page' }))}
-              >
-                {s}
-              </button>
-            )
-          return s
-        })}
+      <Markdown
+        text={answer.text}
+        cite={(n) => {
+          const ref = answer.refs[n - 1]
+          return ref ? onReference || (() => go({ deck: ref.deck, n: ref.page, mode: 'page' })) : undefined
+        }}
+      />
     </div>
   )
 }
@@ -130,8 +107,14 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
     <section className="term-info">
       <div className="spread term-title">
         <div>
-          <h2>{item.name}</h2>
-          {item.en && <span lang="en">{item.en}</span>}
+          <h2>
+            <Inline text={item.name} />
+          </h2>
+          {item.en && (
+            <span lang="en">
+              <Inline text={item.en} />
+            </span>
+          )}
         </div>
         <div className="row">
           {!reader && !formal && (
@@ -182,7 +165,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
         <>
           {item.lesson.quote && (
             <blockquote className="lesson-quote">
-              P{item.page} · {item.lesson.quote}
+              P{item.page} · <Inline text={item.lesson.quote} />
             </blockquote>
           )}
           <div className="lesson-terms-actions">
@@ -243,7 +226,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
           <details key={item.name}>
             <summary>
               <ChevronDown size={15} />
-              {clue.question}
+              <Inline text={clue.question} />
             </summary>
             <p>
               <Marked text={clue.answer} skip={item.name} choose={choose} />
@@ -299,7 +282,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
                 .filter((r) => r !== paired)
                 .map(({ d, p }) => (
                   <SourceLink key={d.id + p.n} deck={d} n={p.n} term={item.name}>
-                    {refLabel(d, p.n)} · {p.title}
+                    {refLabel(d, p.n)} · <Inline text={p.title} />
                   </SourceLink>
                 ))}
             </div>
@@ -324,10 +307,13 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
         </div>
       )}
       {!reader && !full && !item.example && (
-        <button className="outline-btn more-help" onClick={() => ask('请用例子解释' + item.name)}>
-          <Sparkles size={15} />
-          {config.enabled ? '请助教举例' : '查阅相关内容'}
-        </button>
+        <div className="model-action">
+          <button className="outline-btn more-help" onClick={() => ask('请用例子解释' + item.name)}>
+            <Sparkles size={15} />
+            {config.enabled ? '请助教举例' : '查阅相关内容'}
+          </button>
+          {config.enabled && <ModelSwitch />}
+        </div>
       )}
     </section>
   )
@@ -373,7 +359,7 @@ function TermPane() {
                     selectTerm(n)
                   }}
                 >
-                  {n}
+                  <Inline text={n} />
                 </button>
               ))}
               {crowded && (
@@ -483,7 +469,9 @@ function Reply({ answer, q }: { answer: Answer; q: string }) {
               onClick={() => go({ deck: l.deck, mode: 'guide', n: l.n })}
             >
               <BookOpen size={15} />
-              <span>精讲 · {l.title}</span>
+              <span>
+                精讲 · <Inline text={l.title} />
+              </span>
               <ArrowRight size={14} />
             </button>
           ),
@@ -566,7 +554,7 @@ function ChatPane() {
             <button aria-pressed={!remote} onClick={() => local(true)}>
               本地查阅
             </button>
-            <button aria-pressed={remote} onClick={() => local(false)} title={config.name}>
+            <button aria-pressed={remote} onClick={() => local(false)} title={modelLabel(config)}>
               AI 问答
             </button>
             <button aria-label="模型设置" onClick={() => open('settings')}>
@@ -640,7 +628,7 @@ function ChatPane() {
                 ) : (
                   c.image && <ImagePlus size={15} />
                 )}{' '}
-                {c.q}
+                <Markdown text={c.q} />
               </div>
               {c.pending ? (
                 <Spinner>{c.model ? '助教正在思考…' : '检索本课内容…'}</Spinner>
@@ -747,13 +735,10 @@ function ChatPane() {
       </div>
       <div className="chat-meta">
         {remote ? (
-          image ? (
-            '将发送整张原页图片，请确认没有隐私内容'
-          ) : (
-            <>
-              <span title={config.name}>{config.name}</span> · 今日已调用 {usage.calls} 次
-            </>
-          )
+          <>
+            <ModelSwitch disabled={!!sending} />
+            {image ? <span>将发送整张原页图片，请确认没有隐私内容</span> : <> · 今日 {usage.calls} 次</>}
+          </>
         ) : (
           '本机检索 · 不调用 AI'
         )}

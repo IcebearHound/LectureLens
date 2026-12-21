@@ -1,10 +1,14 @@
+import { ServiceDownload } from '../lens/Media'
+import { Clip, TextWithMath } from '../PdfText'
+import { regions } from '../pdfRanges'
 import { PageImage } from '../lens/Media'
 import { reader } from '../lens/portable'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowDown,
   ArrowRight,
-  ArrowRightLeft,
+  Presentation,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Check,
@@ -24,9 +28,14 @@ import {
   Telescope,
 } from 'lucide-react'
 import { api, errorText, imgUrl, lessonPlace, pad, useRoom, placeKey } from '../model'
-import { Marked, Modal, Spinner } from '../common'
+import { Modal, Spinner } from '../common'
 import { origin, span, type Article, type Citation, type Translation } from './types'
-import { Prose } from '../Prose'
+import { Prose, Inline } from '../Prose'
+import { Blackboard } from './Blackboard'
+import { boardText } from './visuals'
+import { joinStep, nextQuestion } from '../summary/story'
+import { conclusion, constraint, lessonNumbers } from './derive'
+import { ModelSwitch } from './Connection'
 export { Prose }
 
 function Cite({ entry }: { entry: Citation }) {
@@ -38,7 +47,11 @@ function Cite({ entry }: { entry: Citation }) {
         {entry.source === 'figure' ? '附图解读' : entry.source === 'ocr' ? '识字待核' : '原文'}{' '}
         <ArrowRight size={12} />
       </button>
-      {entry.quote && <q>{entry.quote}</q>}
+      {entry.quote && (
+        <q>
+          <Inline text={entry.quote} />
+        </q>
+      )}
     </div>
   )
 }
@@ -84,187 +97,340 @@ function SourceImage({ n, caption }: { n: number; caption?: string }) {
   )
 }
 
-function Reasoning({ unit }: { unit: Article }) {
-  const { go, place } = useRoom()
-  const at = (place.step || 1) - 1
-  const [all, read] = useState(false)
-  const rail = useRef<HTMLDivElement>(null)
-  const { steps, kind, figure } = unit
-  const step = steps[at]
-  const focus = (i: number) => {
-    read(false)
-    if (i !== at) go({ ...place, step: i ? i + 1 : undefined }, undefined, true)
-  }
-  useEffect(() => {
-    const p = rail.current?.children[at] as HTMLElement | undefined
-    if (rail.current && p)
-      rail.current.scrollTo({
-        left: p.offsetLeft - rail.current.clientWidth / 2 + p.clientWidth / 2,
-        behavior: 'smooth',
-      })
-  }, [at])
+function Example({ unit }: { unit: Article }) {
+  const example = unit.example
+  const [count, reveal] = useState(0)
+  const [all, toggle] = useState(false)
+  const done = count === example.work.length
   return (
-    <>
-      <section className={'reasoning is-' + kind}>
-        <div className="spread">
-          <h2>
-            {
-              {
-                flow: '把过程连起来',
-                cycle: '一轮怎样接到下一轮',
-                compare: '放在一起看差别',
-                trace: '跟着状态走一遍',
-              }[kind]
-            }
-          </h2>
-          <button className="link-quiet" aria-pressed={all} onClick={() => read(!all)}>
-            <List size={15} />
-            {all ? '分步看' : '连起来读'}
-          </button>
-        </div>
-        <div className="logic-nodes" ref={rail}>
-          {steps.map((s, i) => (
-            <div className="logic-link" key={i}>
-              <button onClick={() => focus(i)} aria-pressed={at === i && !all}>
-                <b>
-                  <i>{pad(i + 1)}</i>
-                  <span>
-                    <Prose text={s.title} terms={false} />
-                  </span>
-                </b>
-                <span>
-                  <Prose text={s.mark} terms={false} />
-                </span>
-              </button>
-              {i < steps.length - 1 ? (
-                kind === 'compare' ? (
-                  <ArrowRightLeft size={17} />
-                ) : (
-                  <ArrowRight size={18} />
-                )
-              ) : kind === 'cycle' ? (
-                <RotateCcw size={20} />
-              ) : null}
-            </div>
-          ))}
-        </div>
-        {all ? (
-          <ol className="read-all">
-            {steps.map((s, i) => (
-              <li key={i}>
-                <h3>
-                  {pad(i + 1)} · <Prose text={s.title} terms={false} />
-                </h3>
-                <p>
-                  <Prose text={s.body} />
-                </p>
-                <p className="explain-why">
-                  <Prose text={s.why} />
-                </p>
-                <Cite entry={s} />
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <div className="logic-detail" key={at}>
-            <div className="logic-prose">
-              <h3>
-                <i>{at + 1}</i>
-                <span>
-                  <Prose text={step.title} terms={false} />
-                </span>
-              </h3>
-              <p>
-                <Prose text={step.body} />
-              </p>
-              <div className="explain-why">
-                <LucideLightbulb size={17} />
-                <p>
-                  <Prose text={step.why} />
-                </p>
-              </div>
-              <Cite entry={step} />
-            </div>
-            <SourceImage n={step.page} caption={step.page === figure.page ? figure.caption : undefined} />
-          </div>
-        )}
+    <section className="worked-story">
+      <h2>
+        <Telescope size={20} /> 自己算一遍
+      </h2>
+      <Prose text={example.given} />
+      <div className="work-walk">
+        <button className="link-quiet" disabled={all || !count} onClick={() => reveal(count - 1)}>
+          <ChevronLeft size={14} />
+          退一步
+        </button>
+        <span>
+          {all ? example.work.length : count} / {example.work.length}
+        </span>
+        <button className="link-btn" aria-pressed={all} onClick={() => toggle(!all)}>
+          {all ? '分步演算' : '展开全部'}
+        </button>
         {!all && (
-          <div className="logic-move">
-            <button className="link-quiet" disabled={at === 0} onClick={() => focus(at - 1)}>
-              <ChevronLeft size={15} />
-              上一步
-            </button>
-            <span>
-              {at + 1} / {steps.length}
-            </span>
-            {at === steps.length - 1 ? (
-              <button className="link-btn" onClick={() => focus(0)}>
-                <RotateCcw size={14} />
-                再走一遍
-              </button>
-            ) : (
-              <button className="link-btn" onClick={() => focus(at + 1)}>
-                下一步
-                <ChevronRight size={15} />
-              </button>
-            )}
-          </div>
+          <button className="primary-btn" onClick={() => reveal(done ? 0 : count + 1)}>
+            {done ? '从头算' : count ? '揭晓下一步' : '揭晓第一步'}
+            {done ? <RotateCcw size={15} /> : <ChevronRight size={15} />}
+          </button>
         )}
-        {unit.tables?.map((table, k) => (
-          <section className="lesson-table" key={k}>
-            <h3>
-              <Prose text={table.title} terms={false} />
-            </h3>
-            <div tabIndex={0} role="region" aria-label={table.title}>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">步骤</th>
-                    {table.columns.map((c, i) => (
-                      <th key={i} scope="col">
-                        <Prose text={c} terms={false} />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {table.rows.map(({ step: idx, cells }, i) => (
-                    <tr key={i} className={!all && idx === at + 1 ? 'selected' : ''}>
-                      <th scope="row">
-                        <button
-                          title={'回看：' + steps[idx - 1].title}
-                          aria-label={'回看第 ' + idx + ' 步 · ' + cells[0]}
-                          onClick={() => {
-                            focus(idx - 1)
-                            rail.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-                          }}
-                        >
-                          {pad(idx)}
-                        </button>
-                      </th>
-                      {cells.map((s, j) => (
-                        <td key={j}>
-                          <Prose text={s} terms={false} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      </div>
+      <ol>
+        {example.work.map((s, i) => (
+          <li key={i} hidden={!all && i !== count - 1}>
+            <i>{pad(i + 1)}</i>
+            <div>
+              <Prose text={boardText(s)} />
             </div>
-          </section>
+          </li>
         ))}
-      </section>
-      {(all || step.page !== figure.page) && (
-        <div className="figure-note">
-          <SourceImage n={figure.page} caption={figure.caption} />
+      </ol>
+      {(done || all) && (
+        <div className="work-result">
+          <Check size={17} />
+          <div>
+            <Prose text={example.result} />
+          </div>
         </div>
       )}
-    </>
+    </section>
   )
 }
 
-export function StudioLesson({ unit }: { unit: Article }) {
+function Reasoning({ unit }: { unit: Article }) {
+  const { go, place } = useRoom()
+  const at = (place.step || 1) - 1
+  const [view, read] = useState<'steps' | 'example' | 'all'>('steps')
+  const all = view === 'all'
+  const [menu, show] = useState(false)
+  const [basics, prepare] = useState(false)
+  const rail = useRef<HTMLDivElement>(null)
+  const { steps, figure } = unit,
+    step = steps[at]
+  const screen = unit.screens?.find((s) => s.step === at + 1)
+  const cue = screen?.cue || joinStep(unit, at)
+  const facts = useMemo(() => lessonNumbers(unit), [unit])
+  const focus = (i: number) => {
+    show(false)
+    read('steps')
+    if (i !== at) go({ ...place, step: i ? i + 1 : undefined }, undefined, true)
+    if (rail.current && rail.current.getBoundingClientRect().top < 0)
+      rail.current.scrollIntoView({ block: 'start' })
+  }
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        view !== 'steps' ||
+        document.querySelector('dialog[open]') ||
+        !(e.target instanceof HTMLElement) ||
+        e.target.closest('input,select,textarea,[contenteditable=true],.drawer') ||
+        !['ArrowRight', 'ArrowLeft'].includes(e.key)
+      )
+        return
+      e.preventDefault()
+      const next = at + (e.key === 'ArrowRight' ? 1 : -1)
+      if (next >= 0 && next < steps.length) focus(next)
+    }
+    window.addEventListener('keydown', keys, true)
+    return () => window.removeEventListener('keydown', keys, true)
+  })
+  return (
+    <section className="reasoning">
+      <div className="play-tabs">
+        <button aria-pressed={view === 'steps'} onClick={() => read('steps')}>
+          <Presentation size={16} />
+          分步演示
+        </button>
+        <button aria-pressed={view === 'example'} onClick={() => read('example')}>
+          <Telescope size={16} />
+          跟做例题
+        </button>
+        <button aria-pressed={all} onClick={() => read(all ? 'steps' : 'all')}>
+          <List size={16} />
+          连起来读
+        </button>
+        <button className="prior-switch" aria-expanded={basics} onClick={() => prepare(!basics)}>
+          <BookOpen size={16} />
+          预备知识
+        </button>
+      </div>
+      {(basics || all) && (
+        <div className="opening-bridge">
+          <Prose text={unit.bridge} />
+        </div>
+      )}
+      {view !== 'example' && (
+        <>
+          {all ? (
+            <ol className="read-all">
+              {steps.map((s, i) => {
+                const bridge = unit.thread?.joins.find((j) => j.step === i + 1)?.text
+                const pair = !unit.thread && constraint(unit, i, facts)
+                return (
+                  <li key={i}>
+                    <h3>
+                      {pad(i + 1)} · <Prose text={s.title} terms={false} />
+                    </h3>
+                    {bridge && (
+                      <div className="screen-cue">
+                        <Prose text={bridge} />
+                      </div>
+                    )}
+                    {pair && (
+                      <div className="screen-cue">
+                        <Prose text={pair.question + pair.reason} />
+                      </div>
+                    )}
+                    <p>
+                      <Prose text={boardText(s.body)} />
+                    </p>
+                    <p className="explain-why">
+                      <Prose text={s.why} />
+                    </p>
+                    <Cite entry={s} />
+                    <button className="link-btn" onClick={() => focus(i)}>
+                      演示这一步 <ArrowRight size={15} />
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
+          ) : (
+            <div className="lesson-stage" ref={rail}>
+              <div className="step-toolbar">
+                <button
+                  className="step-index"
+                  onClick={() => show(!menu)}
+                  aria-expanded={menu}
+                  title="选择推导步骤"
+                  aria-label={'步骤目录，当前第 ' + (at + 1) + ' 步'}
+                >
+                  <List size={15} /> {pad(at + 1)} <span>/ {pad(steps.length)}</span>
+                </button>
+                <h2 aria-live="polite">
+                  <Prose text={step.title} terms={false} />
+                </h2>
+                <div className="step-buttons">
+                  <button
+                    className="icon-btn"
+                    aria-label="上一步"
+                    title="上一步（←）"
+                    disabled={at === 0}
+                    onClick={() => focus(at - 1)}
+                  >
+                    <ChevronLeft size={17} />
+                  </button>
+                  {at === steps.length - 1 ? (
+                    <button className="next-step" onClick={() => focus(0)}>
+                      <RotateCcw size={15} />
+                      再走一遍
+                    </button>
+                  ) : (
+                    <button className="next-step" onClick={() => focus(at + 1)} title="下一步（→）">
+                      下一步 <ChevronRight size={16} />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="step-track">
+                {steps.map((s, i) => (
+                  <button
+                    key={i}
+                    aria-label={'第 ' + (i + 1) + ' 步：' + s.title}
+                    title={pad(i + 1) + ' · ' + s.title}
+                    aria-current={at === i ? 'step' : undefined}
+                    className={i < at ? 'played' : ''}
+                    onClick={() => focus(i)}
+                  />
+                ))}
+              </div>
+              {menu && (
+                <div className="board-index">
+                  {steps.map((s, i) => (
+                    <button key={i} onClick={() => focus(i)} aria-pressed={i === at}>
+                      <b>{pad(i + 1)}</b>
+                      <span>
+                        <Prose text={s.title} terms={false} />
+                      </span>
+                      <small>P{s.page}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {cue && (
+                <div className="screen-cue">
+                  <Prose text={cue} />
+                </div>
+              )}
+              <div className="screen-content" data-layout={screen?.layout} data-tone={screen?.tone}>
+                <Blackboard at={at} unit={unit} jump={focus} />
+                <div className="logic-detail" key={at}>
+                  <div className="logic-prose">
+                    <div className="key-state">
+                      <LucideLightbulb size={17} />
+                      <strong>
+                        <Prose text={step.mark} />
+                      </strong>
+                    </div>
+                    <div className="step-body">
+                      <Prose text={boardText(step.body)} />
+                    </div>
+                    <div className="explain-why">
+                      <div>
+                        <Prose text={step.why} />
+                      </div>
+                    </div>
+                    <Cite entry={step} />
+                  </div>
+                  <SourceImage
+                    n={step.page}
+                    caption={step.page === figure.page ? figure.caption : undefined}
+                  />
+                </div>
+              </div>
+              <div className="board-continue">
+                {at > 0 && (
+                  <button className="link-quiet" onClick={() => focus(at - 1)}>
+                    <ChevronLeft size={15} />
+                    回看上一步
+                  </button>
+                )}
+                {at + 1 < steps.length ? (
+                  <button className="link-btn" onClick={() => focus(at + 1)}>
+                    <Prose text={nextQuestion(unit, at + 1)} terms={false} /> <ArrowRight size={15} />
+                  </button>
+                ) : (
+                  <button
+                    className="link-btn"
+                    onClick={() => {
+                      read('example')
+                      rail.current?.closest('.reasoning')?.scrollIntoView({ block: 'start' })
+                    }}
+                  >
+                    试一遍完整例题 <ArrowRight size={15} />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {unit.tables
+            ?.filter((t) => all || t.rows.some((r) => r.step === at + 1))
+            .map((table, k) => (
+              <section className="lesson-table" key={k}>
+                <h3>
+                  <Prose text={table.title} terms={false} />
+                </h3>
+                <div tabIndex={0} role="region" aria-label={table.title}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">步骤</th>
+                        {table.columns.map((c, i) => (
+                          <th key={i} scope="col">
+                            <Prose text={c} terms={false} />
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {table.rows.map(({ step: idx, cells }, i) => (
+                        <tr key={i} className={!all && idx === at + 1 ? 'selected' : ''}>
+                          <th scope="row">
+                            <button
+                              title={'回看：' + steps[idx - 1].title}
+                              aria-label={'回看第 ' + idx + ' 步 · ' + cells[0]}
+                              onClick={(e) => {
+                                focus(idx - 1)
+                                e.currentTarget.closest('.reasoning')?.scrollIntoView({ block: 'start' })
+                              }}
+                            >
+                              {pad(idx)}
+                            </button>
+                          </th>
+                          {cells.map((s, j) => (
+                            <td key={j}>
+                              <Prose text={s} terms={false} />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            ))}
+          {all && (
+            <div className="figure-note">
+              <SourceImage n={figure.page} caption={figure.caption} />
+            </div>
+          )}
+        </>
+      )}
+      <div hidden={view === 'steps'}>
+        <Example unit={unit} />
+      </div>
+    </section>
+  )
+}
+
+export function StudioLesson({ unit, preview = false }: { unit: Article; preview?: boolean }) {
   const { deck, go, selectTerm, ask, config, terms } = useRoom()
   const uncited = unit.pages.filter((p) => !unit.cited.includes(p))
   return (
@@ -285,46 +451,19 @@ export function StudioLesson({ unit }: { unit: Article }) {
       <p className="opening-question">
         <Prose text={unit.question} />
       </p>
-      <p className="opening-bridge">
-        <Prose text={unit.bridge} />
-      </p>
+      <Reasoning unit={unit} />
       <div className="lesson-chips">
         {unit.terms.map((t) => (
           <button key={t.name} title={t.meaning} onClick={() => selectTerm(t.name)}>
-            {t.name}
+            <Inline text={t.name} />
             {t.basis === 'inferred' && <small>补充</small>}
           </button>
         ))}
       </div>
-      <Reasoning unit={unit} />
-      <section className="worked-story">
-        <h2>
-          <Telescope size={20} /> 换个例子，自己走一遍
-        </h2>
-        <p>
-          <Prose text={unit.example.given} />
-        </p>
-        <ol>
-          {unit.example.work.map((s, i) => (
-            <li key={i}>
-              <i>{pad(i + 1)}</i>
-              <p>
-                <Prose text={s} />
-              </p>
-            </li>
-          ))}
-        </ol>
-        <div className="work-result">
-          <Check size={17} />
-          <p>
-            <Prose text={unit.example.result} />
-          </p>
-        </div>
-      </section>
       <section className="lesson-moral">
-        <h2>现在应该记住什么？</h2>
+        <h2>回到开头的问题</h2>
         <p>
-          <Prose text={unit.takeaway} />
+          <Prose text={conclusion(unit)} />
         </p>
         <p className="avoid">
           <CircleAlert size={17} />
@@ -340,7 +479,7 @@ export function StudioLesson({ unit }: { unit: Article }) {
         {unit.terms.map((t) => (
           <div key={t.name}>
             <button className="link-btn" onClick={() => selectTerm(t.name)}>
-              {t.name} {t.en} <ChevronRight size={15} />
+              <Inline text={t.name} /> <Inline text={t.en} /> <ChevronRight size={15} />
             </button>
             <small>
               {t.basis === 'named' ? '原页有名称' : '根据上下文补充'}
@@ -357,9 +496,10 @@ export function StudioLesson({ unit }: { unit: Article }) {
           </div>
         ))}
       </details>
-      <details className="coverage-detail" open={!!unit.doubts.length}>
+      <details className="coverage-detail">
         <summary>
           对照原稿 · {unit.cited.length} 页有直接引证
+          {unit.doubts.length ? ' · ' + unit.doubts.length + ' 处待核' : ''}
           {uncited.length ? '，' + uncited.length + ' 页可回看' : ''}
         </summary>
         <p>
@@ -367,7 +507,7 @@ export function StudioLesson({ unit }: { unit: Article }) {
         </p>
         {unit.doubts.map((q, i) => (
           <p className="warn" key={i}>
-            P{q.page} · {q.reason}
+            P{q.page} · <Prose text={q.reason} />
           </p>
         ))}
         <div>
@@ -382,19 +522,22 @@ export function StudioLesson({ unit }: { unit: Article }) {
           ))}
         </div>
       </details>
-      {!reader && (
-        <button
-          className="link-btn ask-article"
-          onClick={() =>
-            ask(
-              (config.enabled ? '请换一个具体例子，从已知条件讲到结论：' : '回顾这一讲的推理与例子：') +
-                unit.question,
-            )
-          }
-        >
-          <MessagesSquare size={16} />
-          {config.enabled ? '请助教换个例子讲' : '回顾这一讲的推理与例子'}
-        </button>
+      {!reader && !preview && (
+        <div className="model-action">
+          <button
+            className="link-btn ask-article"
+            onClick={() =>
+              ask(
+                (config.enabled ? '请换一个具体例子，从已知条件讲到结论：' : '回顾这一讲的推理与例子：') +
+                  unit.question,
+              )
+            }
+          >
+            <MessagesSquare size={16} />
+            {config.enabled ? '请助教换个例子讲' : '回顾这一讲的推理与例子'}
+          </button>
+          {config.enabled && <ModelSwitch />}
+        </div>
       )}
     </article>
   )
@@ -472,7 +615,19 @@ function reviewText(p: Segment) {
       : p.flag === 'split'
         ? '分段机译，核对语序'
         : '译文待核'
-  return [language, p.broken && '原文缺字', p.ocr && '图片识字'].filter(Boolean).join(' · ')
+  return [
+    p.mathMissing
+      ? '译文的公式与原稿对不上，以原句为准'
+      : p.reflow
+        ? '已拼回跨行公式，旧译待核'
+        : p.repaired
+          ? '英文连字已修正，旧译待核'
+          : language,
+    !p.repaired && p.broken && '原文缺字',
+    p.ocr && '图片识字',
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 function retained(p: Segment) {
@@ -585,9 +740,14 @@ export function ParallelView() {
           待核
         </button>
         {!reader && deck.translation?.total === deck.count && (
-          <a title="下载双语 PDF" aria-label="下载双语 PDF" download href={'/api/' + root + '/parallel.pdf'}>
+          <ServiceDownload
+            title="下载双语 PDF"
+            aria-label="下载双语 PDF"
+            download={deck.title + ' · 中英对照.pdf'}
+            href={'/api/' + root + '/parallel.pdf'}
+          >
             <Download size={16} /> PDF
-          </a>
+          </ServiceDownload>
         )}
       </div>
       {scope && (
@@ -631,60 +791,131 @@ export function ParallelView() {
           ) : (
             <>
               {row.noText && <p className="warn">这页没有生成可用的中文。请对照原图核读识字、公式或图表。</p>}
-              {groupSegments(row.parts, source && both && !lower && !row.noText).map((p, i) => {
-                if (Array.isArray(p)) {
+              {regions(row.parts, row.mathBlocks).map(({ parts, box }, group) => {
+                if (box !== undefined) {
+                  const label = parts.map((s) => s.en).join('\n')
+                  const hit =
+                    (!!lower || !!scope) &&
+                    parts.some(
+                      (s) =>
+                        includesText(s, lower) &&
+                        (!scope ||
+                          (scope === 'translation' && s.flag) ||
+                          (scope === 'source' && (needsSource(s) || row.noText)) ||
+                          (scope === 'all' && (s.flag || needsSource(s) || row.noText))),
+                    )
+                  if (!box && !hit)
+                    return (
+                      <details key={group} className="parallel-originals">
+                        <summary>页脚与页码</summary>
+                        <p>{label}</p>
+                      </details>
+                    )
                   return (
-                    <details key={page.n + ':' + i} className="parallel-originals">
-                      <summary>原稿中的公式与标记 · {p.length} 段</summary>
-                      {p.map((item, j) => (
-                        <p key={j} lang="en">
-                          {item.en}
-                        </p>
-                      ))}
-                    </details>
+                    <div key={group} className={'parallel-part parallel-equation' + (hit ? ' match' : '')}>
+                      {box && <Clip did={deck.id} page={page} label={label} box={box} />}
+                      {hit && (
+                        <details className="parallel-originals" open>
+                          <summary>查看匹配的原始句段</summary>
+                          {parts.map((s, j) => (
+                            <p key={j}>
+                              {s.en}
+                              {s.zh && s.zh !== s.en ? ' · ' + s.zh : ''}
+                            </p>
+                          ))}
+                        </details>
+                      )}
+                    </div>
                   )
                 }
-                const keep = retained(p)
-                const flag = reviewText(p)
-                const relevant =
-                  !scope ||
-                  (scope === 'translation'
-                    ? p.flag
-                    : scope === 'source'
-                      ? needsSource(p) || row.noText
-                      : flag || row.noText)
-                const match = (scope || lower) && relevant && includesText(p, lower)
-                if (keep && !flag && source && !both && !match) return null
-                return (
-                  <div
-                    className={'parallel-part' + (keep ? ' retained' : '') + (match ? ' match' : '')}
-                    key={i}
-                  >
-                    {p.fromPage && (
-                      <button
-                        className="link-quiet"
-                        onClick={() => go({ deck: deck.id, mode: 'parallel', n: p.fromPage! })}
-                      >
-                        接上页 P{p.fromPage}
-                      </button>
-                    )}
-                    {flag && <small>{flag}</small>}
-                    {(both || !p.zh || keep || flag || (lower && match)) && <p lang="en">{p.en}</p>}
-                    {!!p.zh && !keep && (
-                      <p>
-                        <Marked text={p.zh} />
-                      </p>
-                    )}
-                    {p.continues && (
-                      <button
-                        className="link-btn"
-                        onClick={() => go({ deck: deck.id, mode: 'parallel', n: p.continues! })}
-                      >
-                        本句可能未完 · 续看 P{p.continues} <ChevronRight size={13} />
-                      </button>
-                    )}
-                  </div>
-                )
+                return groupSegments(parts, source && both && !lower && !row.noText).map((p, i) => {
+                  if (Array.isArray(p)) {
+                    return (
+                      <details key={page.n + ':' + i} className="parallel-originals">
+                        <summary>原稿中的公式与标记 · {p.length} 段</summary>
+                        {p.map((item, j) => (
+                          <p key={j} lang="en">
+                            {item.en}
+                          </p>
+                        ))}
+                      </details>
+                    )
+                  }
+                  const keep = retained(p)
+                  const flag = reviewText(p)
+                  const relevant =
+                    !scope ||
+                    (scope === 'translation'
+                      ? p.flag
+                      : scope === 'source'
+                        ? needsSource(p) || row.noText
+                        : flag || row.noText)
+                  const match = (scope || lower) && relevant && includesText(p, lower)
+                  if (
+                    keep &&
+                    !flag &&
+                    source &&
+                    !both &&
+                    !match &&
+                    !p.mathRuns?.length &&
+                    !/[$\\=∑√±∫Ωθ↔≤×>]/.test(p.en)
+                  )
+                    return null
+                  return (
+                    <div
+                      className={'parallel-part' + (keep ? ' retained' : '') + (match ? ' match' : '')}
+                      key={i}
+                    >
+                      {p.fromPage && (
+                        <button
+                          className="link-quiet"
+                          onClick={() => go({ deck: deck.id, mode: 'parallel', n: p.fromPage! })}
+                        >
+                          接上页 P{p.fromPage}
+                        </button>
+                      )}
+                      {flag && <small>{flag}</small>}
+                      {(both || !p.zh || keep || flag || (lower && match)) && (
+                        <p lang="en">
+                          <TextWithMath
+                            did={deck.id}
+                            page={page}
+                            terms={false}
+                            text={p.en}
+                            runs={p.mathRuns}
+                          />
+                        </p>
+                      )}
+                      {!!p.zh &&
+                        !keep &&
+                        (p.mathMissing ? (
+                          <details className="parallel-originals" open={!!(lower && match)}>
+                            <summary>展开待核译文</summary>
+                            <p>
+                              <TextWithMath did={deck.id} page={page} text={p.zh} runs={p.zhRuns} />
+                            </p>
+                          </details>
+                        ) : (
+                          <p>
+                            <TextWithMath
+                              did={deck.id}
+                              page={page}
+                              text={p.zh}
+                              runs={p.zhRuns ?? p.mathRuns}
+                            />
+                          </p>
+                        ))}
+                      {p.continues && (
+                        <button
+                          className="link-btn"
+                          onClick={() => go({ deck: deck.id, mode: 'parallel', n: p.continues! })}
+                        >
+                          本句可能未完 · 续看 P{p.continues} <ChevronRight size={13} />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })
               })}
             </>
           )}

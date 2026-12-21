@@ -21,6 +21,7 @@ log = logging.getLogger(__name__)
 class Job:
     course: str
     personal: bool
+    drafts: list[str] | None = None
     token: str = field(default_factory=store.uid)
     stop: Event = field(default_factory=Event)
     info: dict = field(default_factory=lambda: dict(state="running", label="准备课程文件", done=0, total=0))
@@ -52,7 +53,7 @@ class Exports:
                     job.expiry.cancel()
         self.temp.cleanup()
 
-    def begin(self, cid, personal):
+    def begin(self, cid, personal, drafts=None):
         if not isinstance(personal, bool):
             raise ValueError("请选择是否包含学习记录。")
         with store.database() as db:
@@ -60,7 +61,7 @@ class Exports:
         with self.lock:
             if self.thread and self.thread.is_alive():
                 raise ValueError("本机正在打包，请稍后再试。")
-            job = Job(cid, personal)
+            job = Job(cid, personal, drafts)
             self.jobs[job.token] = job
             self.thread = Thread(target=self._run, args=(job,), daemon=True, name="lens-export")
             self.thread.start()
@@ -74,7 +75,10 @@ class Exports:
                 job.info.update(label=label, done=done, total=total)
 
         try:
-            manifest = lens.write_course(job.course, self.path(job), personal=job.personal, progress=report)
+            kwargs = {"drafts": job.drafts} if job.drafts else {}
+            manifest = lens.write_course(
+                job.course, self.path(job), personal=job.personal, progress=report, **kwargs
+            )
             name = (
                 re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", manifest["course"]["name"])[:64].strip(". ")
                 or "LectureLens"
@@ -124,8 +128,13 @@ async def begin(req):
     body = await req.json()
     if not isinstance(body, dict):
         raise ValueError("导出参数无效。")
+    drafts = body.get("drafts")
+    if drafts is not None and (
+        not isinstance(drafts, list) or not all(isinstance(d, str) for d in drafts) or body.get("personal")
+    ):
+        raise ValueError("草稿预览包不能含个人学习记录。")
     info = await run_in_threadpool(
-        req.app.state.exports.begin, req.path_params["cid"], body.get("personal", False)
+        req.app.state.exports.begin, req.path_params["cid"], body.get("personal", False), drafts
     )
     return JSONResponse(info, status_code=202)
 

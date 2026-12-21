@@ -4,7 +4,10 @@ LectureLens · 本机版
 2. 安装 Python 3.11 或更高版本。Windows 双击「启动学习平台.cmd」；
    macOS / Linux 在解压出的 LectureLens 文件夹内运行 python3 start.py。
    首次启动会联网，将 Python 依赖装进文件夹内独立的 .venv 环境。
-3. 浏览器将打开 http://127.0.0.1:7315/ 。使用期间保留启动窗口；按 Ctrl+C 安全退出。
+3. 浏览器将打开 http://127.0.0.1:7315/?backend 。可直接在本机面板操作。
+   想在网页用同一份资料库？打开 https://icebearhound.github.io/LectureLens/?backend
+   在本机「网页连接」生成一次性连接码，只填到这个网页。授权后它能读写本机课程和笔记。
+   使用期间保留启动窗口；按 Ctrl+C 安全退出。
 4. 在「导入资料」中选择课程和文件。Office 文档需要桌面版 Office 或 LibreOffice，
    也可以先转成 PDF。用「精讲工坊」选择 Codex、API 或 MCP，预览后再开始生成。
    界面已编译，普通启动与 API 调用不需要 Node.js。使用 MCP 需另外安装 Node.js 24。
@@ -17,5 +20,7 @@ LectureLens · 本机版
 再把它放入新版本目录；不要把它、.venv 或模型密钥上传到 GitHub。
 只需要阅读别人发来的 .lens 时，无须启动后端。
 
-更多说明：docs/本机使用.md
+本机英译中：在「本机翻译」选择引擎，主动点击「下载模型」后才下载所选权重。
+让其他助手按屏编写精讲：选择课程，在「Agent 编排」复制配置。先预览草稿，再加入课程。
+更多说明：docs/本机使用.md、docs/Agent编排.md、docs/课程包.md
 项目源码：https://github.com/IcebearHound/LectureLens

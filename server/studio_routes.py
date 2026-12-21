@@ -15,15 +15,30 @@ async def connect(req):
     body = await req.json()
     if body["provider"] == "codex":
         data = await run_in_threadpool(providers.codex_status)
+        if data["ready"]:
+            data["models"] = await run_in_threadpool(providers.codex_models)
+    elif body["provider"] == "api":
+        data = await run_in_threadpool(providers.api_models, body)
     elif body["provider"] == "mcp":
         data = await run_in_threadpool(providers.mcp_request, body)
     else:
-        raise ValueError("请选择 Codex 或 MCP。")
+        raise ValueError("请选择 Codex、API 或 MCP。")
     return JSONResponse(data)
 
 
 def status(req):
     return JSONResponse(studio.history(req.path_params["cid"]))
+
+
+async def offline_models(req):
+    pool = req.app.state.studio.downloads
+    if req.method == "GET":
+        return JSONResponse(await run_in_threadpool(pool.catalog))
+    body = await req.json()
+    if not isinstance(body, dict) or body.get("action") not in ("download", "cancel"):
+        raise ValueError("请选择下载或取消。")
+    task = pool.begin if body["action"] == "download" else pool.stop
+    return JSONResponse(await run_in_threadpool(task, body.get("engine")), status_code=202)
 
 
 async def action(req):
@@ -73,6 +88,7 @@ def export(req):
 
 routes = [
     Route("/api/studio/connect", connect, methods=["POST"]),
+    Route("/api/studio/offline-models", offline_models, methods=["GET", "POST"]),
     Route("/api/course/{cid}/studio", status),
     Route("/api/course/{cid}/studio/{action}", action, methods=["POST"]),
     Route("/api/course/{cid}/translations/{did}", translated),

@@ -6,16 +6,33 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 
+function asText(field) {
+  if (field?.type === 'string' || (Array.isArray(field?.type) && field.type.includes('string'))) return field
+  return [...(field?.anyOf || []), ...(field?.oneOf || [])].find((f) => f.type === 'string')
+}
+function choices(field) {
+  return (field?.enum || (field?.const ? [field.const] : [])).filter((v) => typeof v === 'string')
+}
 function describe(tool) {
   const fields = tool.inputSchema.properties || {}
   const arg = ['prompt', 'input', 'text', 'query', 'question', 'messages'].find(
     (name) => fields[name]?.type === (name === 'messages' ? 'array' : 'string'),
   )
-  const model = fields.model?.type === 'string'
+  const model = asText(fields.model)
+  let effort = ['reasoning_effort', 'reasoningEffort', 'effort'].find((k) => asText(fields[k]))
+  if (
+    !effort &&
+    fields.reasoning?.type === 'object' &&
+    asText(fields.reasoning.properties?.effort) &&
+    !fields.reasoning.required?.some((k) => k !== 'effort')
+  )
+    effort = 'reasoning'
+  const levels =
+    effort && asText(effort === 'reasoning' ? fields.reasoning.properties.effort : fields[effort])
   const required = tool.inputSchema.required ?? []
   if (
     !arg ||
-    required.some((k) => k !== arg && !(model && k === 'model')) ||
+    required.some((k) => k !== arg && !(model && k === 'model') && k !== effort) ||
     tool.annotations?.destructiveHint === true ||
     !/^[a-zA-Z0-9._-]{1,128}$/.test(tool.name)
   )
@@ -24,8 +41,12 @@ function describe(tool) {
     name: tool.name,
     description: (tool.description || '').slice(0, 160),
     arg,
-    model,
+    model: !!model,
+    models: choices(model),
     required: required.includes('model'),
+    effort: effort || '',
+    levels: choices(levels),
+    effortRequired: !!effort && required.includes(effort),
   }
 }
 
@@ -68,7 +89,15 @@ async function run(request) {
         ? request.messages
         : request.messages.map((v) => v.role + ':\n' + v.content).join('\n\n')
     const args = { [tool.arg]: value }
+    if (
+      (request.model && (!tool.model || (tool.models.length && !tool.models.includes(request.model)))) ||
+      (request.effort && (!tool.effort || (tool.levels.length && !tool.levels.includes(request.effort)))) ||
+      (tool.effortRequired && !request.effort)
+    )
+      return { error: 'settings' }
     if (tool.model && request.model) args.model = request.model
+    if (tool.effort && request.effort)
+      args[tool.effort] = tool.effort === 'reasoning' ? { effort: request.effort } : request.effort
     const reply = await client.callTool({ name: tool.name, arguments: args }, undefined, { timeout: 235000 })
     if (reply.isError) return { error: 'refused' }
     const obj = reply.structuredContent

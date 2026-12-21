@@ -1,3 +1,4 @@
+import { Inline } from '../Prose'
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Eye, RotateCcw, Table2 } from 'lucide-react'
 import { Modal } from '../common'
@@ -49,7 +50,7 @@ function NativeTable({ grid, recall }: { grid: Grid; recall?: Recall }) {
           <tr>
             {grid[0].map((value, j) => (
               <th key={j} scope="col" data-lit={col === j || undefined}>
-                {value}
+                <Inline text={value} />
               </th>
             ))}
           </tr>
@@ -60,7 +61,7 @@ function NativeTable({ grid, recall }: { grid: Grid; recall?: Recall }) {
             return (
               <tr key={i}>
                 <th scope="row" data-lit={row === i || undefined}>
-                  {values[0]}
+                  <Inline text={values[0]} />
                 </th>
                 {values.slice(1).map((value, index) => {
                   const j = index + 1
@@ -70,7 +71,7 @@ function NativeTable({ grid, recall }: { grid: Grid; recall?: Recall }) {
                   if (!recall || !pending.has(id))
                     return (
                       <td key={j} className={recall ? 'known' : undefined}>
-                        {value}
+                        <Inline text={value} />
                       </td>
                     )
                   const show = on && recall.revealed
@@ -82,7 +83,9 @@ function NativeTable({ grid, recall }: { grid: Grid; recall?: Recall }) {
                         ref={on ? cursor : null}
                         onClick={() => recall.pick(id)}
                       >
-                        <span style={{ visibility: show ? 'visible' : 'hidden' }}>{value}</span>
+                        <span style={{ visibility: show ? 'visible' : 'hidden' }}>
+                          <Inline text={value} />
+                        </span>
                         {!show && <b aria-hidden="true">{on ? '?' : '·'}</b>}
                       </button>
                     </td>

@@ -1,7 +1,7 @@
-import type { Deck, Quiz, Term } from '../model'
+import type { Deck, Quiz, Term, MathBlock, MathRun } from '../model'
 
 export type Engine = 'api' | 'mcp' | 'codex'
-export type Provider = Engine | 'offline' | 'editor'
+export type Provider = Engine | 'offline' | 'editor' | 'agent'
 export type Topic = 'lessons' | 'translate'
 export type Depth = 'balanced' | 'compact' | 'deep'
 export type Citation = { page: number; quote: string; source: 'text' | 'ocr' | 'figure' }
@@ -13,7 +13,64 @@ export type LessonTerm = Citation & {
   basis: 'named' | 'inferred'
 }
 export type LessonStep = Citation & { title: string; mark: string; body: string; why: string }
+export type BoardNode = { label: string; value: string; detail: string }
+export type Board = {
+  step: number
+  kind: 'flow' | 'compare' | 'cycle' | 'split' | 'trace'
+  title: string
+  focus: number
+  nodes: BoardNode[]
+}
+export type Plot = {
+  step: number
+  kind: 'line' | 'quadratic' | 'scatter'
+  title: string
+  xAxis: string
+  yAxis: string
+  points: { x: number; y: number; label: string }[]
+  insight: string
+}
+export type Screen = {
+  step: number
+  layout: 'stage' | 'side' | 'notes'
+  tone: 'violet' | 'teal' | 'blue' | 'amber'
+  cue: string
+}
+export type Lab = {
+  step: number
+  title: string
+  start: string
+  states: {
+    id: string
+    label: string
+    note: string
+    cells: { name: string; value: string }[]
+    actions: { label: string; to: string }[]
+  }[]
+}
+export type Hotspot = {
+  step: number
+  page: number
+  title: string
+  marks: { label: string; box: [number, number, number, number]; reason: string }[]
+}
+export type Control = { symbol: string; label: string; min: number; max: number; initial: number }
+export type Experiment = {
+  step: number
+  title: string
+  equation: string
+  controls: Control[]
+  axis: string
+  insight: string
+}
 export type Article = {
+  experiments?: Experiment[]
+  thread?: { gist: string; goals: { step: number; text: string }[]; joins: { step: number; text: string }[] }
+  screens?: Screen[]
+  labs?: Lab[]
+  hotspots?: Hotspot[]
+  boards?: Board[]
+  plots?: Plot[]
   id: string
   provider: Provider
   start: number
@@ -41,11 +98,17 @@ export type Translation = {
   pages: {
     n: number
     provider: Provider
+    mathBlocks?: MathBlock[]
     issues: number
     noText: boolean
     mixed?: boolean
     parts: {
       en: string
+      repaired?: boolean
+      reflow?: boolean
+      mathRuns?: MathRun[]
+      zhRuns?: MathRun[]
+      mathMissing?: boolean
       zh?: string
       ocr?: boolean
       broken?: boolean
@@ -71,7 +134,13 @@ export type TaskPreview = {
   unpictured: number[]
   saved?: { id: string; hidden: boolean }
 }
-export type Preview = { token: string; what: Topic; calls: number; provider: Provider } & (
+export type Preview = {
+  token: string
+  what: Topic
+  calls: number
+  provider: Provider
+  engineLabel?: string
+} & (
   | {
       what: 'lessons'
       tasks: TaskPreview[]
@@ -99,6 +168,7 @@ export type JobInfo = {
   id: string
   course: string
   provider: Provider
+  engineLabel?: string
   what: Topic
   message: string
   total: number
@@ -123,8 +193,10 @@ export const engineNames = {
   codex: 'Codex',
   offline: '本机翻译',
   editor: '核读补讲',
+  agent: 'Agent 编排',
 }
-export const origin = (p: Provider) => (p === 'editor' ? '核读补讲' : engineNames[p] + ' · AI 精讲')
+export const origin = (p: Provider) =>
+  p === 'editor' || p === 'agent' ? engineNames[p] : engineNames[p] + ' · AI 精讲'
 export const span = (a: number, b: number) => 'P' + a + (a === b ? '' : '–' + b)
 // A lesson's definitions stay in context until the reader confirms them.
 export function lessonTerm(t: LessonTerm, deck: string, article: string): Term {

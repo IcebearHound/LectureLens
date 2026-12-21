@@ -1,3 +1,5 @@
+import { Inline } from '../Prose'
+import { ExtractedText } from '../PdfText'
 import { PageImage } from '../lens/Media'
 import { reader } from '../lens/portable'
 import { useEffect, useRef, useState } from 'react'
@@ -34,7 +36,7 @@ import { TablePractice, TableShelf } from './Tables'
 import { DiagramButton } from './Diagram'
 import { FlowButton } from './Flow'
 import { ItemButton } from './ItemReader'
-import { type Deck, type Page, type Guide, errorText, imgUrl, readingText, useRoom } from '../model'
+import { type Deck, type Page, type Guide, errorText, imgUrl, useRoom } from '../model'
 import {
   useAtlas,
   pathTo,
@@ -203,7 +205,7 @@ function SourcePreview({ d, p, raw }: Selected & { raw: Page }) {
     </div>
   )
 }
-function SourceText({ raw }: { raw: Page }) {
+function SourceText({ raw, did }: { raw: Page; did: string }) {
   if (!raw.text && !raw.ocr) return null
   return (
     <details className="read-source">
@@ -214,11 +216,13 @@ function SourceText({ raw }: { raw: Page }) {
         <ChevronDown size={15} />
       </summary>
       {raw.passages && <small>已按 PPTX 原段落合并换行、还原公式层级。符号以原图为准。</small>}
-      {raw.text && <pre>{readingText(raw)}</pre>}
+      {raw.text && <ExtractedText page={raw} did={did} />}
       {raw.ocr && (
         <>
           <small>图片识字 · 数学符号请对照原图</small>
-          <pre>{raw.ocr}</pre>
+          <p>
+            <Marked text={raw.ocr} />
+          </p>
         </>
       )}
     </details>
@@ -273,7 +277,7 @@ function GuideLink({ deck, id }: { deck: Deck; id: number }) {
     <button className="atlas-link" onClick={() => go({ deck: deck.id, mode: 'guide', n: id })}>
       <BookOpenCheck size={16} />
       <span>
-        {g.kind === 'extract' ? (g.trail ? '导读' : '重点页') : '精讲'} · {g.title}
+        {g.kind === 'extract' ? (g.trail ? '导读' : '重点页') : '精讲'} · <Inline text={g.title} />
       </span>
       <ArrowRight size={15} />
     </button>
@@ -311,7 +315,7 @@ function References({
           <div className="atlas-tags">
             {names.slice(0, more ? names.length : 9).map((name) => (
               <button key={name} onClick={() => choose(name)}>
-                {name}
+                <Inline text={name} />
               </button>
             ))}
             {names.length > 9 && (
@@ -341,7 +345,7 @@ function References({
             >
               {item.kind === 'exam' ? <Target size={16} /> : <ListChecks size={16} />}
               <span>
-                {item.label} · {item.title}
+                {item.label} · <Inline text={item.title} />
               </span>
               <ArrowRight size={15} />
             </button>
@@ -411,7 +415,9 @@ function ReadAlong({
             <BookOpenCheck size={16} />
             对应精讲 · {span(guide)}
           </span>
-          <h3>{guide.title}</h3>
+          <h3>
+            <Inline text={guide.title} />
+          </h3>
           <p>
             <Marked text={guide.summary} choose={choose} />
           </p>
@@ -446,14 +452,16 @@ function ReadAlong({
               <FileSearch size={16} />
               {raw.text ? '原文摘录' : raw.ocr ? '图片识字 · 请对照原图' : '图示原页'}
             </span>
-            <p>
-              <Marked
-                text={
-                  readingText(raw) || raw.ocr || '没有可靠的文字。可对照前后页，或选中本页使用本机视觉模型。'
-                }
-                choose={choose}
-              />
-            </p>
+            {raw.text ? (
+              <ExtractedText did={d.id} page={raw} choose={choose} />
+            ) : (
+              <p>
+                <Marked
+                  text={raw.ocr || '没有可靠的文字。可对照前后页，或选中本页使用本机视觉模型。'}
+                  choose={choose}
+                />
+              </p>
+            )}
           </div>
         ))}
     </div>
@@ -598,7 +606,11 @@ function AtlasContent({ data }: { data: Atlas }) {
               <div>
                 <span className={'page-badge band-' + band(p)}>{data.roles[p.role]}</span>
                 <span>{data.priorities[p.priority]}</span>
-                {s.title !== p.label && <span title={s.title}>{s.title}</span>}
+                {s.title !== p.label && (
+                  <span title={s.title}>
+                    <Inline text={s.title} />
+                  </span>
+                )}
               </div>
               <div className="page-numbers">
                 <button
@@ -637,7 +649,9 @@ function AtlasContent({ data }: { data: Atlas }) {
                 </button>
               </div>
             </div>
-            <h1>{p.label || s.title}</h1>
+            <h1>
+              <Inline text={p.label || s.title} />
+            </h1>
             <div className="atlas-split">
               <div className="atlas-side">
                 <SourcePreview {...selected} raw={raw} />
@@ -645,7 +659,7 @@ function AtlasContent({ data }: { data: Atlas }) {
                   <Reason data={data} p={p} />
                   <TableShelf key={'table:' + pageKey} page={raw} did={d.id} />
                   <FormulaShelf key={pageKey} did={d.id} page={raw} atlas />
-                  <SourceText raw={raw} />
+                  <SourceText raw={raw} did={d.id} />
                 </div>
                 {!reader && (
                   <div className="atlas-actions">

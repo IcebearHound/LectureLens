@@ -1,14 +1,69 @@
-import { useState } from 'react'
-import { CheckCircle2, Cpu, LoaderCircle, Cable, KeyRound, TerminalSquare } from 'lucide-react'
-import { api, errorText, type ModelConfig } from '../model'
+import { useId, useState } from 'react'
+import {
+  SlidersHorizontal,
+  CheckCircle2,
+  Cpu,
+  LoaderCircle,
+  Cable,
+  KeyRound,
+  TerminalSquare,
+} from 'lucide-react'
+import { Modal } from '../common'
+import { api, errorText, useRoom, type ModelConfig } from '../model'
 import type { Engine } from './types'
 
-type Tool = { name: string; description: string; model: boolean; required: boolean; arg: string }
+type Tool = NonNullable<ModelConfig['capabilities']> & {
+  name: string
+  description: string
+  model: boolean
+  required: boolean
+  arg: string
+}
 type Props = { value: ModelConfig; change: (v: ModelConfig) => void; onCodex?: (v: ModelConfig) => void }
+const labels: Record<string, string> = {
+  none: '关闭',
+  minimal: '极简',
+  low: '低',
+  medium: '中',
+  high: '高',
+  xhigh: '很高',
+  max: '最高',
+  ultra: '超高',
+}
+function capability(tool?: Tool) {
+  if (!tool) return
+  const { model, models, effort, levels, effortRequired } = tool
+  return { model, models, effort, levels, effortRequired }
+}
+export function modelLabel(v: ModelConfig) {
+  const name =
+    v.provider === 'codex'
+      ? 'Codex · ' + (v.codexModel || '默认模型')
+      : v.provider === 'mcp'
+        ? [v.name, v.mcpModel].filter(Boolean).join(' · ')
+        : v.name
+  const level = v.reasoningEffort
+  return v.enabled ? name + (level ? ' · ' + (labels[level] || level) + '推理' : '') : '选择模型'
+}
+
 export function validateConnection(value: ModelConfig) {
   if (!value.enabled) throw Error('请先连接 Codex 或设置 API、MCP。')
   if (value.budget !== null && (!Number.isSafeInteger(value.budget) || value.budget < 0))
     throw Error('每日上限请填写非负整数，或留空。')
+  if (value.provider === 'mcp') {
+    const cap = value.capabilities
+    if (cap?.effortRequired && !value.reasoningEffort) throw Error('该 MCP 工具必须指定推理等级。')
+    if (value.reasoningEffort && cap && !cap.effort) throw Error('这个 MCP 工具不接收推理等级。')
+    if (cap?.models.length && value.mcpModel && !cap.models.includes(value.mcpModel))
+      throw Error('请选择该 MCP 工具支持的模型。')
+  }
+  if (value.temperature !== undefined && !(value.temperature >= 0 && value.temperature <= 2))
+    throw Error('温度范围是 0 到 2。')
+  if (
+    value.maxCompletionTokens !== undefined &&
+    !(Number.isSafeInteger(value.maxCompletionTokens) && value.maxCompletionTokens > 0)
+  )
+    throw Error('输出上限请输入正整数。')
   if (value.provider === 'codex') {
     if (value.name !== 'Codex') throw Error('请先点击连接 Codex。')
     return
@@ -39,6 +94,25 @@ export function Connection({ value, change, onCodex }: Props) {
   const [warning, report] = useState('')
   const [tools, list] = useState<Tool[]>()
   const kind = value.provider || 'api'
+  const modelsId = useId()
+  const [models, showModels] = useState<string[]>([])
+  const cap = kind === 'mcp' ? value.capabilities : undefined
+  const current = value.codexModels?.find((m) => m.name === value.codexModel)
+  const supported = kind === 'codex' ? current?.levels : cap?.levels
+  const levels = supported?.length ? supported : Object.keys(labels)
+  function selectTool(tool?: Tool) {
+    const same = !!tool && value.name === tool.name
+    patch({
+      name: tool?.name || '',
+      mcpRequired: tool?.required,
+      capabilities: capability(tool),
+      mcpModel: tool?.model && same ? value.mcpModel : '',
+      reasoningEffort:
+        tool?.effort && same && (!tool.levels.length || tool.levels.includes(value.reasoningEffort || ''))
+          ? value.reasoningEffort
+          : '',
+    })
+  }
   const patch = (fields: Partial<ModelConfig>) => {
     report('')
     change({ ...value, ...fields, enabled: true })
@@ -46,8 +120,13 @@ export function Connection({ value, change, onCodex }: Props) {
   const choose = (provider: Engine) => {
     if (kind === provider && value.enabled) return
     list(undefined)
+    showModels([])
     patch({
       provider,
+      capabilities: kind === provider ? value.capabilities : undefined,
+      reasoningEffort: kind === provider ? value.reasoningEffort : '',
+      maxCompletionTokens: kind === provider ? value.maxCompletionTokens : undefined,
+      temperature: kind === provider ? value.temperature : undefined,
       key: '',
       url: kind === provider ? value.url : '',
       name: kind === provider && provider !== 'codex' ? value.name : '',
@@ -59,11 +138,17 @@ export function Connection({ value, change, onCodex }: Props) {
     report('')
     setBusy('codex')
     try {
-      const r = await api<{ ready: boolean; reason: string }>('studio/connect', { provider: 'codex' })
+      const r = await api<{ ready: boolean; reason: string; models?: ModelConfig['codexModels'] }>(
+        'studio/connect',
+        { provider: 'codex' },
+      )
       if (!r.ready) throw Error(r.reason)
       const v: ModelConfig = {
         provider: 'codex',
         name: 'Codex',
+        codexModels: r.models,
+        codexModel: value.codexModel,
+        reasoningEffort: kind === 'codex' ? value.reasoningEffort : '',
         enabled: true,
         url: '',
         key: '',
@@ -77,11 +162,35 @@ export function Connection({ value, change, onCodex }: Props) {
       setBusy('')
     }
   }
+  const apiModels = async () => {
+    setBusy('api')
+    report('')
+    try {
+      validateConnection({ ...value, name: 'catalog' })
+      const r = await api<{ models: { name: string }[] }>('studio/connect', {
+        provider: 'api',
+        url: value.url,
+        key: value.key,
+      })
+      if (!r.models.length) throw Error('未列出模型，请手动填写。')
+      showModels(r.models.map((m) => m.name))
+    } catch (e) {
+      report(errorText(e))
+    } finally {
+      setBusy('')
+    }
+  }
   const discover = async () => {
     setBusy('mcp')
     report('')
     try {
-      validateConnection({ ...value, enabled: true, name: 'probe', mcpRequired: false })
+      validateConnection({
+        ...value,
+        enabled: true,
+        name: 'probe',
+        mcpRequired: false,
+        capabilities: undefined,
+      })
       const r = await api<{ tools: Tool[] }>('studio/connect', {
         provider: 'mcp',
         url: value.url,
@@ -92,10 +201,9 @@ export function Connection({ value, change, onCodex }: Props) {
           '没有兼容的文本生成工具。请选择提供 prompt、input、text、question、query 或 messages 参数的服务。',
         )
       list(r.tools)
-      patch({
-        name: r.tools.length === 1 ? r.tools[0].name : '',
-        mcpRequired: r.tools.length === 1 && r.tools[0].required,
-      })
+      selectTool(
+        r.tools.find((v) => v.name === value.name) || (r.tools.length === 1 ? r.tools[0] : undefined),
+      )
     } catch (e) {
       report(errorText(e))
     } finally {
@@ -158,7 +266,14 @@ export function Connection({ value, change, onCodex }: Props) {
               placeholder={kind === 'mcp' ? 'http://127.0.0.1:8000/mcp' : 'https://你的服务地址/v1'}
               onChange={(e) => {
                 list(undefined)
-                patch({ url: e.target.value, key: '', ...(kind === 'mcp' ? { name: '' } : {}) })
+                showModels([])
+                patch({
+                  url: e.target.value,
+                  key: '',
+                  ...(kind === 'mcp'
+                    ? { name: '', capabilities: undefined, mcpModel: '', reasoningEffort: '' }
+                    : {}),
+                })
               }}
             />
           </label>
@@ -179,18 +294,41 @@ export function Connection({ value, change, onCodex }: Props) {
                 <input
                   required
                   autoComplete="off"
+                  list={modelsId}
                   placeholder="服务中可用的模型 ID"
                   value={value.name}
                   onChange={(e) => patch({ name: e.target.value })}
                 />
               </label>
               <p className="subtle">
-                兼容 Chat Completions。
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={apiModels}
+                  disabled={!value.url.trim() || !!busy}
+                >
+                  {busy === 'api' ? '读取中…' : '读取模型列表'}
+                </button>
+                {models.length > 0 && (
+                  <select
+                    aria-label="可用模型"
+                    value={value.name}
+                    onChange={(e) => patch({ name: e.target.value })}
+                  >
+                    <option value="">选择模型</option>
+                    {models.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                )}
                 <br />
                 <button
                   type="button"
                   className="link-btn"
-                  onClick={() => patch({ url: 'http://127.0.0.1:11434/v1', key: '' })}
+                  onClick={() => {
+                    showModels([])
+                    patch({ url: 'http://127.0.0.1:11434/v1', key: '' })
+                  }}
                 >
                   填入本机 Ollama 地址
                 </button>
@@ -207,13 +345,7 @@ export function Connection({ value, change, onCodex }: Props) {
                   <select
                     required
                     value={value.name}
-                    onChange={(e) =>
-                      patch({
-                        name: e.target.value,
-                        mcpModel: '',
-                        mcpRequired: tools.find((t) => t.name === e.target.value)?.required,
-                      })
-                    }
+                    onChange={(e) => selectTool(tools.find((t) => t.name === e.target.value))}
                   >
                     <option value="">选择工具</option>
                     {tools.map((t) => (
@@ -227,10 +359,11 @@ export function Connection({ value, change, onCodex }: Props) {
                 <p>{value.name}</p>
               ) : null}
               {tool?.description && <p className="subtle span-all">{tool.description}</p>}
-              {(tool?.model || (!tools && value.name)) && (
+              {(cap?.model || (!cap && !tools && value.name)) && (
                 <label className="span-all">
                   模型名称{value.mcpRequired ? '（必填）' : '（可选）'}
                   <input
+                    list={modelsId}
                     value={value.mcpModel || ''}
                     required={value.mcpRequired}
                     onChange={(e) => patch({ mcpModel: e.target.value })}
@@ -241,6 +374,109 @@ export function Connection({ value, change, onCodex }: Props) {
                 只选择你信任的文本生成工具。连接只列工具；生成时向所选工具发送文字，不附图片。
               </p>
             </>
+          )}
+        </fieldset>
+      )}
+      {value.enabled && (
+        <fieldset disabled={!!busy} className="connection-grid generation-options">
+          <datalist id={modelsId}>
+            {(kind === 'codex'
+              ? value.codexModels?.map((m) => m.name)
+              : kind === 'mcp'
+                ? cap?.models
+                : models
+            )?.map((id) => (
+              <option value={id} key={id} />
+            ))}
+          </datalist>
+          {kind === 'codex' && (
+            <label>
+              Codex 模型
+              <input
+                list={modelsId}
+                aria-label="Codex 模型"
+                autoComplete="off"
+                placeholder="默认模型 · 可填模型 ID"
+                value={value.codexModel || ''}
+                onChange={(e) => {
+                  const selected = value.codexModels?.find((m) => m.name === e.target.value)
+                  patch({
+                    codexModel: e.target.value,
+                    ...(selected?.levels.length &&
+                    value.reasoningEffort &&
+                    !selected.levels.includes(value.reasoningEffort)
+                      ? { reasoningEffort: '' }
+                      : {}),
+                  })
+                }}
+              />
+            </label>
+          )}
+          {kind === 'mcp' && cap && !cap.model && <p className="subtle">模型由该工具固定。</p>}
+          {kind === 'mcp' && cap && !cap.effort ? (
+            <p className="subtle">该工具不接受推理等级，沿用工具配置。</p>
+          ) : (
+            (kind !== 'mcp' || value.name) && (
+              <label>
+                推理等级{cap?.effortRequired ? '（必填）' : ''}
+                <select
+                  aria-label="推理等级"
+                  value={value.reasoningEffort || ''}
+                  onChange={(e) => patch({ reasoningEffort: e.target.value })}
+                >
+                  <option value="">
+                    {cap?.effortRequired
+                      ? '请选择'
+                      : '服务默认' + (current?.default ? ' · ' + current.default : '')}
+                  </option>
+                  {levels.map((k) => (
+                    <option key={k} value={k}>
+                      {labels[k] ? labels[k] + ' · ' + k : k}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )
+          )}
+          {kind === 'api' && (
+            <details className="generation-extra">
+              <summary>更多生成参数</summary>
+              <label>
+                输出上限（token）
+                <input
+                  type="number"
+                  step="1"
+                  min="1"
+                  placeholder="服务默认"
+                  value={value.maxCompletionTokens ?? ''}
+                  onChange={(e) =>
+                    patch({ maxCompletionTokens: e.target.value === '' ? undefined : Number(e.target.value) })
+                  }
+                />
+              </label>
+              <label>
+                温度（0–2）
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  max="2"
+                  placeholder="服务默认"
+                  value={value.temperature ?? ''}
+                  onChange={(e) =>
+                    patch({ temperature: e.target.value === '' ? undefined : Number(e.target.value) })
+                  }
+                />
+              </label>
+            </details>
+          )}
+          {kind === 'api' && (
+            <p className="subtle span-all">
+              兼容 Chat Completions。默认不发送可选参数；请按模型能力选择，不支持时会提示错误。
+            </p>
+          )}
+          {kind === 'codex' && (
+            <p className="subtle span-all">候选来自本机 CLI，实际权限取决于账号。留空不指定模型。</p>
           )}
         </fieldset>
       )}
@@ -260,5 +496,68 @@ export function Connection({ value, change, onCodex }: Props) {
         </label>
       )}
     </div>
+  )
+}
+
+export function ModelSwitch({
+  disabled = false,
+  localOnly = false,
+}: {
+  disabled?: boolean
+  localOnly?: boolean
+}) {
+  const { config, applyModel } = useRoom()
+  const [draft, edit] = useState<ModelConfig>()
+  const [warning, report] = useState('')
+  const confirm = () => {
+    if (!draft) return
+    try {
+      validateConnection(draft)
+      if (
+        localOnly &&
+        ((draft.provider && draft.provider !== 'api') ||
+          !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(draft.url).hostname))
+      )
+        throw Error('核图只允许本机模型 API。')
+      applyModel(draft)
+      edit(undefined)
+    } catch (e) {
+      report(errorText(e))
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        className="link-quiet model-switch"
+        title="选择模型与推理等级"
+        onClick={() => {
+          edit(config)
+          report('')
+        }}
+      >
+        <SlidersHorizontal size={14} />
+        <span>{modelLabel(config)}</span>
+      </button>
+      {draft && (
+        <Modal
+          title="模型与推理等级"
+          subtitle={localOnly ? '核图仅使用本机模型 API' : '应用后用于接下来的 AI 请求，不会立即发送资料。'}
+          close={() => edit(undefined)}
+          className="settings-modal model-selector"
+        >
+          <div className="modal-content">
+            <Connection value={draft} change={edit} />
+            {warning && <p className="form-error">{warning}</p>}
+            <div className="form-actions">
+              <button type="button" className="primary-btn" disabled={!draft.enabled} onClick={confirm}>
+                应用连接
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
   )
 }

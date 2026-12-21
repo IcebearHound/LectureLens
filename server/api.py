@@ -15,7 +15,7 @@ from starlette.responses import JSONResponse, FileResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import store, tutor, atlas_routes, studio, studio_routes, lens_routes
+from . import store, tutor, atlas_routes, studio, studio_routes, lens_routes, author_routes, control
 from .config import STATIC, ASSETS
 from .render import page_png
 from .importer import ImportQueue, ingest
@@ -26,6 +26,7 @@ from .documents import project_archive
 @asynccontextmanager
 async def lifespan(app):
     store.init()
+    app.state.links = control.Links()
     queue = ImportQueue()
     queue.start()
     app.state.imports = queue
@@ -48,22 +49,44 @@ class LocalOnly:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         request = Request(scope)
+        cors = {}
         if request.url.path.startswith("/api/"):
             origin = request.headers.get("origin")
-            if (
+            links = getattr(scope["app"].state, "links", None)
+            if links and origin == links.origin and request.url.path != control.ADMIN:
+                cors = {
+                    "Access-Control-Allow-Origin": links.origin,
+                    "Access-Control-Allow-Methods": "GET, HEAD, POST",
+                    "Access-Control-Allow-Headers": "Content-Type, X-LectureLens, X-LectureLens-Link",
+                    "Access-Control-Expose-Headers": "Content-Disposition",
+                    "Vary": "Origin",
+                }
+                if request.method == "OPTIONS":
+                    return await Response(status_code=204, headers=cors)(scope, receive, send)
+                if request.url.path != control.JOIN and not links.valid(
+                    request.headers.get("x-lecturelens-link", "")
+                ):
+                    return await JSONResponse(
+                        {"error": "本机授权已失效，请重新连接。"}, status_code=401, headers=cors
+                    )(scope, receive, send)
+                scope["lens.remote"] = True
+            elif (
                 request.headers.get("sec-fetch-site") == "cross-site"
                 or origin
                 and urlsplit(origin).netloc != request.headers.get("host")
-                or request.method not in ("GET", "HEAD")
-                and request.headers.get("x-lecturelens") != "1"
             ):
                 return await JSONResponse({"error": "请从本机学习平台打开。"}, status_code=403)(
+                    scope, receive, send
+                )
+            if request.method not in ("GET", "HEAD") and request.headers.get("x-lecturelens") != "1":
+                return await JSONResponse({"error": "请从学习平台提交。"}, status_code=403, headers=cors)(
                     scope, receive, send
                 )
 
         async def reply(message):
             if message["type"] == "http.response.start":
                 headers = message["headers"]
+                headers.extend((k.lower().encode(), v.encode()) for k, v in cors.items())
                 headers.extend(
                     [
                         (b"x-content-type-options", b"nosniff"),
@@ -335,6 +358,7 @@ app = Starlette(
     routes=[
         Route("/api/health", health),
         Route("/api/library", library),
+        *control.routes,
         Route("/api/classify", classify, methods=["POST"]),
         Route("/api/manage/{action}", update, methods=["POST"]),
         Route("/api/course/{cid}", data),
@@ -347,6 +371,7 @@ app = Starlette(
         Route("/api/course/{cid}/approve", approve, methods=["POST"]),
         *atlas_routes.routes,
         *studio_routes.routes,
+        *author_routes.routes,
         *lens_routes.routes,
         Route("/api/files/{did}/{file}", asset),
         Route("/", home),

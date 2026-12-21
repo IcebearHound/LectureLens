@@ -105,6 +105,10 @@ def run(page, base, endpoint):
     field("接口地址", endpoint)
     field("模型名称", "test-only")
     field("API 密钥", "temporary-key")
+    page.get_by_label("推理等级", exact=True).select_option("medium")
+    loc(".generation-extra summary").click()
+    page.get_by_label("输出上限（token）").fill("6000")
+    page.get_by_label("温度（0–2）").fill("0")
     field("每日调用上限", "0")
     button("预览处理范围").click()
     expect(button("制作 1 节")).to_be_disabled()
@@ -121,6 +125,8 @@ def run(page, base, endpoint):
     first = loc(".finished-line").filter(has_text=unit["title"])
     expect(first).to_be_visible(timeout=25000)
     assert len(Writer.requests) == 1
+    assert Writer.requests[0]["reasoning_effort"] == "medium"
+    assert Writer.requests[0]["max_completion_tokens"] == 6000 and Writer.requests[0]["temperature"] == 0
     assert "temporary-key" not in page.evaluate("JSON.stringify(localStorage)")
     first.locator("button").first.click()
     expect(loc(".studio-lesson h1")).to_have_text(unit["title"])
@@ -191,6 +197,7 @@ def run(page, base, endpoint):
     button("精讲工坊").click()
     button("全文翻译").click()
     loc(".depth-options button").last.click()
+    page.get_by_label("推理等级", exact=True).select_option("low")
     button("预览处理范围").click()
     expect(button("开始翻译")).to_be_visible()
     assert len(Writer.requests) == 1
@@ -199,6 +206,7 @@ def run(page, base, endpoint):
     expect(loc(".finished-line a")).to_have_text("双语 PDF")
     expect(button("阅读中英对照")).to_be_visible(timeout=25000)
     assert len(Writer.requests) == 2
+    assert Writer.requests[-1]["reasoning_effort"] == "low"
     button("阅读中英对照").click()
     expect(loc(".parallel-reader")).to_be_visible()
     page.get_by_placeholder("搜全文中英文").fill("测试译文")

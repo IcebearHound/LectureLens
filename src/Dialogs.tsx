@@ -1,3 +1,4 @@
+import { ServiceDownload } from './lens/Media'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Archive,
@@ -1039,15 +1040,15 @@ export function ManageDecks({ book, lib, close, course, refresh, open }: GlobalP
             >
               <ArrowDown size={15} />
             </button>
-            <a
+            <ServiceDownload
               className="icon-btn"
               title="下载原文件"
               aria-label={'下载' + d.title}
               href={'/api/files/' + d.id + '/source'}
-              download
+              download={d.filename}
             >
               <Download size={15} />
-            </a>
+            </ServiceDownload>
             <button
               className="icon-btn"
               title="归档资料"

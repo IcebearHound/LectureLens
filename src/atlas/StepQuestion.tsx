@@ -1,3 +1,4 @@
+import { ModelSwitch } from '../studio/Connection'
 import { PageImage } from '../lens/Media'
 import { useState } from 'react'
 import { BookOpen, Sparkles, NotebookPen, Check } from 'lucide-react'
@@ -81,6 +82,7 @@ export function StepQuestion({
           disabled={!!busy}
           onChange={(e) => write(e.target.value)}
         />
+        {isEligible(p) && <ModelSwitch disabled={!!busy} />}
         {enabled ? (
           <>
             {canAttach && (
@@ -103,7 +105,7 @@ export function StepQuestion({
             )}
             <p className="subtle">
               问 AI 将发送问题、本步与上一步的变化、配套讲解{image ? '和这张图，请确认没有隐私内容' : ''}。
-              {config.name} · 今日已调用 {usage.calls} 次。
+              今日已调用 {usage.calls} 次。
             </p>
           </>
         ) : (

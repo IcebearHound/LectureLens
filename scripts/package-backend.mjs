@@ -1,7 +1,7 @@
 // Keep MCP optional at runtime. The downloaded backend needs only the Node
 // executable for these bridges, not npm, a global SDK or a module registry.
 import { rolldown } from 'rolldown'
-import { readFile, readdir, writeFile, rename } from 'node:fs/promises'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { relative, join } from 'node:path'
 import { ZipWriter, Uint8ArrayWriter, Uint8ArrayReader } from '@zip.js/zip.js/index-native.js'
@@ -42,6 +42,12 @@ for (const required of [
   'server/api.py',
   'server/lens.py',
   'server/lens_routes.py',
+  'server/control.py',
+  'server/author.py',
+  'server/author_routes.py',
+  'server/llama_translate.py',
+  'server/pdf_layout.py',
+  'server/narrative.py',
   'server/ocr.ps1',
   'materials/translation.tsv',
 ]) {
@@ -57,6 +63,7 @@ for (const path of [
   'src/term-context.json',
   'src/term-case.json',
   'docs/本机使用.md',
+  'docs/Agent编排.md',
   'docs/课程包.md',
 ]) {
   const bytes = await readFile(path)
@@ -64,7 +71,8 @@ for (const path of [
 }
 await add('PREBUILT', 'LectureLens · prebuilt web client\n')
 await add('先读我.txt', '\ufeff' + (await readFile('docs/后端启动.txt', 'utf8')))
-const ui = '.generated/backend-ui/'
+// The public reader and the local service ship the exact same files.
+const ui = 'dist-pages/'
 const files = (await readdir(ui, { recursive: true, withFileTypes: true }))
   .filter((f) => f.isFile())
   .map((f) => relative(ui, join(f.parentPath, f.name)).replaceAll('\\', '/'))
@@ -116,6 +124,5 @@ try {
   await build.close()
 }
 const bundle = await archive.close()
-await writeFile('.generated/LectureLens-Backend.zip', bundle)
-await rename('.generated/LectureLens-Backend.zip', 'dist-pages/LectureLens-Backend.zip')
+await writeFile('dist-pages/LectureLens-Backend.zip', bundle)
 console.log('Backend ZIP:', (bundle.byteLength / 1024 ** 2).toFixed(1), 'MiB')

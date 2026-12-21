@@ -1,3 +1,4 @@
+import { Inline, Prose, Markdown } from '../src/Prose'
 import { useState } from 'react'
 import {
   ArrowRight,
@@ -83,7 +84,9 @@ export function Outline({ current, jump, history }: { history: () => void } & Li
                 onClick={() => set(visible ? '' : c.code)}
               >
                 <span>{c.code === 'exam' ? <GraduationCap size={16} /> : c.code}</span>
-                <strong>{c.title}</strong>
+                <strong>
+                  <Inline text={c.title} />
+                </strong>
                 {visible ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
               </button>
               {visible && (
@@ -97,7 +100,9 @@ export function Outline({ current, jump, history }: { history: () => void } & Li
                       onClick={() => jump(item)}
                     >
                       {state['done:' + item.id] ? <CheckCircle2 size={13} className="ok" /> : <i />}
-                      <span>{item.guide.title}</span>
+                      <span>
+                        <Inline text={item.guide.title} />
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -152,7 +157,7 @@ export function TermPane({
         <div className="term-chips">
           {guide.terms.map((name) => (
             <button key={name} aria-pressed={name === t?.name} onClick={() => selectTerm(name)}>
-              {name}
+              <Inline text={name} />
             </button>
           ))}
         </div>
@@ -166,8 +171,12 @@ export function TermPane({
           )}
           <div className="spread term-title">
             <div>
-              <h2>{t.name}</h2>
-              <span>{t.en}</span>
+              <h2>
+                <Inline text={t.name} />
+              </h2>
+              <span>
+                <Inline text={t.en} />
+              </span>
             </div>
             <button
               className={'icon-btn' + (starred ? ' favorited' : '')}
@@ -211,7 +220,7 @@ export function TermPane({
               </h4>
               {see.map((item) => (
                 <button className="link-quiet" key={item.id} onClick={() => jump(item, t.name)}>
-                  {item.guide.title}
+                  <Inline text={item.guide.title} />
                   <ChevronRight size={14} />
                 </button>
               ))}
@@ -226,15 +235,29 @@ export function TermPane({
 export function Notes({ current, history, stored }: { history: () => void; current: Item; stored: boolean }) {
   const { state, save } = useTeaching()
   const key = noteKey(current)
+  const [reading, preview] = useState(false)
   return (
     <div className="web-notes">
-      <h3>{current.guide.title}</h3>
-      <textarea
-        aria-label="本讲笔记"
-        placeholder="写下这一步为什么成立，或留一个问题下次再看…"
-        value={String(state[key] || '')}
-        onChange={(e) => save({ [key]: e.target.value })}
-      />
+      <div className="spread note-heading">
+        <h3>
+          <Inline text={current.guide.title} />
+        </h3>
+        <button className="link-btn" aria-pressed={reading} onClick={() => preview(!reading)}>
+          {reading ? '继续编辑' : '预览排版'}
+        </button>
+      </div>
+      {reading ? (
+        <div className="note-preview">
+          <Markdown text={String(state[key] || '笔记为空')} />
+        </div>
+      ) : (
+        <textarea
+          aria-label="本讲笔记"
+          placeholder="写下这一步为什么成立，或留一个问题下次再看…"
+          value={String(state[key] || '')}
+          onChange={(e) => save({ [key]: e.target.value })}
+        />
+      )}
       <small>{stored ? '仅保存在当前浏览器，可在学习记录中导出。' : '暂未保存，请在关闭页面前导出。'}</small>
       <button className="outline-btn" onClick={history}>
         <NotebookPen size={16} />
@@ -340,8 +363,15 @@ export function Finder({
               .map((t) => (
                 <button key={t.name} onClick={() => select(t.name)}>
                   <span>
-                    <b>{t.name}</b> <small>{t.en}</small>
-                    <p>{t.meaning}</p>
+                    <b>
+                      <Inline text={t.name} />
+                    </b>{' '}
+                    <small>
+                      <Inline text={t.en} />
+                    </small>
+                    <p>
+                      <Prose text={t.meaning} terms={false} />
+                    </p>
                   </span>
                   {!!state[starKey(t.name)] && <Star size={15} />}
                   <ChevronRight size={16} />
@@ -359,7 +389,9 @@ export function Finder({
                 <small>
                   {chapterLabel(t.item.chapter)} · {t.extra ? '补讲' : t.item.chapter.title}
                 </small>
-                <b>{t.title}</b>
+                <b>
+                  <Inline text={t.title} />
+                </b>
                 <p>
                   {t.extra && !norm(t.text).includes(query) && norm(t.extra.question).includes(query)
                     ? t.extra.question
@@ -465,13 +497,20 @@ export function Records({
             }}
           >
             <span>
-              <b>{i.guide.title}</b>
+              <b>
+                <Inline text={i.guide.title} />
+              </b>
               <p>
-                {tab === 'wrong'
-                  ? i.guide.quiz?.q
-                  : tab === 'notes'
-                    ? String(state[noteKey(i)])
-                    : i.guide.section}
+                <Prose
+                  terms={false}
+                  text={
+                    tab === 'wrong'
+                      ? i.guide.quiz?.q || ''
+                      : tab === 'notes'
+                        ? String(state[noteKey(i)])
+                        : i.guide.section
+                  }
+                />
               </p>
             </span>
             {tab === 'wrong' && <small>重新答题</small>}
@@ -483,8 +522,15 @@ export function Records({
             <button key={t.name} onClick={() => select(t.name)}>
               <Star size={16} />
               <span>
-                <b>{t.name}</b> <small>{t.en}</small>
-                <p>{t.meaning}</p>
+                <b>
+                  <Inline text={t.name} />
+                </b>{' '}
+                <small>
+                  <Inline text={t.en} />
+                </small>
+                <p>
+                  <Prose text={t.meaning} terms={false} />
+                </p>
               </span>
               <ChevronRight size={16} />
             </button>

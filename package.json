@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
-    "build:pages": "tsc --noEmit && vite build --outDir .generated/backend-ui && vite build --config vite.pages.config.ts && node scripts/package-backend.mjs",
+    "build:pages": "tsc --noEmit && vite build --config vite.pages.config.ts && node scripts/package-backend.mjs",
     "dev:pages": "vite --config vite.pages.config.ts --host 127.0.0.1",
     "preview:pages": "vite preview --config vite.pages.config.ts --host 127.0.0.1",
     "check": "tsc --noEmit",
     "format": "prettier --write src site scripts tests/practice.test.mjs vite*.ts index.html package.json tsconfig.json",
-    "test": "node --test tests/practice.test.mjs",
+    "test": "node --test tests/practice.test.mjs tests/teaching.test.mjs",
     "start": "node scripts/run.mjs"
   },
   "dependencies": {
@@ -22,6 +22,7 @@
     "@zip.js/zip.js": "2.28.0",
     "katex": "0.19.1",
     "lucide-react": "1.24.0",
+    "markdown-it": "15.1.1",
     "pdfjs-dist": "6.5.438",
     "react": "19.2.7",
     "react-dom": "19.2.7",

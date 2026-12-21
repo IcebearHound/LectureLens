@@ -1,5 +1,7 @@
+import { Inline, Prose } from './Prose'
 import { useRef, useState } from 'react'
-import { Check, Settings2, Sparkles, ShieldCheck } from 'lucide-react'
+import { ModelSwitch } from './studio/Connection'
+import { Check, Sparkles, ShieldCheck } from 'lucide-react'
 import { Modal, Spinner } from './common'
 import { termPriorities } from './focus'
 import { api, errorText, useRoom, type Term } from './model'
@@ -142,12 +144,18 @@ export function BatchEditor({
                 <div>
                   <div className="batch-heading">
                     <strong>
-                      {t.name}
-                      {t.en && <span>{t.en}</span>}
+                      <Inline text={t.name} />
+                      {t.en && (
+                        <span>
+                          <Inline text={t.en} />
+                        </span>
+                      )}
                     </strong>
                     <small>{why}</small>
                   </div>
-                  <p>{t.meaning}</p>
+                  <p>
+                    <Prose text={t.meaning} terms={false} />
+                  </p>
                 </div>
               </label>
             ))
@@ -161,9 +169,14 @@ export function BatchEditor({
                     onChange={() => toggle(t.name)}
                     checked={accepted.has(t.name)}
                   />
-                  <strong>{t.name}</strong>
+                  <strong>
+                    <Inline text={t.name} />
+                  </strong>
                 </label>
-                <p>原释义：{material.find((v) => v.name === t.name)?.meaning}</p>
+                <p>
+                  原释义：
+                  <Prose text={material.find((v) => v.name === t.name)?.meaning || ''} terms={false} />
+                </p>
                 {(
                   [
                     ['meaning', '释义'],
@@ -180,6 +193,11 @@ export function BatchEditor({
                       disabled={busy}
                       onChange={(e) => change(t.name, key, e.target.value)}
                     />
+                    {/[$\\*`|]/.test(t[key]) && (
+                      <span className="draft-preview">
+                        <Prose text={t[key]} terms={false} />
+                      </span>
+                    )}
                   </label>
                 ))}
               </section>
@@ -216,17 +234,16 @@ export function BatchEditor({
               返回重选
             </button>
           ) : (
-            <button className="link-quiet" disabled={busy} onClick={() => open('settings')}>
-              <Settings2 size={14} />
-              <span>
-                {config.enabled
-                  ? config.name +
-                    ' · 今日 ' +
-                    usage.calls +
-                    (config.budget === null ? '' : ' / ' + config.budget)
-                  : '本地查阅 · 未接入模型'}
-              </span>
-            </button>
+            <div>
+              <ModelSwitch disabled={busy} />
+              {config.enabled && (
+                <small>
+                  {' '}
+                  今日 {usage.calls}
+                  {config.budget === null ? '' : ' / ' + config.budget}
+                </small>
+              )}
+            </div>
           )}
           {!proposal && !config.enabled ? (
             <button className="primary-btn" onClick={() => open('settings')}>

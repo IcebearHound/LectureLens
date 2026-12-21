@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { FileCode2, Minus, Plus, ScanText, TextCursorInput } from 'lucide-react'
-import { Marked } from './common'
+import { Marked, PlainTerms } from './Prose'
 import { readingText, useRoom } from './model'
+import { ExtractedText } from './PdfText'
 import { preferences } from './preferences'
 
 // Render plain React text nodes only. No HTML, imports, evaluation or language server.
@@ -14,16 +15,16 @@ function SourceLine({ value }: { value: string }) {
   for (const m of value.matchAll(tokens)) {
     const token = m[0],
       start = m.index!
-    if (start > end) nodes.push(<Marked key={end} text={value.slice(end, start)} only={page.terms} />)
+    if (start > end) nodes.push(<PlainTerms key={end} text={value.slice(end, start)} only={page.terms} />)
     const kind = /^(?:\/|#)/.test(token) ? 'comment' : /^["']/.test(token) ? 'str' : 'key'
     nodes.push(
       <span key={start} className={'syntax-' + kind}>
-        {kind === 'comment' ? <Marked text={token} only={page.terms} /> : token}
+        {kind === 'comment' ? <PlainTerms text={token} only={page.terms} /> : token}
       </span>,
     )
     end = start + token.length
   }
-  if (end < value.length) nodes.push(<Marked key={end} text={value.slice(end)} only={page.terms} />)
+  if (end < value.length) nodes.push(<PlainTerms key={end} text={value.slice(end)} only={page.terms} />)
   return <>{nodes}</>
 }
 
@@ -44,7 +45,14 @@ export function ReadText() {
     <section className={'read-text' + (code ? ' source-preview' : '')}>
       <div className="text-tools">
         {code ? <FileCode2 size={17} /> : page.ocr ? <ScanText size={17} /> : <TextCursorInput size={17} />}
-        <span>{source?.name || (page.ocr ? '含图片识字，请对照原页' : '文字阅读 · 图表与公式请看原页')}</span>
+        <span>
+          {source?.name ||
+            (page.ocr
+              ? '含图片识字，请对照原页'
+              : page.mathBlocks?.some((r) => r[2])
+                ? '文字阅读 · 点公式放大'
+                : '文字阅读 · 图表与公式请看原页')}
+        </span>
         <button className="icon-btn" onClick={() => alter(-1)} disabled={offset <= -2} aria-label="缩小字号">
           <Minus size={15} />
         </button>
@@ -70,9 +78,13 @@ export function ReadText() {
                 <Marked text={heading} only={page.terms} />
               </h2>
             )}
-            <p>
-              <Marked text={body.slice(start)} only={page.terms} />
-            </p>
+            {source ? (
+              <p>
+                <Marked text={body.slice(start)} only={page.terms} />
+              </p>
+            ) : (
+              <ExtractedText did={deck.id} page={page} skip={start} only={page.terms} />
+            )}
             {!source && page.ocr && (
               <p>
                 <Marked text={page.ocr} only={page.terms} />
