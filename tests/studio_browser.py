@@ -47,8 +47,10 @@ def check_translation_filters(page):
         a["parts"].extend(dict(type="keep", en=f"x[{i}]") for i in range(6))
         a["parts"].append(dict(type="text", en="Less than", zh="小于", flag="split"))
         b["parts"].append(dict(type="text", en="Header", zh="页眉", ocr=True))
+        b["parts"].extend(dict(type="text", en=f"label[{i}", ocr=True, unclearScan=True) for i in range(4))
         c["parts"].append(dict(type="text", en="Label", flag="original", broken=True))
         a["issues"] = b["issues"] = c["issues"] = 1
+        b["issues"] += 4
         route.fulfill(json=book)
 
     page.route("**/api/course/*/translations/*", overlay, times=1)
@@ -58,6 +60,9 @@ def check_translation_filters(page):
     expect(loc(".parallel-scopes span")).to_have_text(["3", "2", "2"])
     loc(".parallel-scopes button").last.click()
     expect(loc(".parallel-hits button")).to_have_text(["P2", "P3"])
+    loc(".parallel-hits button").first.click()
+    expect(loc(".parallel-part.match")).to_have_count(5)
+    expect(loc(".parallel-originals")).to_have_count(0)
     loc(".parallel-hits button").last.click()
     expect(loc(".parallel-part.match small")).to_have_text("保留原文 · 原文缺字")
     loc(".parallel-scopes button").nth(1).click()

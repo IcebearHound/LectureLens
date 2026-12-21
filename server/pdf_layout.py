@@ -18,7 +18,7 @@ import pymupdf as pdf
 
 from .render import CONTACT, PDF_LOCK, strip_private, tidy
 
-VERSION = 11
+VERSION = 12
 FLAGS = pdf.TEXTFLAGS_TEXT & ~pdf.TEXT_PRESERVE_LIGATURES
 _LOCK = RLock()
 _MATH_FONT = re.compile(
@@ -176,22 +176,45 @@ def _join_scripts(blocks, groups):
     return out, rows, joins
 
 
+def _call_head(spans, i):
+    """A roman function name may end just before an italic argument or a lowered index."""
+    head = spans[i]
+    if not re.fullmatch(r"\s*(?:[=(\[+−-]\s*)?[A-Za-z][A-Za-z0-9_]{1,15}\(?", head["text"]):
+        return False
+    following = spans[i + 1 : i + 12]
+    if not following or not any(_MATH_FONT.search(s["font"]) for s in following[:2]):
+        return False
+    arg = following[0]
+    if arg["bbox"][0] - head["bbox"][2] > head["size"] * 0.2:
+        return False
+    tail = "".join(s["text"] for s in following)
+    if ")" not in tail:
+        return False
+    if head["text"].endswith("(") or tail.startswith("("):
+        return True
+    return arg["size"] < head["size"] * 0.91 and bool(re.match(r"\w{1,4}\s?\(", tail))
+
+
 def _inline(block, page):
     """Use the real glyphs for offset runs and math fonts with broken Unicode."""
     for line in block["lines"]:
         if tuple(line["dir"]) != (1.0, 0.0):
             continue
         spans = line["spans"]
-        words = [s for s in spans if _word(s["text"])]
-        if not words and not any(_MATH_FONT.search(s["font"]) for s in spans):
+        # Preserve the name in the PDF crop *and* in the translation mask.
+        # Otherwise the translator can turn just the roman part into prose.
+        math_line = any(_MATH_FONT.search(s["font"]) for s in spans)
+        heads = {i for i in range(len(spans) - 1) if _call_head(spans, i)} if math_line else set()
+        words = [s for i, s in enumerate(spans) if i not in heads and _word(s["text"])]
+        if not words and not math_line:
             continue
         normal = max(words, key=lambda s: len(s["text"])) if words else max(spans, key=lambda s: s["size"])
         size, base = normal["size"], normal["origin"][1]
         if size < 2:
             continue
         run = []
-        for s in [*spans, None]:
-            if (
+        for i, s in enumerate([*spans, None]):
+            if i in heads or (
                 s
                 and not _word(s["text"])
                 and not _TEX.search(s["text"])
@@ -205,6 +228,7 @@ def _inline(block, page):
                 continue
             if not run:
                 continue
+            has_call = any(j in heads for j in range(i - len(run), i))
             chunks, run = run, []
             while chunks and not chunks[0]["text"].strip(" \t,.:;"):
                 chunks.pop(0)
@@ -219,7 +243,8 @@ def _inline(block, page):
             )
             math_font = any(_MATH_FONT.search(g["font"]) for g in chunks)
             if not label or not (
-                (script and (math_font or _OPERATOR.search(label) or re.search(r"[A-Za-zΑ-ω]\d", label)))
+                (has_call and ")" in label)
+                or (script and (math_font or _OPERATOR.search(label) or re.search(r"[A-Za-zΑ-ω]\d", label)))
                 or (math_font and _SPECIAL.search(label))
                 or any(_SYMBOL_FONT.search(g["font"]) and re.search("[a-zA-Z0-9]", g["text"]) for g in chunks)
                 or (not words and math_font and _OPERATOR.search(label))

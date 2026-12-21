@@ -139,6 +139,37 @@ class PDFLayout(TestCase):
                     self.assertTrue(p["reflow"])
                     self.assertEqual(pages[0]["issues"], 2)
 
+    def test_roman_function_names_stay_with_their_math_arguments_and_indices(self):
+        from types import SimpleNamespace
+        from server import pdf_layout as pl, translation as tr
+
+        page = SimpleNamespace(rect=pl.pdf.Rect(0, 0, 300, 400), rotation_matrix=pl.pdf.Matrix(1, 1))
+        row = line(
+            span("Find ", 10, 40),
+            span("Cost(", 38, 40),
+            span("z", 66, 40, font="CMMI10"),
+            span(")", 72, 40),
+            span(" and ", 78, 40),
+            span("Gain", 106, 40),
+            span("A", 128, 43, 7, "CMMI7"),
+            span("(", 132, 40),
+            span("x", 138, 40, font="CMMI10"),
+            span(")", 144, 40),
+            span(" here.", 150, 40),
+        )
+        runs = list(pl._inline(block(row), page))
+        self.assertEqual([r[0] for r in runs], ["Cost(z)", "GainA(x)"])
+        self.assertLessEqual(runs[0][1][0], 38 * 10000 / 300)
+        for online in (True, False):
+            tpl, values, _ = tr.Rules(online=online).prepare("Find Cost(z) and GainA(x) here.", runs)
+            self.assertEqual(values, ["Cost(z)", "GainA(x)"])
+            self.assertEqual(tpl, "Find [1] and [2] here.")
+        # A word followed by a parenthesis across a word space is not a function.
+        nearby = line(
+            span("sample", 10, 40), span("(", 48, 40), span("v", 54, 40, font="CMMI10"), span(")", 60, 40)
+        )
+        self.assertFalse(pl._call_head(nearby["spans"], 0))
+
     def test_legacy_translation_may_reorder_formulas_but_not_change_a_sign(self):
         from server import pdf_layout as pl
 

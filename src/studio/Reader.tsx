@@ -638,7 +638,7 @@ function retained(p: Segment) {
 
 // Keep uncertain diagram labels together with a single warning. Never
 // hide a search hit, or collapse a formula while its source is hidden.
-function groupSegments(parts: Segment[], fold: boolean): (Segment | Segment[])[] {
+function groupSegments(parts: Segment[], fold: boolean, reviewing: boolean): (Segment | Segment[])[] {
   if (!fold) return parts
   const groups: (Segment | Segment[])[] = []
   let pending: Segment[] = []
@@ -648,7 +648,10 @@ function groupSegments(parts: Segment[], fold: boolean): (Segment | Segment[])[]
     pending = []
   }
   for (const p of parts) {
-    if (p.unclearScan || (retained(p) && !p.flag && !needsSource(p) && !p.fromPage && !p.continues)) {
+    if (
+      (!reviewing && p.unclearScan) ||
+      (retained(p) && !p.flag && !needsSource(p) && !p.fromPage && !p.continues)
+    ) {
       if (pending.length && !!pending[0].unclearScan !== !!p.unclearScan) flush()
       pending.push(p)
     } else {
@@ -832,7 +835,7 @@ export function ParallelView() {
                     </div>
                   )
                 }
-                return groupSegments(parts, source && both && !lower && !scope && !row.noText).map((p, i) => {
+                return groupSegments(parts, source && both && !lower && !row.noText, !!scope).map((p, i) => {
                   if (Array.isArray(p)) {
                     return (
                       <details key={page.n + ':' + i} className="parallel-originals">
