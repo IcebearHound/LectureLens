@@ -30,6 +30,7 @@ class BackendRelease(unittest.TestCase):
             required = {
                 "先读我.txt",
                 "启动学习平台.cmd",
+                "安装离线英译中.cmd",
                 "PREBUILT",
                 "start.py",
                 "requirements.txt",
@@ -71,6 +72,9 @@ class BackendRelease(unittest.TestCase):
                 self.assertIn("dist/" + js, files)
             self.assertTrue(any(n.startswith("dist/assets/pdf.worker") and n.endswith(".mjs") for n in files))
             self.assertNotIn(b"\n", archive.read("LectureLens/启动学习平台.cmd").replace(b"\r\n", b""))
+            installer = archive.read("LectureLens/安装离线英译中.cmd")
+            self.assertIn(b"requirements-mt.txt", installer)
+            self.assertNotIn(b"server.install_mt", installer)
             pages = ROOT / "dist-pages"
             shared = {p.relative_to(pages).as_posix() for p in pages.rglob("*") if p.is_file() and p != ZIP}
             self.assertEqual(shared, {name[5:] for name in files if name.startswith("dist/")})

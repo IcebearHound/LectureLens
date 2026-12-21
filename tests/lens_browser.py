@@ -185,6 +185,13 @@ def check_reader(browser, base, work, library):
                 select(path)
                 loc(".lens-index-btn").click()
                 expect(loc(".lens-catalog-body section")).to_have_count(course["decks"])
+                expected = [a["title"] for d in book["decks"] for a in d.get("lessons", [])]
+                expect(loc(".lens-unit b")).to_have_count(len(expected))
+                # The public reader fetches KaTeX on demand. A Suspense
+                # fallback contains the bare expression, not the final title.
+                for i, title in enumerate(expected):
+                    if re.search(r"\$[^$]+\$", title):
+                        loc(".lens-unit b").nth(i).locator(".math").first.wait_for(state="attached")
                 # MathML and the visual KaTeX layer both contain text. Reconstruct
                 # the original TeX from the notation actually shown in the title.
                 titles = loc(".lens-unit b").evaluate_all("""
@@ -198,7 +205,7 @@ def check_reader(browser, base, work, library):
                       return copy.textContent
                     })
                 """)
-                assert titles == [a["title"] for d in book["decks"] for a in d.get("lessons", [])]
+                assert titles == expected
                 page.keyboard.press("Escape")
                 for d in book["decks"]:
                     if d["kind"] == "textbook":

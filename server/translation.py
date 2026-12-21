@@ -112,6 +112,33 @@ def _balanced(part):
     return not stack
 
 
+def _check_labels(parts):
+    """Don't ask a translator to guess at fragments of a damaged diagram.
+
+    Only consider short OCR labels. A page with many broken labels can still
+    have intact English sentences and a native text layer worth translating.
+    """
+    short = [
+        p
+        for p in parts
+        if p.get("ocr") and p["type"] == "text" and len(p["en"]) <= 28 and len(p["en"].split()) <= 3
+    ]
+    damaged = []
+    for p in short:
+        s = p["en"]
+        if (
+            not _balanced(s)
+            or BROKEN.search(s)
+            or re.search(r"[〔〕]|[a-zA-Z]%$", s)
+            or (len(HAN.findall(s)) == 1 and EN.search(s))
+        ):
+            damaged.append(p)
+    if len(damaged) >= 4 and len(damaged) * 4 >= len(short):
+        for part in short:
+            if part.get("method") != "glossary":
+                part["unclearScan"] = True
+
+
 def _equations(text, functions):
     """Keep prose outside a formula, but keep P(rain | cloudy) together."""
     if not MATH_SIGNAL.search(text):
@@ -199,6 +226,9 @@ LINK_WORDS = {
     "given that": "已知",
     "assume": "假设",
     "assume that": "假设",
+    "assuming": "假设",
+    "by assuming": "假设",
+    "formally": "形式上",
     "let": "令",
     "for any": "对任意",
     "for all": "对所有",
@@ -415,6 +445,7 @@ def read_deck(deck):
                 if BROKEN.search(en):
                     part["broken"] = True
                 parts.append(part)
+            _check_labels(parts)
             pages.append(dict(n=n, parts=parts))
         pdf_layout.apply_translations(pages, path.parent, protect=True)
         for a, b in zip(pages, pages[1:]):
@@ -554,12 +585,50 @@ class Rules:
         return template, values, ""
 
 
+def _substitution(form, values):
+    """In 'substitute X into Y', Y is the expression, not a replacement for X.
+
+    Only consume a complete operation on protected operands. In particular,
+    'substitute X for Y' has a different meaning and is left to the translator.
+    """
+    m = re.fullmatch(
+        r"(?:we )?(then |now )?(?:by )?substitut(?:e|ing) "
+        r"(@(?:, @)*(?:,? and @)?|(?:the )?above (?:equation|expression|formula|result)) into @"
+        r"(?:(?:,? (?:to |we (?:can )?)?(get|find|obtain|gives?|yields?|derive)( @)?)"
+        r"|(?:,? (?:we )?(?:can |finally )?(?:write|represent) @ as))?( as follows)?",
+        form,
+    )
+    if not m:
+        return ""
+    count = m[2].count("@")
+    source = values[0] if count else ("上面的结果" if "result" in m[2] else "上式")
+    if count > 1:
+        source = "、".join(values[: count - 1]) + "和" + values[count - 1]
+    intro = {"then ": "再", "now ": "现在", None: ""}[m[1]]
+    phrase = f"{intro}把{source}代入{values[count]}"
+    if m[3]:
+        phrase += {"find": "，求出", "obtain": "，得到"}.get(m[3], "，可得")
+        if m[4]:
+            phrase += values[-1]
+    elif len(values) > count + 1:
+        phrase += f"，就能把{values[-1]}写成"
+    if m[5]:
+        phrase += "如下形式" if phrase.endswith("写成") else "，结果如下"
+    return phrase
+
+
 def _phrase(template, values):
     """Only compose a line if all its content words are already resolved."""
     t = template.casefold().strip()
     if t in LINK_WORDS:
         return LINK_WORDS[t]
-    if not values or "@" in t or t.endswith("?"):
+    if "@" in t or t.endswith("?"):
+        return ""
+    if not values:
+        if t == "then,":
+            return "接着，"
+        if t[-1:] in (",", ".", ":") and t[:-1] in LINK_WORDS:
+            return LINK_WORDS[t[:-1]] + dict(zip(",.:", "，。："))[t[-1]]
         return ""
     # Once split scripts have been rejoined, one paragraph can contain
     # several short mathematical statements. Resolve it locally only when
@@ -578,14 +647,50 @@ def _phrase(template, values):
         punct = dict(zip(".,:;?!", "。，：；？！"))[t[-1]]
         t = t[:-1]
     form = re.sub(r"\s+([,.;:])", r"\1", MARKER.sub("@", t.strip()))
+    if form.count("@") != len(values):
+        return ""
+    if "substitut" in form and (operation := _substitution(form, values)):
+        return operation + punct
+    # An explicit source page can introduce different operations. Keep its
+    # number with the reference, not as one of the variables of the operation.
+    if values[0].isdigit() and re.match(r"as shown (?:on|in) page @, ", form):
+        if clause := _phrase(t.partition(",")[2].strip(), values[1:]):
+            return f"如第{values[0]}页所示，" + clause + punct
+    if form.startswith(("similarly, ", "likewise, ")):
+        if clause := _phrase(t.partition(",")[2].strip(), values):
+            return "同理，" + clause + punct
+    if m := re.fullmatch(
+        r"(?:calculat(?:e|ing)|comput(?:e|ing)) @ of @ with respect to @(?: and @)?( respectively)?( gives)?",
+        form,
+    ):
+        if values[0] in {"导数", "偏导数", "梯度"}:
+            variables = " 和 ".join(values[2:])
+            separately = "分别" if m[1] else ""
+            return (
+                f"{separately}求{values[1]}对 {variables} 的{values[0]}" + ("，可得" if m[2] else "") + punct
+            )
     prefix = ""
     if m := re.fullmatch(
         r"(where|since|if|given|then|suppose|assume|let|thus|hence|for any|for all|for every|for)\s+(@.*)",
         form,
     ):
         prefix, form = LINK_WORDS[m[1]], m[2]
+    # A parenthetical page reference belongs to the preceding noun. Bind
+    # the two slots before resolving the surrounding verb phrase.
+    if ref := re.search(r"@ (?:\((?:see )?pp?\. @\)|on page @)", form):
+        idx = form[: ref.start()].count("@")
+        if values[idx + 1].isdigit():
+            bound = values[idx] + "（" + ("见" if "see" in ref[0] else "") + f"第{values[idx + 1]}页）"
+            values = [*values[:idx], bound, *values[idx + 2 :]]
+            form = form[: ref.start()] + "@" + form[ref.end() :]
     if form == "@":
         return prefix + values[0] + punct
+    if prefix == "令" and form == "@ of @ be zero":
+        return f"令{values[1]}的{values[0]}为零" + punct
+    if form in {"by using @, @", "using @, @"} and values[1] == "可得":
+        return f"由{values[0]}可得" + punct
+    if form in {"@, we get", "@, we obtain"} and values[0] in {"因此", "所以"}:
+        return "由此可得" + punct
     if form in {"when @, @ @", "as @, @ @", "as @, @"} and values[1] == "可得":
         cue = {"when": "当{0}时", "as": "由{0}", "if": "若{0}"}[form.split()[0]]
         return cue.format(values[0]) + "，可得" + "".join(values[2:]) + punct
@@ -611,9 +716,11 @@ def _phrase(template, values):
         "we now compute @": "现在计算{0}",
         "then, for @ and @, we also have": "同理，对于{0}和{1}，也有",
         "calculate @": "计算{0}",
-        "substitute @ into @": "把{0}代入{1}",
-        "substitute @ into @ to find @": "把{0}代入{1}，求出{2}",
-        "substitute @ into @ to obtain @": "把{0}代入{1}，得到{2}",
+        "@, then": "{0}，则",
+        "recalling that @ and @": "回顾一下，{0}，{1}",
+        "with respect to @ and @": "关于{0}和{1}",
+        "calculating @": "计算{0}",
+        "appendix for @": "{0}附录",
         "update @": "更新{0}",
         "@ in @": "{1}中的{0}",
         "@ is so-called @": "{0}即所谓的{1}",
@@ -627,6 +734,9 @@ def _phrase(template, values):
         "@ does not hold": "{0}不成立",
         "@ is modeled as @": "用{1}对{0}建模",
         "@ can be represented as @": "{0}可以表示为{1}",
+        "@ can be written as": "{0}可以写成",
+        "@ can be written as @": "{0}可以写成{1}",
+        "@ can be expressed as": "{0}可以表示为",
         "the relationship between @ and @": "{0}和{1}之间的关系",
         "the relationship between @ and @ is modeled as @": "用{2}描述{0}和{1}之间的关系",
         "@ in @ plane is @": "在{1}平面上，{0}表现为{2}",
@@ -646,14 +756,59 @@ def _phrase(template, values):
     return prefix + structures[form].format(*values) + punct if form in structures else ""
 
 
+_INTO = re.compile(r"\bsubstitut(?:e[sd]?|ing)\s+([^;\n]{1,120}?)\s+into\b", re.I)
+_INSERT = re.compile("代入|代进|代回|带入")
+
+
+def _incorrect_substitution(source, text):
+    match = _INTO.search(source)
+    if not match or re.search(r"\bfor\b|[?!]\s|\.\s+[A-Z]", match[1]):
+        return False
+    if not re.search(
+        r"[$=∑Α-ω]|\(\d+\)|\b(?:(?-i:[b-hj-zB-Z])|eq|equation|formula|expression|function|result)\b",
+        source[match.start() :],
+        re.I,
+    ):
+        return False
+    if not _INSERT.search(text):
+        return bool(re.search("替换|取代|换成|改为|改成", text))
+    # Two unambiguous symbols let us detect reversed operands as well.
+    # '在 Y 中代入 X' is valid Chinese, so require an explicit 把/将 object.
+    left = match[1].strip()
+    right = source[match.end() :].strip().rstrip(".,:;")
+    atom = r"\$[^$\n]+\$|[a-zA-ZΑ-ω]\w*|\(\d+\)"
+    if left == right or not re.fullmatch(atom, left) or not re.fullmatch(atom, right):
+        return False
+    return bool(
+        re.search(
+            r"(?:把|将)\s*" + re.escape(right) + r"\s*代入\s*" + re.escape(left) + r"(?![a-zA-Z0-9_])", text
+        )
+    )
+
+
+def review_reading(page):
+    """Flag earlier editions for targeted repair without modifying their text."""
+    _check_labels(page["parts"])
+    for part in page["parts"]:
+        if part.get("zh") and _incorrect_substitution(part["en"], part["zh"]):
+            part.update(substitutionRisk=True, flag="review")
+            # Suggest a reading only when the rule can account for every
+            # word and protected expression. Never call a model on display.
+            runs = part.get("mathRuns", [])
+            _, _, hint = Rules().prepare(part["en"], runs)
+            if _INSERT.search(hint) and all(label in hint for label, _ in runs):
+                part["substitutionHint"] = hint
+    if any(p.get("substitutionRisk") for p in page["parts"]):
+        page["issues"] = sum(
+            bool(p.get("flag") or p.get("broken") or p.get("ocr")) for p in page["parts"]
+        ) + int(bool(page.get("noText")))
+
+
 _LOGICAL_CUES = (
     (re.compile(r"\b(?:at least|no fewer than)\b", re.I), re.compile("至少|最少|不低于|不少于|不小于|≥")),
     (re.compile(r"\b(?:at most|no more than)\b", re.I), re.compile("至多|最多|不高于|不超过|不大于|≤")),
     (re.compile(r"\bif and only if\b", re.I), re.compile("当且仅当|充要|充分必要|⇔")),
-    (
-        re.compile(r"\bsubstitut(?:e[sd]?|ing)\b[^.;\n]{1,100}\binto\b", re.I),
-        re.compile("代入|代进|代回|带入"),
-    ),
+    (_INTO, _INSERT),
     (re.compile(r"\b(?:for (?:all|every|any|each)|each of)\b", re.I), re.compile("每|各|任|凡|所有|全|均|∀")),
     (
         re.compile(r"\b(?:given that|conditioned on)\b", re.I),
@@ -665,6 +820,17 @@ _LOGICAL_CUES = (
         re.compile("不|非|否|无|没|未|缺|而非|无需|并非|≠"),
     ),
 )
+
+
+def _repeated_ending(source, text):
+    # Small translators sometimes finish by copying a previous clause.
+    # Distinguish this from a parallel construction already in the source.
+    if not re.search(r"([一-龥]{4,8})[^\n]{1,22}\1\s*[。！？!?.,]?$", text):
+        return False
+    stems = [
+        s[:5] for s in re.findall(r"[a-z]{4,}", source.lower()) if s not in {"with", "from", "that", "this"}
+    ]
+    return len(stems) == len(set(stems))
 
 
 def offline_result(source, text, flag):
@@ -685,6 +851,7 @@ def offline_result(source, text, flag):
         or Counter(MATH_SIGNAL.findall(source)) != Counter(MATH_SIGNAL.findall(text))
         or Counter(GREEK.findall(source)) != Counter(GREEK.findall(text))
         or re.search(r"([一-龥]{2,6})\1", text)
+        or _repeated_ending(source, text)
         or ("个国家" in text and not re.search("countr|nation", source, re.I))
         or re.search(r"不尊重|中文本无需改动|进一步建议|原文：英文", text)
     ):

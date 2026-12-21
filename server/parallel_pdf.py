@@ -133,6 +133,13 @@ def _sheets(row, font, bounds):
             if not box:
                 continue
             source, width, height = _clip(box, bounds)
+            space = 687 - y
+            # Keep a derivation with the line that introduces it when a
+            # small reduction suffices. Never squeeze an unreadable block
+            # into the remaining margin or change the crop's proportions.
+            if 0.88 * height <= space < height and width * space / height >= 11 * box[4]:
+                width *= space / height
+                height = space
             if rows and y + height > 687:
                 yield rows
                 rows, y = [], 97
@@ -141,6 +148,9 @@ def _sheets(row, font, bounds):
             continue
         p = row["parts"][cursor]
         cursor += 1
+        if p.get("unclearScan"):
+            omit = True
+            continue
         if (p["type"] == "keep" or p.get("method") == "keep") and not p.get("mathRuns"):
             if p.get("broken") or p["en"].strip():
                 omit = True
@@ -155,7 +165,11 @@ def _sheets(row, font, bounds):
             text += f"  （可能续至 P{p['continues']}）"
         runs = p.get("mathRuns", [])
         paragraphs = [(prefix + text, p.get("zhRuns", runs))]
-        if p.get("mathMissing"):
+        if p.get("substitutionRisk"):
+            paragraphs = [("代入关系待核 · " + p["en"], runs)]
+            if hint := p.get("substitutionHint"):
+                paragraphs.append(("建议读作 · " + hint, runs))
+        elif p.get("mathMissing"):
             paragraphs = [("原式 · " + p["en"], runs), ("公式待核 · " + text, p.get("zhRuns", []))]
         for paragraph, clips in paragraphs:
             for items, height in _lines(paragraph, clips, font, bounds):

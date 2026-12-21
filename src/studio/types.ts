@@ -109,6 +109,9 @@ export type Translation = {
       mathRuns?: MathRun[]
       zhRuns?: MathRun[]
       mathMissing?: boolean
+      substitutionRisk?: boolean
+      substitutionHint?: string
+      unclearScan?: boolean
       zh?: string
       ocr?: boolean
       broken?: boolean

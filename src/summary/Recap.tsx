@@ -24,6 +24,7 @@ import {
   type Section,
 } from './outline'
 import { matchingLine } from './story'
+import { conclusion } from '../studio/derive'
 import type { Article } from '../studio/types'
 import './recap.css'
 
@@ -292,7 +293,7 @@ export function StudyHandoff() {
     if (next)
       return (
         <Handoff
-          left={matchingLine(article.takeaway, next.question + ' ' + next.title)}
+          left={matchingLine(conclusion(article), next.question + ' ' + next.title)}
           right={next.question}
           go={() => turn(1)}
         />

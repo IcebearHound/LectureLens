@@ -240,6 +240,49 @@ export function conclusion(unit: Article) {
   return unit.takeaway
 }
 
+/** Search the visible wording on each screen, not the serialised lesson or
+ * control IDs. Results can point to the step that actually uses a phrase. */
+export function stepText(unit: Article) {
+  const rows = unit.steps.map((s) => [s.title, s.body, s.why, s.mark])
+  const facts = lessonNumbers(unit)
+  const designed = new Set<number>()
+  for (const item of [...(unit.thread?.joins || []), ...(unit.thread?.goals || [])])
+    rows[item.step - 1].push(item.text)
+  for (const s of unit.screens || []) rows[s.step - 1].push(s.cue)
+  for (const t of unit.tables || [])
+    for (const r of t.rows) rows[r.step - 1].push(t.title, ...t.columns, ...r.cells)
+  for (const visual of [
+    ...(unit.boards || []),
+    ...(unit.plots || []),
+    ...(unit.hotspots || []),
+    ...(unit.experiments || []),
+    ...(unit.labs || []),
+  ]) {
+    const row = rows[visual.step - 1]
+    designed.add(visual.step)
+    row.push(visual.title)
+    if ('nodes' in visual) for (const n of visual.nodes) row.push(n.label, n.value, n.detail)
+    if ('marks' in visual) for (const m of visual.marks) row.push(m.label, m.reason)
+    if ('insight' in visual) row.push(visual.insight)
+    if ('points' in visual) row.push(visual.xAxis, visual.yAxis, ...visual.points.map((p) => p.label))
+    if ('controls' in visual) row.push(visual.equation, ...visual.controls.map((c) => c.label))
+    if ('states' in visual)
+      for (const s of visual.states)
+        row.push(
+          s.label,
+          s.note,
+          ...s.cells.flatMap((c) => [c.name, c.value]),
+          ...s.actions.map((a) => a.label),
+        )
+  }
+  for (const [i, row] of rows.entries()) {
+    if (designed.has(i + 1)) continue
+    const pair = constraint(unit, i, facts)
+    if (pair) row.push(pair.question + pair.reason)
+  }
+  return rows
+}
+
 function controls(f: Equation, facts: Map<string, number>) {
   return f.variables.map((name) => {
     const v = facts.get(name)

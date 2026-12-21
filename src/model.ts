@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react'
 import { reader } from './lens/portable.ts'
 import { serviceFetch } from './service.ts'
+import { conclusion } from './studio/derive.ts'
 import type { Marks } from './pageMarks'
 import type { CourseExercise } from './practice/courseExamples'
 
@@ -421,7 +422,7 @@ export function resolvePlace(book: Book, place?: Place) {
   const guide: Guide = article
     ? {
         title: article.title,
-        summary: article.takeaway,
+        summary: conclusion(article),
         kind: 'studio',
         section: article.question,
         anchor: page.n,

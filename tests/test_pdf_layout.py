@@ -35,6 +35,39 @@ def block(*lines):
 
 
 class PDFLayout(TestCase):
+    def test_products_and_indices_do_not_turn_into_separate_words(self):
+        from server import pdf_layout as pl
+
+        rows = [
+            block(line(span("g =", 30, 42, font="CMMI10"))),
+            block(line(span("M", 53, 42, font="CMMI10"), span("ij", 59, 44, 7, "CMMI7"))),
+            block(line(span("+", 72, 42), span("const", 81, 42, font="CMMI10"), span("2", 109, 42))),
+            block(line(span("where ", 25, 61), span("const", 60, 61, font="CMMI10"), span(" = 8", 92, 61))),
+        ]
+        (region,) = pl._regions(rows, pl.pdf.Rect(0, 0, 300, 400))
+        self.assertEqual(region[:2], (0, 3))
+        self.assertGreater(region[2].x1, 114)
+
+    def test_display_operator_does_not_lose_its_upper_limit_to_prose(self):
+        from server import pdf_layout as pl
+
+        shared = block(
+            line(span("We use", 28, 28)),
+            line(span("r", 90, 33, 7, "CMMI7")),
+            line(span("X", 90, 44, 12, "CMEX10")),
+        )
+        below = block(line(span("k=0", 90, 55, 7, "CMMI7")))
+        blocks, groups = pl._display_boundary([shared, below], [["We use", "r", "X"], ["k=0"]])
+        self.assertEqual(groups, [["We use"], ["r", "X"], ["k=0"]])
+        (region,) = pl._regions(blocks, pl.pdf.Rect(0, 0, 300, 400))
+        self.assertEqual(region[:2], (1, 3))
+        self.assertLessEqual(region[2].y0, 26)
+        shared["lines"][0]["spans"][0]["text"] = "and"
+        blocks, groups = pl._display_boundary([shared, below], [["and r", "X"], ["k=0"]])
+        self.assertEqual(groups, [["and r", "X"], ["k=0"]])
+        (region,) = pl._regions(blocks, pl.pdf.Rect(0, 0, 300, 400))
+        self.assertEqual(region[:2], (0, 2))
+
     def test_boundaries_keep_brackets_and_connectives_but_not_prose(self):
         from server import pdf_layout as pl
 

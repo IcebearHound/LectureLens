@@ -2758,6 +2758,45 @@ class StudioFlow(TestCase):
             fetch.assert_called_once()
             self.assertEqual(fetch.call_args.args[0].id, "hy-mt3-1.8b")
 
+    def test_substitution_warning_does_not_rewrite_old_text_and_repair_needs_no_model(self):
+        from server import translation
+
+        original = dict(type="text", en="Substituting (3) into (8) gives", zh="把(3)替换为(8)得到")
+        keep = dict(type="text", en="Inspect the source.", zh="核对原稿。")
+        with store.database() as db:
+            for n in range(1, 7):
+                page = dict(n=n, parts=[keep, original] if n == 1 else [keep], issues=0, noText=False)
+                db.execute(
+                    "INSERT INTO studio_translations VALUES(?,?,?,?)",
+                    (self.did, n, "offline", store.dumps(page)),
+                )
+
+        def first():
+            return self.studio.translation_pages(self.course, self.did)["pages"][0]
+
+        self.assertEqual(first()["issues"], 1)
+        self.assertEqual(
+            first()["parts"][1],
+            dict(original, flag="review", substitutionRisk=True, substitutionHint="把(3)代入(8)，可得"),
+        )
+        before = self.studio.decorate(self.course)["decks"][0]["translation"]
+        self.assertEqual(before["issues"], 1)
+        with (
+            patch.object(translation, "available", return_value=False),
+            patch.object(translation, "local") as cpu,
+        ):
+            plan = self.plan(what="translate", repair=True, model=None)
+            self.assertEqual((plan["calls"], plan["unique"], plan["documents"][0]["updates"]), (0, 0, 1))
+            self.assertEqual(first()["parts"][1]["zh"], original["zh"])
+            result = self.send(plan, model=None)
+            self.assertEqual((result["status"], result["finished"]), ("done", 1))
+            cpu.assert_not_called()
+        self.assertEqual(first()["parts"][0], keep)
+        self.assertEqual(first()["parts"][1]["zh"], "把(3)代入(8)，可得")
+        self.assertEqual(first()["issues"], 0)
+        self.assertNotIn("substitutionRisk", first()["parts"][1])
+        self.assertNotIn("substitutionHint", first()["parts"][1])
+
     def test_cpu_targeted_repair_keeps_good_sentences_and_retains_a_failed_attempt(self):
         from server import translation
 

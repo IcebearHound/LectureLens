@@ -4,11 +4,41 @@ import katex from 'katex'
 import { parseMarkup, mathSpans } from '../src/markup.ts'
 import { inlineClips, regions, visualLines } from '../src/pdfRanges.ts'
 import { compile, checkExperiment } from '../src/studio/scalar.ts'
-import { constraint, conclusion, experiment, lessonNumbers, fromStep } from '../src/studio/derive.ts'
+import {
+  constraint,
+  conclusion,
+  experiment,
+  lessonNumbers,
+  fromStep,
+  stepText,
+} from '../src/studio/derive.ts'
 import { boardText, graph } from '../src/studio/visuals.ts'
-import { joinStep, matchingLine, sentence, nextQuestion } from '../src/summary/story.ts'
+import {
+  joinStep,
+  matchingLine,
+  sentence,
+  nextQuestion,
+  sourceParagraphs,
+  sourceSentence,
+} from '../src/summary/story.ts'
 
 const tokens = (s) => (parseMarkup(s) || []).flatMap((t) => t.children || [t])
+test('summary quotes finish a wrapped sentence but do not cross a display or a bullet', () => {
+  const lead = 'If there is a leak in the'
+  const lines = sourceParagraphs([
+    lead,
+    'pipe, the pressure drops.',
+    lead,
+    '',
+    'check the valve.',
+    lead,
+    '• shut the valve.',
+  ])
+  assert.equal(sourceSentence(lines[0]), lead + ' pipe, the pressure drops.')
+  assert.equal(sourceSentence(lines[1]), '')
+  assert.equal(sourceSentence(lines[4]), '')
+  assert.equal(lines[5], '• shut the valve.')
+})
 const math = (s) =>
   tokens(s)
     .filter((t) => t.type.startsWith('math_'))
@@ -160,6 +190,18 @@ test('binary coefficients are only switches; no inferred continuous graph for a 
   assert.equal(experiment(a, 1, lessonNumbers(a)), undefined)
   a.takeaway = '要区分力和位移的关系。'
   assert.equal(conclusion(a), a.takeaway)
+})
+test('search reaches the actual worked step or an authored replacement', () => {
+  const unit = model(2)
+  const question = constraint(unit, 2, lessonNumbers(unit)).question
+  assert.equal(
+    stepText(unit).findIndex((lines) => lines.some((s) => s.includes(question))),
+    2,
+  )
+  unit.hotspots = [{ step: 3, title: '位置', marks: [{ label: '左侧', reason: '看刻度线' }] }]
+  const lines = stepText(unit)[2]
+  assert.ok(lines.includes('看刻度线'))
+  assert.ok(!lines.some((s) => s.includes(question)))
 })
 test('sentence links preserve formulas and stop when a topic changes', () => {
   const a = model(2)

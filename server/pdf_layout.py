@@ -18,7 +18,7 @@ import pymupdf as pdf
 
 from .render import CONTACT, PDF_LOCK, strip_private, tidy
 
-VERSION = 9
+VERSION = 11
 FLAGS = pdf.TEXTFLAGS_TEXT & ~pdf.TEXT_PRESERVE_LIGATURES
 _LOCK = RLock()
 _MATH_FONT = re.compile(
@@ -34,6 +34,7 @@ _WORD = re.compile(r"[a-zA-Z]{3,}|[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]|[а-
 _TEX = re.compile(r"\$\$|\\(?:begin\b|frac\b|sqrt\b|left\b|[([])|\x60[^\x60]*\x60|(?<!\\)\$[^\n$]+\$")
 _TAG = re.compile(r"^\(\d+(?:[.:-]\d+)*[a-z]?\)$")
 _SYMBOL_FONT = re.compile(r"CMSY|MSBM|CMEX|LMSY|MTSY|Symbol", re.I)
+_EXTENSION = re.compile(r"CMEX|LMEX|STIXSize", re.I)
 _ROMAN = re.compile(r"^(?:[A-Z]{6}\+)?CM(?:R|TI|BX|SL|SS|BXTI)\d+$", re.I)
 _LIGATURE = re.compile(r"[a-zA-Z]+[↵✏][a-zA-Z]+")
 
@@ -251,6 +252,49 @@ def _inline(block, page):
                 yield [label, box]
 
 
+def _display_boundary(blocks, groups):
+    """Separate an operator from the end of an introductory paragraph.
+
+    In some TeX PDFs the top half of a large sum or matrix starts in the
+    previous text block. Split only at a matching line *and* text boundary,
+    so existing translation offsets and raw line numbers stay valid.
+    """
+    out, rows = [], []
+    for block, group in zip(blocks, groups, strict=True):
+        lines = block["lines"]
+        cut = len(lines)
+        if len(lines) > 1 and len(group) > 1:
+            for i in range(len(lines) - 1, 0, -1):
+                spans = lines[i]["spans"]
+                text = "".join(s["text"] for s in spans).strip()
+                if not text or _word(text):
+                    break
+                if any(_EXTENSION.search(s["font"]) for s in spans):
+                    cut = i
+            # A small upper limit may occupy the preceding line of its own.
+            if 1 < cut < len(lines):
+                top = pdf.Rect(lines[cut - 1]["bbox"])
+                op = pdf.Rect(lines[cut]["bbox"])
+                if top.height < op.height and op.x0 <= (top.x0 + top.x1) / 2 <= op.x1:
+                    cut -= 1
+        count = len(lines) - cut
+        if (
+            0 < count < len(group)
+            and _word(" ".join(group[:-count]))
+            and group[-count:] == ["".join(s["text"] for s in line["spans"]).strip() for line in lines[cut:]]
+        ):
+            for part, labels in ((lines[:cut], group[:-count]), (lines[cut:], group[-count:])):
+                rect = pdf.Rect(part[0]["bbox"])
+                for line in part[1:]:
+                    rect |= pdf.Rect(line["bbox"])
+                out.append(dict(block, lines=part, bbox=tuple(rect)))
+                rows.append(labels)
+        else:
+            out.append(block)
+            rows.append(group)
+    return out, rows
+
+
 def _regions(blocks, bounds):
     """Group neighbouring display fragments. Prose is a hard boundary."""
     entries = []
@@ -275,7 +319,10 @@ def _regions(blocks, bounds):
             and re.search(r"\d+\s*/\s*\d+\s*$", label)
         )
         math = any(_MATH_FONT.search(s["font"]) for s in ss)
-        signal = bool(_OPERATOR.search(label) or _SPECIAL.search(label))
+        # A summation in an extension font can be encoded as plain 'X'.
+        signal = bool(
+            _OPERATOR.search(label) or _SPECIAL.search(label) or any(_EXTENSION.search(s["font"]) for s in ss)
+        )
         # A fraction or large operator can share its first block with a
         # short connective (e.g. "and" on the preceding line).
         content = (
@@ -286,8 +333,18 @@ def _regions(blocks, bounds):
         # Adjacent variable names in different script sizes may look like
         # a single English word in the joined string, e.g. x with indices.
         prose = bool(_word(content))
-        if prose and math and signal and not any(_word(s["text"]) for s in ss):
-            prose = False
+        if prose and math and (signal or any(s["size"] < size * 0.91 for s in ss)):
+            # Products and indexed symbols need no operator at all. Read
+            # the spans: 'K' with subscript 'ij' is not the word 'Kij'.
+            # A run of matrix letters or an italic constant can share the
+            # same span, but a neighbouring prose word must still stop us.
+            prose = any(
+                _word(s["text"])
+                and not (
+                    _MATH_FONT.search(s["font"]) and re.fullmatch(r"(?:[A-Z]{3,}|const)", s["text"].strip())
+                )
+                for s in ss
+            )
         candidate = bool(ss and label.strip() and not prose and not _TEX.search(label) and not footer)
         entries.append((rect, size, candidate, math, signal, footer, label))
     i = 0
@@ -356,6 +413,7 @@ def analyze(page, blocks, paragraphs):
     raw, translated, inline = [], [], []
     bounds = page.rect * page.derotation_matrix
     blocks, paragraphs, joins = _join_scripts(blocks, paragraphs)
+    blocks, paragraphs = _display_boundary(blocks, paragraphs)
     positions = [0]
     for group in paragraphs:
         positions.append(positions[-1] + len(group))
@@ -369,6 +427,7 @@ def analyze(page, blocks, paragraphs):
         else []
     )
     raw_blocks, groups, raw_joins = _join_scripts(raw_blocks, _native_rows(page, raw_blocks))
+    raw_blocks, groups = _display_boundary(raw_blocks, groups)
     offsets = [0]
     for group in groups:
         offsets.append(offsets[-1] + len(group))

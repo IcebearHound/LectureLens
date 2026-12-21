@@ -322,6 +322,8 @@ class Planning(TestCase):
             "Update x ← x + y": "更新x ← x + y",
             "Input: X = 1": "输入： X = 1",
             "The derivative of f with respect to x is defined as": "f关于x的导数定义为",
+            "As shown on page 8, let the derivative of $h(t)$ be zero.": "如第8页所示，令$h(t)$的导数为零。",
+            "The dual objective function (see pp. 20) can be written as": "对偶目标函数（见第20页）可以写成",
             "Decision making: state →action": "决策： 状态 → 动作",
             "K(x, z) = (xTz)2 or (1 + xTz)2": "K(x, z) = (xTz)2或(1 + xTz)2",
         }
@@ -338,6 +340,39 @@ class Planning(TestCase):
         self.assertNotIn("权重", rules.prepare("Measure the weight of a bicycle.")[1])
         self.assertIn("自定义", mt.Rules("trace=自定义").prepare("Find the trace of the matrix.")[1])
 
+    def test_substitution_is_not_replacement_and_never_discards_a_condition(self):
+        from server import translation as mt
+
+        rules = mt.Rules()
+        for en, zh in [
+            ("Substitute $s$ into $d=st$.", "把$s$代入$d=st$。"),
+            ("By substituting (2) into (4), we get", "把(2)代入(4)，可得"),
+            ("We then substitute (3) and (6) into (8) to obtain (9).", "再把(3)和(6)代入(8)，得到(9)。"),
+            ("Substituting the above equation into (2) yields", "把上式代入(2)，可得"),
+            ("Substitute $a$ and $b$ into $f$ to find $t$.", "把$a$和$b$代入$f$，求出$t$。"),
+        ]:
+            self.assertEqual(rules.prepare(en), ("", [], zh))
+        for en in ["Substitute $a$ for $b$.", "Substitute $s$ into $f$ only if the temperature drops."]:
+            self.assertTrue(rules.prepare(en)[0])
+        src = "Substitute $x$ into $f$."
+        self.assertFalse(mt._incorrect_substitution(src, "在$f$中代入$x$。"))
+        self.assertTrue(mt._incorrect_substitution(src, "把$f$代入$x$。"))
+        self.assertFalse(mt._incorrect_substitution("Substitute $x$ for $f$.", "用$x$替换$f$。"))
+
+    def test_noise_in_a_diagram_does_not_discard_the_surrounding_prose(self):
+        from server import translation as mt
+
+        labels = [dict(type="text", ocr=True, en=t) for t in ("[at", "c]x", "o(ut", "la{b", "ctr")]
+        native = dict(type="text", en="State")
+        caption = dict(type="text", ocr=True, en="The pressure varies with height.")
+        mt._check_labels([*labels, native, caption])
+        self.assertTrue(all(p.get("unclearScan") for p in labels))
+        self.assertNotIn("unclearScan", native)
+        self.assertNotIn("unclearScan", caption)
+        clear = [dict(type="text", ocr=True, en=t) for t in ("north", "speed", "time", "dist.", "t)")]
+        mt._check_labels(clear)
+        self.assertFalse(any("unclearScan" in p for p in clear))
+
     def test_local_quality_checks_cover_quantifiers_and_spurious_numbering(self):
         from server.translation import offline_result
 
@@ -352,6 +387,10 @@ class Planning(TestCase):
         self.assertEqual(offline_result("Given α and β", "已知α和b", "")[1], "review")
         self.assertEqual(offline_result("Adler", "阿德勒，你好吗？", ""), ("", "original"))
         self.assertEqual(offline_result("If p ≤ q", "若 p ≤ q", "split")[1], "split")
+        self.assertEqual(
+            offline_result("Different shapes represent sizes.", "不同的形状表示不同的形状。", "")[1], "review"
+        )
+        self.assertEqual(offline_result("Spam or not spam?", "垃圾邮件还是非垃圾邮件？", "")[1], "")
         self.assertEqual(
             offline_result("Substitute x into the expression.", "将 x 替换为表达式。", "")[1],
             "review",

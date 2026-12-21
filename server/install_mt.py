@@ -42,6 +42,8 @@ class Model:
             )
         if all(find_spec(module) is not None for module in ("ctranslate2", "sentencepiece")):
             return ""
+        if os.name == "nt":
+            return "在本机服务目录双击「安装离线英译中.cmd」安装 CPU 翻译依赖，然后点刷新。"
         return "在本机版的 Python 环境运行 python -m pip install -r requirements-mt.txt，安装 CPU 翻译依赖。"
 
 

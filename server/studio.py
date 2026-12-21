@@ -44,7 +44,8 @@ def decorated_snapshot(db, course):
                 dict(json.loads(r["body"]), id=r["id"], provider=r["provider"])
             )
     for r in db.execute(
-        """SELECT t.deck,count(*) AS total, sum(json_extract(t.body,'$.issues')) AS issues
+        """SELECT t.deck,count(*) AS total, sum(json_extract(t.body,'$.issues')) AS issues,
+                  max(instr(lower(t.body),'substitut')) AS check_substitution
               FROM studio_translations t JOIN decks d ON d.id=t.deck
               WHERE d.course=? AND d.archived=0 GROUP BY t.deck""",
         (course,),
@@ -52,9 +53,11 @@ def decorated_snapshot(db, course):
         did = r["deck"]
         if d := by_deck.get(did):
             issues = r["issues"]
-            # Old editions can now have a missing-formula warning. Report
-            # exactly what the reader and targeted repair preview will show.
-            if any(p.get("mathRuns") or p.get("mathJoins") or p.get("ligatures") for p in d["pages"]):
+            # Report exactly what the reader and targeted repair preview show,
+            # including any warnings discovered after the original export.
+            if r["check_substitution"] or any(
+                p.get("mathRuns") or p.get("mathJoins") or p.get("ligatures") for p in d["pages"]
+            ):
                 issues = sum(p["issues"] for p in translations(db, course, did)["pages"])
             d["translation"] = dict(total=r["total"], issues=issues)
     return book
@@ -83,6 +86,8 @@ def translations(db, course, did):
         for r in db.execute("SELECT body,provider FROM studio_translations WHERE deck=? ORDER BY n", (did,))
     ]
     pdf_layout.apply_translations(pages, ASSETS / did)
+    for page in pages:
+        translation.review_reading(page)
     return dict(title=row["title"], count=row["count"], pages=pages)
 
 
@@ -196,17 +201,37 @@ class TranslationPlan:
                     part.pop("zhRuns", None)
                     if idx in protected or part["type"] != "text":
                         continue
+                    if repair and not part.get("flag"):
+                        retained += 1
+                        continue
+                    if part.get("unclearScan"):
+                        # A dictionary entry can still identify a label. Never
+                        # spend a model call reconstructing unreadable pixels.
+                        if title := rules.lookup.get(part["en"].casefold()):
+                            part.update(zh=title, method="glossary")
+                            part.pop("unclearScan")
+                            part.pop("flag", None)
+                            direct += 1
+                            page_changed = True
+                        else:
+                            retained += 1
+                        continue
                     previous = None
                     if repair:
-                        if not part.get("flag"):
-                            retained += 1
-                            continue
                         if offline and part.get("zh"):
                             previous = dict(part)
                         # Only send original source, never existing machine prose.
                         if part.pop("repaired", False) and not translation.BROKEN.search(part["en"]):
                             part.pop("broken", None)
-                        for k in ("zh", "method", "flag", "reflow", "mathMissing"):
+                        for k in (
+                            "zh",
+                            "method",
+                            "flag",
+                            "reflow",
+                            "mathMissing",
+                            "substitutionRisk",
+                            "substitutionHint",
+                        ):
                             part.pop(k, None)
                         page_changed = True
                     text = part["en"]

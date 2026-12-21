@@ -10,7 +10,16 @@ import {
 import type { Article } from '../studio/types.ts'
 import { conclusion } from '../studio/derive.ts'
 import { visualLines } from '../pdfRanges.ts'
-import { matchingLine, milestones, relevance, sentence, sentences, shortReason } from './story.ts'
+import {
+  matchingLine,
+  milestones,
+  relevance,
+  sentence,
+  sentences,
+  shortReason,
+  sourceParagraphs,
+  sourceSentence,
+} from './story.ts'
 
 export type Link = { text: string; target: Place; title?: string; note?: string; page?: number }
 export type Section = {
@@ -50,15 +59,17 @@ function sourceLine(p: Page, names: Map<string, Term>, did: string) {
   for (const word of p.terms) {
     const t = names.get(word)
     if (t?.page === p.n && t.deck === did && ['definition', 'course', 'user', 'assist'].includes(t.source)) {
-      const fact = sentence(t.meaning)
+      const fact = sourceSentence(t.meaning)
       if (fact && fact.length <= 170) return fact
     }
   }
   const blocks = p.mathBlocks || []
   const body = readingText(p)
-  const lines = visualLines(body, body === p.text ? p.mathJoins : undefined).flatMap((line, i) => {
-    if (blocks.some(([a, b]) => i >= a && i < b)) return []
-    const text = sentence(line.trim().replace(/^[·●•◼◆]\s*/u, ''))
+  const raw = visualLines(body, body === p.text ? p.mathJoins : undefined).map((line, i) =>
+    blocks.some(([a, b]) => i >= a && i < b) ? '' : line,
+  )
+  const lines = sourceParagraphs(raw).flatMap((line) => {
+    const text = sourceSentence(line.trim().replace(/^[·●•◼◆]\s*/u, ''))
     if (
       !text ||
       text.length < 9 ||

@@ -22,6 +22,32 @@ export function sentence(text: string, last = false) {
   return (last ? parts.at(-1) : parts[0]) || ''
 }
 
+// A line break in an extracted slide can split a single sentence. Do not
+// promote "If the pressure is greater than the" to a takeaway. Keep visual
+// barriers (empty lines, displays and bullets) and separate headings intact.
+const dangling =
+  /(?:[,，、：:]|\b(?:a|an|the|and|as|by|for|from|if|in|into|is|are|of|on|or|than|that|their|to|with|which|when|without))$/iu
+export function sourceSentence(text: string) {
+  const line = sentence(text)
+  return dangling.test(line) || /(?:\.\.\.|…)$/.test(line) ? '' : line
+}
+export function sourceParagraphs(lines: string[]) {
+  const paragraphs: string[] = []
+  for (const raw of lines) {
+    const line = raw.trim()
+    const prev = paragraphs.at(-1)
+    if (
+      prev &&
+      /^[a-z]/.test(line) &&
+      /[a-zA-Z]/.test(prev) &&
+      (dangling.test(prev) || (prev.length >= 34 && !/[.!?;。！？；]$/.test(prev)))
+    ) {
+      paragraphs[paragraphs.length - 1] = prev + (prev.endsWith('-') ? '' : ' ') + line
+    } else paragraphs.push(line)
+  }
+  return paragraphs
+}
+
 // Lexical overlap selects an existing passage, never manufactures an inference.
 const fillers =
   /什么|怎么|怎样|如何|为什么|哪些|能不能|可以|一个|两个|几个|是否|所以|就能|因为|如果|给定|然后|已经|接下来|这一步|第一|第二|最后|得到|这里|判断|本章|本节|时候|其中|情况|因此|对于|这个|这些|那个|这样|还是|相同|需要|还有|我们|分析一下|[的地得了和与在是否能吗把从对用到来有]/gu

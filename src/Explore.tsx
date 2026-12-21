@@ -35,6 +35,7 @@ import { BatchEditor, eligible } from './BatchEditor'
 import { quickPractice, type Card } from './focus'
 import { pathTo, personalNote, supplementId, useAtlas } from './atlas/model'
 import { lessonTerms } from './studio/types'
+import { conclusion, stepText } from './studio/derive'
 import { PathEntry, paths } from './practice/Paths'
 import {
   type Deck,
@@ -365,6 +366,15 @@ export function SearchDialog({ close }: { close: () => void }) {
   const symbols = literal(deferred)
   const mathOnly = filter === '公式'
   const hasMath = useMemo(() => book.decks.some((d) => d.pages.some((p) => p.formulas?.length)), [book])
+  const screens = useMemo(
+    () =>
+      new Map(
+        book.decks.flatMap((d) =>
+          (d.lessons || []).map((unit) => [unit, stepText(unit).map((row) => row.map(norm))] as const),
+        ),
+      ),
+    [book],
+  )
   const all = useMemo(() => {
     const found: Found[] = []
     if (mathOnly) {
@@ -453,13 +463,21 @@ export function SearchDialog({ close }: { close: () => void }) {
         }
       for (const [i, unit] of (deck.lessons || []).entries()) {
         const strong = norm(unit.title + ' ' + unit.question).includes(query)
+        const step = strong ? -1 : screens.get(unit)!.findIndex((row) => row.some((s) => s.includes(query)))
+        const gist =
+          !strong && step < 0 && unit.thread?.gist && norm(unit.thread.gist).includes(query)
+            ? unit.thread.gist
+            : ''
+        const takeaway = conclusion(unit)
         if (
           strong ||
+          step >= 0 ||
+          gist ||
           norm(
             [
               unit.bridge,
               unit.takeaway,
-              ...unit.steps.map((s) => s.title + s.body + s.why + s.mark),
+              takeaway,
               ...unit.terms.map((t) => t.name + t.en + t.meaning + t.example),
               unit.quiz.q,
               unit.quiz.why,
@@ -474,8 +492,19 @@ export function SearchDialog({ close }: { close: () => void }) {
           found.push({
             type: '精讲',
             title: unit.title,
-            subtitle: deck.title + ' · ' + unit.takeaway,
-            place: lessonPlace(deck, i + 1),
+            subtitle:
+              deck.title +
+              ' · ' +
+              (step >= 0
+                ? '第 ' + (step + 1) + ' 步 · ' + unit.steps[step].title
+                : gist
+                  ? '本节总结 · ' + gist
+                  : takeaway),
+            place: {
+              ...lessonPlace(deck, i + 1),
+              ...(step >= 0 ? { step: step + 1 } : {}),
+              ...(gist ? { summary: 'section' } : {}),
+            },
             score: strong ? 11 : 7,
           })
         }
@@ -519,7 +548,7 @@ export function SearchDialog({ close }: { close: () => void }) {
           })
       }
     return found.sort((a, b) => b.score - a.score)
-  }, [book, state, query, symbols, mathOnly])
+  }, [book, state, query, symbols, mathOnly, screens])
   const list = filter === '全部' ? all : all.filter((r) => r.type === filter)
   const select = (r: Found) => {
     if (r.place) go(r.place, r.term)

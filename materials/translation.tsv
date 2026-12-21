@@ -189,6 +189,8 @@ euclidean distance	欧氏距离
 differentiable	可微
 continuous function	连续函数
 objective function	目标函数
+primal objective function	原始目标函数
+dual objective function	对偶目标函数
 convex function	凸函数
 affine function	仿射函数
 gradient	梯度
@@ -475,6 +477,7 @@ stationarity condition	驻点条件
 complementary slackness	互补松弛性
 upper bound	上界
 lower bound	下界
+union bound	并集界
 infimum	下确界
 supremum	上确界
 dual variable	对偶变量

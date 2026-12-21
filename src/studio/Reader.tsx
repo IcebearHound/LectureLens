@@ -608,6 +608,8 @@ function needsSource(p: Segment) {
 }
 
 function reviewText(p: Segment) {
+  if (p.unclearScan) return '图中文字没认清，请对照原图'
+  if (p.substitutionRisk) return p.substitutionHint ? '代入关系待核' : '代入关系待核：原句是把前者代入后者'
   const language = !p.flag
     ? ''
     : p.flag === 'original'
@@ -634,8 +636,8 @@ function retained(p: Segment) {
   return p.type === 'keep' || p.method === 'keep'
 }
 
-// A matrix can become a dozen separate text blocks. Collapse such runs
-// only while the original is visible; never fold warnings or search hits.
+// Keep uncertain diagram labels together with a single warning. Never
+// hide a search hit, or collapse a formula while its source is hidden.
 function groupSegments(parts: Segment[], fold: boolean): (Segment | Segment[])[] {
   if (!fold) return parts
   const groups: (Segment | Segment[])[] = []
@@ -646,8 +648,10 @@ function groupSegments(parts: Segment[], fold: boolean): (Segment | Segment[])[]
     pending = []
   }
   for (const p of parts) {
-    if (retained(p) && !p.flag && !needsSource(p) && !p.fromPage && !p.continues) pending.push(p)
-    else {
+    if (p.unclearScan || (retained(p) && !p.flag && !needsSource(p) && !p.fromPage && !p.continues)) {
+      if (pending.length && !!pending[0].unclearScan !== !!p.unclearScan) flush()
+      pending.push(p)
+    } else {
       flush()
       groups.push(p)
     }
@@ -828,14 +832,18 @@ export function ParallelView() {
                     </div>
                   )
                 }
-                return groupSegments(parts, source && both && !lower && !row.noText).map((p, i) => {
+                return groupSegments(parts, source && both && !lower && !scope && !row.noText).map((p, i) => {
                   if (Array.isArray(p)) {
                     return (
                       <details key={page.n + ':' + i} className="parallel-originals">
-                        <summary>原稿中的公式与标记 · {p.length} 段</summary>
+                        <summary>
+                          {p[0].unclearScan ? '图中文字没认清，请对照原图' : '原稿中的公式与标记'} ·{' '}
+                          {p.length} 段
+                        </summary>
                         {p.map((item, j) => (
                           <p key={j} lang="en">
                             {item.en}
+                            {item.unclearScan && item.zh && item.en !== item.zh && ' · 旧译待核：' + item.zh}
                           </p>
                         ))}
                       </details>
@@ -886,9 +894,20 @@ export function ParallelView() {
                           />
                         </p>
                       )}
+                      {p.substitutionHint && (
+                        <p>
+                          建议读作：
+                          <TextWithMath
+                            did={deck.id}
+                            page={page}
+                            text={p.substitutionHint}
+                            runs={p.mathRuns}
+                          />
+                        </p>
+                      )}
                       {!!p.zh &&
                         !keep &&
-                        (p.mathMissing ? (
+                        (p.mathMissing || p.substitutionRisk || p.unclearScan ? (
                           <details className="parallel-originals" open={!!(lower && match)}>
                             <summary>展开待核译文</summary>
                             <p>
