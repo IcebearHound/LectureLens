@@ -12,7 +12,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python scripts/windows_release.py compile
+      - run: python -X utf8 -m unittest discover -s tests -p test_windows_launcher.py -v
+      - run: python -X utf8 -m unittest discover -s tests -p test_managed.py -v
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-launcher
+          path: .generated/windows/LectureLens-Launcher.exe
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
   build:
+    needs: windows
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -30,6 +50,12 @@ jobs:
       - run: python -m unittest discover -s tests -p test_pages.py
       - name: Build Pages and downloadable local backend
         run: npm run build:pages
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-launcher
+          path: .generated/windows
+      - name: Publish the verified Windows install pair
+        run: python scripts/windows_release.py publish
       - name: Check release contents
         run: python -m unittest discover -s tests -p test_release.py
       - uses: actions/upload-pages-artifact@v4

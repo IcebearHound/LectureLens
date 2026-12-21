@@ -1,7 +1,9 @@
 import { reader } from './lens/portable'
 import { importTotals } from './importTotals'
-import { ServiceButton } from './control/Connect'
-import { linked } from './service'
+import { Gateway, ServiceButton } from './control/Connect'
+import { firstVisit, Tour } from './control/Tour'
+import { Setup, setupRequest } from './control/Setup'
+import { enableWake, linked } from './service'
 import { Contents, ExportDialog } from './lens/Package'
 import { preferences } from './preferences'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -52,6 +54,7 @@ import {
 } from './model'
 import { StudioDialog, useStudio } from './studio/Studio'
 import { withReasoning } from './studio/reasoning'
+import { clearConnections, remember } from './studio/profiles'
 import { live, lessonTerm, type Topic } from './studio/types'
 import { Blank, Brand, Spinner } from './common'
 import type { CourseExercise } from './practice/courseExamples'
@@ -170,9 +173,21 @@ export default function App() {
   const [error, setError] = useState('')
   const [message, say] = useState('')
   const timer = useRef(0)
-  const [modal, setModal] = useState<DialogName>(() =>
-    !reader && new URLSearchParams(location.search).has('backend') ? 'backend' : '',
-  )
+  const [startup, resetRequest] = useState(setupRequest)
+  const [modal, setModal] = useState<DialogName>(() => {
+    if (reader) return ''
+    if (new URLSearchParams(location.search).has('backend')) return 'backend'
+    if (startup.setup === 'ai' || startup.setup === 'translation') return 'setup'
+    if (startup.newCourse) return 'new'
+    if (firstVisit(preferences.get('ll:course') || '')) return 'tour'
+    return ''
+  })
+  useEffect(() => {
+    if (reader || (!startup.setup && !startup.newCourse)) return
+    const url = new URL(location.href)
+    for (const key of ['setup', 'new', 'provider', 'effort']) url.searchParams.delete(key)
+    history.replaceState(null, '', url)
+  }, [startup])
   useEffect(() => {
     if (modal !== 'backend' && !reader) {
       const url = new URL(location.href)
@@ -202,10 +217,10 @@ export default function App() {
   const mobile = useNarrow(980)
   const { records, write, init, unsaved, sync, markEpoch } = useRecords()
   const librarySeq = useRef(0)
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (poll = false) => {
     const seq = ++librarySeq.current
     try {
-      const response = await api<Library>('library')
+      const response = await api<Library>(poll ? 'library?poll' : 'library')
       if (seq === librarySeq.current) setLib(response)
     } catch (e) {
       if (seq === librarySeq.current) setError(errorText(e))
@@ -218,9 +233,12 @@ export default function App() {
   const busy = imports?.remaining || 0
   useEffect(() => {
     if (!busy) return
-    const handle = setInterval(refresh, 1250)
+    const handle = setInterval(() => void refresh(true), 1250)
     return () => clearInterval(handle)
   }, [busy, refresh])
+  useEffect(() => {
+    if (lib?.launcher) void enableWake(lib.launcher)
+  }, [lib?.launcher])
   const activeCourses = lib?.courses.filter((c) => !c.archived) || []
   const course =
     activeCourses.find((c) => c.id === route.cid) ||
@@ -234,6 +252,8 @@ export default function App() {
   }, [cid])
   const { studio, syncStudio } = useStudio(reader ? '' : cid, loadStudioBook, refresh)
   const apply = (value: ModelConfig) => {
+    if (value.enabled) remember(value)
+    else clearConnections()
     setConfig(value)
     if (linked()) return
     preferences.set(
@@ -478,6 +498,8 @@ export default function App() {
       reader &&
       [
         'library',
+        'setup',
+        'new',
         'manage',
         'studio',
         'agent',
@@ -496,6 +518,7 @@ export default function App() {
     setModal(example.task.kind)
   }
   const close = () => {
+    if (modal === 'setup') resetRequest(setupRequest())
     setModal('')
     setDraftId(undefined)
   }
@@ -973,13 +996,31 @@ export default function App() {
         </div>
       )}
       {content}
+      {!reader && modal === 'tour' && <Tour close={close} create={() => setModal('new')} />}
+      {!reader && !lib && error && modal === 'new' && (
+        <Gateway creating close={close} connect={() => void refresh()} />
+      )}
       {!reader && modal === 'package' && (
         <ExportDialog key={cid} course={course} book={activeBook} close={close} />
       )}
       {lib && modal === 'library' && <CourseManager {...globals} />}
-      {lib && (modal === 'import' || modal === 'bookImport') && (
+      {!reader && lib && modal === 'setup' && (
+        <Setup
+          config={config}
+          request={startup}
+          apply={apply}
+          close={close}
+          finish={() => {
+            resetRequest(setupRequest())
+            setModal(startup.newCourse ? 'new' : '')
+          }}
+        />
+      )}
+      {lib && (modal === 'import' || modal === 'bookImport' || modal === 'new') && (
         <ImportDialog
           {...globals}
+          course={modal === 'new' ? undefined : course}
+          book={modal === 'new' ? undefined : activeBook}
           preset={modal === 'bookImport' ? 'textbook' : ''}
           queueStudio={(ids, what) => prepare({ ids, what })}
         />

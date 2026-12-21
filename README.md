@@ -1,6 +1,6 @@
 # LectureLens · 把课件变成可以推演的讲义
 
-**[打开学习平台](https://icebearhound.github.io/LectureLens/)** · **[打开 .lens 课程包](https://icebearhound.github.io/LectureLens/?lens)** · **[下载本机后端 ZIP](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)** · [本机使用说明](docs/本机使用.md)
+**[打开学习平台](https://icebearhound.github.io/LectureLens/)** · **[新建课程](https://icebearhound.github.io/LectureLens/?new)** · **[打开 .lens 课程包](https://icebearhound.github.io/LectureLens/?lens)** · [Windows 安装](docs/Windows部署.md) · [手动安装](docs/本机使用.md)
 
 从一个看不懂的词，走到一段能自己算完的推导。公开阅读版用编译原理作示例：**92 讲、229 则补讲、315 个中英词条、92 道自测**。可直接打开，不用注册或填写密钥。
 
@@ -8,6 +8,7 @@
 
 ## 在浏览器里试一遍
 
+- 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。
 - 从[第一讲](https://icebearhound.github.io/LectureLens/#/01/1)点「源程序」，再沿着释义里的链接查下一个词。用 `Ctrl+K` 搜中文名、别名、英文或讲解内容。
 - 想知道这章要解决什么，点「本章总结」。点目标或讲解回到对应位置，点术语直接看解释。「本节总结」把每一步用到的条件、结论和出处放在一起。
 - 试搜「一轮分组」，会直接展开[这条 DFA 化简补讲](https://icebearhound.github.io/LectureLens/#/03/7/note/71)，先自己想，再看答案。点补讲标题右侧的链接图标，可以单独分享一道题。
@@ -25,12 +26,16 @@
 
 网页和下载包使用同一套界面。读公开课或 .lens 不需要连接；导入原稿、制作精讲或翻译时，再用[本机服务面板](https://icebearhound.github.io/LectureLens/?backend)。
 
-1. 准备 Python 3.11+，下载[本机后端](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)并完整解压。网页已经编译好，普通启动和模型 API 不需要 Node.js。使用 MCP 需另装 Node.js 24，使用 Codex 需本机已登录的 Codex CLI。
-2. Windows 双击 [启动学习平台.cmd](启动学习平台.cmd)；macOS / Linux 在解压后的目录运行 `python3 start.py`。首次启动会联网安装依赖。可直接用[本机面板](http://127.0.0.1:7315/?backend)，也可以在「网页连接」生成一次性连接码，交给同一台电脑上的网页。保持启动窗口运行；结束时按 `Ctrl+C`。
-3. 打开「导入资料」，把文件或整个文件夹拖进去，也可以点「选择文件夹」。一个学期有多门课？选「按目录分课」，核对分组和课程，再确认导入。支持 PPT/PPTX、PDF、教材 EPUB、作业、实验和只读源码。Office 文档需要对应的桌面 Office 或 LibreOffice，也可以先转成 PDF。
-4. 导入时勾选「导入后制作 AI 精讲」，或在「精讲工坊」挑选已有资料。选择 **Codex、模型 API 或 MCP**，先看分组、出处、附图和调用预估，再确认生成。只想阅读或检索时，无需模型。
-5. 全英文 PDF 可选本机 CPU 翻译或上述三种模型连接，也能只复核有警告的译文。对照阅读和双语 PDF 保留识别出的原稿公式；在网页点一下可放大。离线默认 QuickMT，另有两种 Hy-MT3，模型须另行下载。
-6. 打开「课程包 → 导出 .lens 课程包」。打包时可继续阅读，完成后点「下载课程包」保存。导出不会触发生成。[查看包含的文件与压缩方式](docs/课程包.md)。
+**Windows 10 / 11 x64**：点「新建课程」，下载并打开一次[启动器](https://icebearhound.github.io/LectureLens/LectureLens-Launcher.exe)。选好磁盘或文件夹就开始安装，无需另装 Python 和 Node.js。安装时可以选 AI，翻译可以跳过。以后从[启动器面板](http://127.0.0.1:7314/)控制启停、更新和卸载，默认保留学习数据。[安装与恢复说明](docs/Windows部署.md)
+
+**已在用手动版，或使用其他系统**：继续用原来的资料库即可。启动器不会接管手动版。新装手动版请先准备 Python 3.11+，完整解压[后端 ZIP](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)。Windows 双击「启动学习平台.cmd」，macOS / Linux 在解压后的目录运行 `python3 start.py`。用[本机面板](http://127.0.0.1:7315/?backend)直接操作，或在「网页连接」生成一次性连接码，交给同一台电脑上的网页。保持启动窗口运行；结束时按 `Ctrl+C`。手动版使用 MCP 时还需 Node.js 24。
+
+两种方式使用 Codex 都需要本机已登录的 Codex CLI。连接好后：
+
+1. 在「导入资料」拖入整个文件夹，也可以点「选择文件夹」。一个学期有多门课？选「按目录分课」，核对分组和课程，再确认导入。支持 PPT/PPTX、PDF、教材 EPUB、作业、实验和只读源码。Office 文档需要对应的桌面 Office 或 LibreOffice，也可以先转成 PDF。
+2. 导入时勾选「导入后制作 AI 精讲」，或在「精讲工坊」挑选已有资料。选择 **Codex、模型 API 或 MCP**，先看分组、出处、附图和调用预估，再确认生成。只想阅读或检索时，无需模型。
+3. 全英文 PDF 可选本机 CPU 翻译或已连接的模型，也能只复核有警告的译文。对照阅读和双语 PDF 保留识别出的原稿公式；在网页点一下可放大。离线默认 QuickMT，另有两种 Hy-MT3，模型须另行下载。
+4. 打开「课程包 → 导出 .lens 课程包」。打包时可继续阅读，完成后点「下载课程包」保存。导出不会触发生成。[查看包含的文件与压缩方式](docs/课程包.md)。
 
 **一次导入很多文件时**，上传完成后点「后台处理」。顶部百分比和本机面板显示本批总进度：每份资料权重相同，按转换、渲染、识别和合并索引的进度估算；重复和失败项单列。多份资料可并行处理，Office 转换依次执行。Windows 在大批量导入时可用 OpenCL 加速适合的缩略图，原稿、OCR 和离线翻译不依赖显卡。没有合适的设备就用 CPU。需要降低负载时，启动前设置环境变量 `LECTURELENS_IMPORT_WORKERS=1`（可选 1–4），或设置 `LECTURELENS_GPU=off` 关闭缩略图加速。
 
@@ -50,7 +55,7 @@ npm run preview:pages -- --port 7415
 
 统一入口是 [src/entry.tsx](src/entry.tsx)。`?public` 打开公开课，`?lens` 打开课程书架，`?backend` 打开服务面板。构建时通过 [server/web_course.py](server/web_course.py) 读取项目公开讲解、术语和补充例题，只用 Python 标准库，不读取个人资料库。前端资源使用相对路径，Pages 预览路径为 `/LectureLens/`。自托管网页不会自动获得本机访问权限。
 
-[Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新后构建，**仅上传 `dist-pages/`**。后端 ZIP 由[发布脚本](scripts/package-backend.mjs)按清单打包，包含 Python 服务、同一次构建的前端文件和可选 MCP 桥。普通 `npm run build` 输出给本机 Python 服务使用的 `dist/`，不生成下载包。仓库不分发原始课件、教材、作业文件、实验项目、模型权重、密钥或个人资料库。
+[Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新后先编译并测试 Windows 启动器，再由[发布脚本](scripts/package-backend.mjs)打包 Python 服务、同一次构建的前端文件和 MCP 桥。[安装清单](scripts/windows_release.py)将启动器和后端 ZIP 绑定到同一次发布，**仅发布 `dist-pages/`**。普通 `npm run build` 输出给本机 Python 服务使用的 `dist/`，不生成下载包。仓库不分发原始课件、教材、作业文件、实验项目、模型权重、密钥或个人资料库。
 
 ### 检查
 

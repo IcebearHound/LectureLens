@@ -34,6 +34,8 @@ import {
 } from '../model'
 import { Connection, validateConnection, modelLabel } from './Connection'
 import { defaultOfflineEngine, OfflineModels } from './OfflineModels'
+import { TranslationSetup } from '../control/Setup'
+import { remember, saveTranslation, translationChoice } from './profiles'
 import { Coverage, type PageTarget } from './Coverage'
 import { FigureReview } from './FigureReview'
 import { ListChecks } from 'lucide-react'
@@ -90,7 +92,7 @@ export function useStudio(cid: string, refreshBook: () => Promise<void>, refresh
     const tick = async () => {
       const n = ++seq.current
       try {
-        const data = await api<StudioState>(base(cid))
+        const data = await api<StudioState>(base(cid) + '?poll')
         if (stopped || n !== seq.current) return
         set({ id: cid, data })
         if (!live(data.jobs[0])) await Promise.all([refreshBook(), refresh()])
@@ -187,7 +189,9 @@ export function StudioDialog({
   )
   const history = tab === 'history'
   const [target, aim] = useState<PageTarget>()
-  const [local, offline] = useState(true)
+  const [translation] = useState(translationChoice)
+  const [local, offline] = useState(translation?.local ?? true)
+  const [askTranslation, promptTranslation] = useState(!translation)
   const [offlineEngine, selectEngine] = useState(defaultOfflineEngine)
   const [localReady, localAvailability] = useState(false)
   const [repair, setRepair] = useState(false)
@@ -195,7 +199,10 @@ export function StudioDialog({
   const [figureChoices, setFigureChoices] = useState<Record<string, Record<number, boolean>>>({})
   const [figureTask, showFigures] = useState<TaskPreview>()
   const [glossary, setGlossary] = useState('')
-  const [model, setModel] = useState(config)
+  const [lessonModel, setLessonModel] = useState(config)
+  const [translatedBy, translateWith] = useState(translation?.model || config)
+  const model = topic === 'translate' ? translatedBy : lessonModel
+  const setModel = topic === 'translate' ? translateWith : setLessonModel
   const [plan, setPlan] = useState<Preview>()
   const [busy, wait] = useState('')
   const [error, report] = useState('')
@@ -260,7 +267,8 @@ export function StudioDialog({
       choose([])
   }
   const commit = (v: ModelConfig) => {
-    apply(v)
+    if (translate) remember(v)
+    else apply(v)
     notice('已连接 Codex，尚未发送课件')
   }
   const request = async (name: string, fn: () => Promise<void>) => {
@@ -327,7 +335,7 @@ export function StudioDialog({
     request('start', async () => {
       if (ai) {
         validateConnection(model)
-        apply(model)
+        if (!translate) apply(model)
       }
       await api(endpoint + '/start', {
         token: plan!.token,
@@ -336,6 +344,7 @@ export function StudioDialog({
         offlineEngine: ai ? undefined : offlineEngine,
         limit: partial ? calls : undefined,
       })
+      if (translate) saveTranslation(local ? undefined : model)
       reset()
       setTab('history')
       aim(undefined)
@@ -390,6 +399,19 @@ export function StudioDialog({
         ? '先译 ' + calls + ' 批'
         : '开始' + (ai ? '翻译' : '离线翻译')
       : '制作 ' + list.length + ' 节'
+  if (askTranslation && translate && tab === 'setup')
+    return (
+      <TranslationSetup
+        config={config}
+        skip={() => promptTranslation(false)}
+        finish={({ engine, model }) => {
+          offline(!model)
+          if (model) translateWith(model)
+          selectEngine(engine)
+          promptTranslation(false)
+        }}
+      />
+    )
   return (
     <Modal title="精讲工坊" subtitle={course.name} close={close} className="studio-modal">
       <div className="studio-tabs">
@@ -868,7 +890,7 @@ export function StudioDialog({
                   {!local && (
                     <p className="subtle">
                       按句去重后分批翻译。已定位的独立公式直接取原图，行内公式和代码用占位符保护。只发送预览中的文字，不上传
-                      PDF。
+                      PDF。使用在线模型会消耗额度，费用按所选服务计算。
                     </p>
                   )}
                   {(repair || canRepair) && (

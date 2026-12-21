@@ -1,4 +1,4 @@
-"""Pinned, opt-in weight downloads. No wheel, model code or executable is downloaded here."""
+"""Opt-in weight downloads. Managed installs also prepare their pinned CPU runtime on demand."""
 
 import argparse
 from dataclasses import dataclass
@@ -12,6 +12,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 from .config import HOME
+from . import win_runtime
 
 DEFAULT = "quickmt"
 
@@ -146,20 +147,27 @@ class Downloads:
             have = model.installed()
             requirement = model.requirement()
             status = self.job.copy() if self.job and self.job["id"] == model.id else {}
+            setup = win_runtime.MANAGED and bool(requirement)
+            extra = status.get("extra") if status.get("state") in ("downloading", "cancelling") else None
+            if extra is None:
+                extra = _addon_size(model) if setup else 0
             state = status.get("state", "downloaded" if have else "missing")
-            if state in ("downloaded", "failed") and have:
+            if state in ("downloaded", "failed") and have and not setup:
                 state = "downloaded"
+            elif setup and state == "downloaded":
+                state = "missing"
             result.append(
                 dict(
                     id=model.id,
                     label=model.label,
                     detail=model.detail,
-                    bytes=sum(model.files.values()),
+                    bytes=sum(model.files.values()) + extra,
+                    runtimeBytes=extra,
                     state=state,
                     ready=have and state == "downloaded" and not requirement,
                     done=status.get("done", 0),
                     message=status.get("message", ""),
-                    requirement=requirement,
+                    requirement="" if setup else requirement,
                 )
             )
         return result
@@ -173,9 +181,10 @@ class Downloads:
         with self.lock:
             if self.job and self.job["state"] in ("downloading", "cancelling"):
                 raise ValueError("本机正在下载另一个模型，请等待或取消后再试。")
-            if not model.installed():
+            extra = _addon_size(model) if win_runtime.MANAGED and model.requirement() else 0
+            if not model.installed() or extra:
                 self.cancel = Event()
-                self.job = dict(id=model.id, state="downloading", done=0, message="")
+                self.job = dict(id=model.id, state="downloading", done=0, message="", extra=extra)
                 self.thread = Thread(
                     target=self._run, args=(model,), daemon=True, name="translation-download"
                 )
@@ -201,7 +210,12 @@ class Downloads:
                 self.job["done"] = amount
 
         try:
-            download(model, report, self.cancel)
+            extra = self.job["extra"]
+            if extra:
+                win_runtime.ensure_addon(bool(model.gguf), report, self.cancel)
+                if model.requirement():
+                    raise ValueError("无法加载翻译运行依赖，请先在启动器检查更新。")
+            download(model, lambda n: report(extra + n), self.cancel)
             state, message = "downloaded", ""
         except InterruptedError:
             state, message = "missing", "已取消下载。"
@@ -211,6 +225,10 @@ class Downloads:
             state, message = "failed", "无法保存模型文件，请检查文件夹权限和磁盘空间。"
         with self.lock:
             self.job.update(state=state, message=message)
+
+
+def _addon_size(model):
+    return sum(item["size"] for item in win_runtime.addon_items(bool(model.gguf)))
 
 
 def main():

@@ -14,6 +14,7 @@ export type Model = {
   label: string
   detail: string
   bytes: number
+  runtimeBytes?: number
   state: 'missing' | 'downloading' | 'cancelling' | 'downloaded' | 'failed'
   ready: boolean
   done: number
@@ -44,7 +45,7 @@ export function OfflineModels({
     let timer = 0
     async function poll() {
       try {
-        const entries = await api<Model[]>(route)
+        const entries = await api<Model[]>(route + (timer ? '?poll' : ''))
         if (!live) return
         update(entries)
         if (entries.some(active)) timer = window.setTimeout(poll, 800)
@@ -95,7 +96,8 @@ export function OfflineModels({
       {model && (
         <>
           <p className="subtle">
-            {model.detail} · 模型文件 {size(model.bytes)}
+            {model.detail} · 模型文件 {size(model.bytes - (model.runtimeBytes || 0))}
+            {!!model.runtimeBytes && '，另需运行组件 ' + size(model.runtimeBytes)}
           </p>
           {active(model) ? (
             <div className="studio-download">

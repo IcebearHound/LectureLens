@@ -73,34 +73,8 @@
   gap: 30px;
   align-items: start;
 }
-.gateway-steps {
-  display: grid;
-  gap: 20px;
-  list-style: none;
-  counter-reset: step;
-  padding: 0;
-  margin-top: 17px;
-}
-.gateway-steps li {
-  padding-left: 38px;
-  position: relative;
-}
-.gateway-steps li:before {
-  counter-increment: step;
-  content: counter(step);
-  display: grid;
-  place-items: center;
-  position: absolute;
-  left: 0;
-  top: -1px;
-  background: var(--light);
-  color: var(--accent-ink);
-  border-radius: 9px;
-  font-weight: 700;
-  width: 27px;
-  height: 27px;
-}
-.gateway-steps p,
+.gateway-deploy > p,
+.gateway-manual p,
 .gateway-footer,
 .panel-note,
 .control-callout p,
@@ -110,7 +84,39 @@
   color: var(--dim);
   margin-top: 5px;
 }
-.gateway-steps .outline-btn {
+.gateway-deploy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 9px 2px;
+}
+.gateway-deploy > p {
+  font-size: 14px;
+}
+.gateway-deploy > small {
+  color: var(--dim);
+  font-size: 13px;
+}
+.gateway-deploy .gateway-note {
+  background: var(--wash);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--accent-ink);
+  word-break: break-word;
+}
+.gateway-manual {
+  margin-top: 6px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  width: 100%;
+}
+.gateway-manual summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+.gateway-manual .outline-btn {
   margin-top: 12px;
 }
 .gateway-footer {
@@ -218,7 +224,7 @@
   gap: 6px;
 }
 .control-grid nav button,
-.control-jumps a {
+.control-jumps :is(a, button) {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -233,7 +239,7 @@
 }
 .control-grid nav button[aria-current],
 .control-grid nav button:hover,
-.control-jumps a:hover {
+.control-jumps :is(a, button):hover {
   color: var(--accent-ink);
   background: var(--light);
 }
@@ -560,7 +566,7 @@
     grid-template-columns: 154px minmax(0, 1fr);
   }
   .control-grid nav button,
-  .control-jumps a {
+  .control-jumps :is(a, button) {
     padding: 9px;
     gap: 9px;
   }
@@ -610,7 +616,7 @@
     border: 0;
     gap: 3px;
   }
-  .control-jumps a {
+  .control-jumps :is(a, button) {
     font-size: 13px;
     white-space: nowrap;
     padding: 7px 9px;

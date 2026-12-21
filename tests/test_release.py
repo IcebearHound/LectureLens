@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import re
+import json
 import subprocess
 import tempfile
 import unittest
@@ -40,18 +41,23 @@ class BackendRelease(unittest.TestCase):
                 "server/author.py",
                 "server/control.py",
                 "server/thumbnail_gpu.py",
+                "server/win_runtime.py",
+                "server/runtime.lock.json",
+                "server/managed.py",
                 "server/author_routes.py",
                 "server/install_mt.py",
                 "server/llama_translate.py",
                 "server/pdf_layout.py",
                 "server/narrative.py",
                 "docs/Agent编排.md",
+                "docs/Windows部署.md",
                 "server/ocr.ps1",
                 "src/term-case.json",
                 "src/term-context.json",
                 "materials/translation.tsv",
                 "dist/index.html",
                 "dist/mark.svg",
+                "dist/wake.js",
                 "dist/third-party.md",
                 "dist/pdfjs/LICENSE",
                 "scripts/THIRD-PARTY.txt",
@@ -78,6 +84,15 @@ class BackendRelease(unittest.TestCase):
             self.assertNotIn(b"server.install_mt", installer)
             pages = ROOT / "dist-pages"
             shared = {p.relative_to(pages).as_posix() for p in pages.rglob("*") if p.is_file() and p != ZIP}
+            if "windows.json" in shared or "LectureLens-Launcher.exe" in shared:
+                info = json.loads((pages / "windows.json").read_bytes())
+                exe = pages / "LectureLens-Launcher.exe"
+                self.assertEqual(info["format"], 1)
+                self.assertRegex(info["version"], r"^[0-9a-f]{7,40}$")
+                self.assertEqual(info["launcher"]["size"], exe.stat().st_size)
+                self.assertEqual(info["backend"]["size"], ZIP.stat().st_size)
+                self.assertEqual(exe.read_bytes()[:2], b"MZ")
+                shared -= {"windows.json", "LectureLens-Launcher.exe"}
             self.assertEqual(shared, {name[5:] for name in files if name.startswith("dist/")})
             for name in shared:
                 self.assertEqual((pages / name).read_bytes(), archive.read("LectureLens/dist/" + name), name)

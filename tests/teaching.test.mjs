@@ -6,6 +6,13 @@ import { inlineClips, regions, visualLines } from '../src/pdfRanges.ts'
 import { compile, checkExperiment } from '../src/studio/scalar.ts'
 import { withReasoning } from '../src/studio/reasoning.ts'
 import {
+  profiles,
+  remember,
+  saveTranslation,
+  translationChoice,
+  clearConnections,
+} from '../src/studio/profiles.ts'
+import {
   constraint,
   conclusion,
   experiment,
@@ -40,6 +47,49 @@ test('new connections prefer high without overriding an explicit setting or unsu
   assert.equal(effort({ ...mcp, capabilities: { effort: 'effort', levels: [] } }), 'high')
   assert.equal(effort({ ...mcp, capabilities: { effort: '', levels: [] } }), undefined)
   assert.equal(effort({ ...mcp, capabilities: { effort: 'effort', levels: ['medium'] } }), undefined)
+})
+
+test('translation uses the chosen session connection without reusing credentials after disconnect', () => {
+  const api = {
+    enabled: true,
+    url: 'https://example.invalid/v1',
+    name: 'a',
+    provider: 'api',
+    key: 'fixture-only',
+    reasoningEffort: 'low',
+  }
+  const mcp = {
+    enabled: true,
+    url: 'http://127.0.0.1:9000/mcp',
+    name: 'explain',
+    provider: 'mcp',
+    mcpModel: 'model',
+  }
+  const codex = { enabled: true, url: '', name: 'Codex', provider: 'codex', codexModel: 'class' }
+  for (const value of [api, mcp, codex, api]) remember(value)
+  assert.equal(profiles().length, 3)
+  saveTranslation(mcp)
+  assert.equal(translationChoice().model.mcpModel, 'model')
+  remember({ ...api, reasoningEffort: 'high' })
+  assert.deepEqual(translationChoice().model, {
+    ...mcp,
+    reasoningEffort: undefined,
+    temperature: undefined,
+    maxCompletionTokens: undefined,
+  })
+  saveTranslation({ ...api, temperature: 0, maxCompletionTokens: 32768 })
+  remember({ ...api, key: 'renewed', reasoningEffort: 'high', temperature: 1, budget: 5 })
+  const selected = translationChoice().model
+  assert.equal(selected.reasoningEffort, 'low')
+  assert.equal(selected.temperature, 0)
+  assert.equal(selected.maxCompletionTokens, 32768)
+  assert.equal(selected.key, 'renewed')
+  assert.equal(selected.budget, 5)
+  clearConnections()
+  assert.equal(profiles().length, 0)
+  assert.equal(translationChoice(), undefined)
+  saveTranslation()
+  assert.equal(translationChoice().local, true)
 })
 
 const tokens = (s) => (parseMarkup(s) || []).flatMap((t) => t.children || [t])

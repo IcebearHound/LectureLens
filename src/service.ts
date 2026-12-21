@@ -7,6 +7,36 @@ export const hosted =
 export const downloadKit = hosted
   ? './LectureLens-Backend.zip'
   : 'https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip'
+export const downloadLauncher = downloadKit.replace('Backend.zip', 'Launcher.exe')
+export const launcherOrigin = 'http://127.0.0.1:7314'
+export function localPanel(port?: number) {
+  return !hosted && port && location.origin === address(String(port + 2)) ? address(String(port)) : ''
+}
+export async function probeLauncher(base = launcherOrigin) {
+  try {
+    const res = await fetch(base + '/probe', {
+      cache: 'no-store',
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(2500),
+    })
+    const body = await res.json()
+    if (res.ok && body.app === 'LectureLens' && typeof body.installed === 'boolean')
+      return { installed: !!body.installed, ready: !!body.ready }
+  } catch {
+    // A user can decline local network permission and use the panel directly.
+  }
+}
+export async function enableWake(port: number) {
+  if (!localPanel(port) || !navigator.serviceWorker) return false
+  try {
+    await navigator.serviceWorker.register('/wake.js', { updateViaCache: 'none' })
+    return true
+  } catch {
+    return false
+  }
+}
 let link: { base: string; key: string } | undefined
 export function address(port: string) {
   if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) return ''

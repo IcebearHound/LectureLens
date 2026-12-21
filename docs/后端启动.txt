@@ -1,5 +1,9 @@
 LectureLens · 本机版
 
+这是手动启动包。若使用 Windows 10 / 11 x64，也可以直接从
+https://icebearhound.github.io/LectureLens/?new 下载一次启动器，改用网页安装。
+两种方式各用自己的资料目录，不会自动迁移课程。详见 docs/Windows部署.md。
+
 1. 请先完整解压到一个可写的文件夹，再启动。不要在压缩包中直接双击。
 2. 安装 Python 3.11 或更高版本。Windows 双击「启动学习平台.cmd」；
    macOS / Linux 在解压出的 LectureLens 文件夹内运行 python3 start.py。

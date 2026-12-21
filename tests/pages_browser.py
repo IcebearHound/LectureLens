@@ -30,6 +30,22 @@ def verify(base, output=None, sweep=False):
                 page.screenshot(path=output / f"{name}.png", animations="disabled")
 
         page.goto(base, wait_until="domcontentloaded", timeout=60000)
+        expect(button("跳过导览")).to_be_visible()
+        button("正则表达式").click()
+        expect(element(".tour-definition")).to_contain_text("零次")
+        button("动手试试").click()
+        sample = page.get_by_label("试试不同的字符串")
+        sample.fill("ba")
+        expect(element(".tour-trace p")).to_contain_text("不匹配")
+        sample.fill("abb")
+        expect(element(".tour-trace .ok")).to_be_visible()
+        button("做一道题").click()
+        button("a").click()
+        expect(element(".tour-feedback")).to_contain_text("答对")
+        button("开始使用").click()
+        expect(element(".tour-choices button")).to_be_visible()
+        expect(element(".tour-choices a")).to_have_attribute("href", "?lens")
+        button("先随便看看").click()
         expect(element(".lesson h1")).to_have_text("什么是编译器？")
         expect(element(".brand img")).to_have_js_property("complete", True)
         assert element(".brand img").evaluate("img => img.naturalWidth>0")
@@ -145,15 +161,25 @@ def verify(base, output=None, sweep=False):
         element("dialog .sections button").first.click()
         expect(element(".lesson h1")).to_be_visible()
         assert page.url.endswith("#/04/1"), page.url
+        probe = "http://127.0.0.1:7314/probe"
+        assert probe not in requests, "reading must not trigger a local-network request"
+        # A real local installation must not affect this disconnected-reader test.
+        page.route(probe, lambda route: route.abort("connectionrefused"))
         button("本机服务").click()
         expect(button("连接本机服务")).to_be_visible()
-        expect(element(".gateway a[download]")).to_have_attribute("href", "./LectureLens-Backend.zip")
+        expect(element(".gateway .primary-btn[download]")).to_have_attribute(
+            "href", "./LectureLens-Launcher.exe"
+        )
+        element(".gateway-manual summary").click()
+        expect(element(".gateway-manual a[download]")).to_have_attribute("href", "./LectureLens-Backend.zip")
         expect(element(".about-site")).to_contain_text("API 或 MCP")
         page.keyboard.press("Escape")
         if sweep:
             check_layout(page, problems)
         origin = urlparse(base)
         for address in requests:
+            if address == probe:
+                continue
             url = urlparse(address)
             if url.scheme in ("http", "https") and (
                 url.netloc != origin.netloc or not url.path.startswith(origin.path) or "/api/" in url.path

@@ -39,7 +39,7 @@ export type Job = {
   kind: Category
   basis?: string
 }
-export type Library = { groups: Group[]; courses: Course[]; jobs: Job[]; usage: Usage }
+export type Library = { groups: Group[]; courses: Course[]; jobs: Job[]; usage: Usage; launcher?: number }
 
 export type Term = {
   name: string
@@ -166,6 +166,9 @@ export type Route = { cid: string; stage: Stage; place?: Place; term?: string }
 export type Panel = 'terms' | 'chat' | 'notes'
 export type Activity = 'regex' | 'll' | 'lr' | 'block'
 export type DialogName =
+  | 'setup'
+  | 'new'
+  | 'tour'
   | 'backend'
   | 'agent'
   | ''

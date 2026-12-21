@@ -12,6 +12,7 @@ import { Modal } from '../common'
 import { api, errorText, useRoom, type ModelConfig } from '../model'
 import type { Engine } from './types'
 import { withReasoning } from './reasoning'
+import { profiles, profileId } from './profiles'
 
 type Tool = NonNullable<ModelConfig['capabilities']> & {
   name: string
@@ -90,6 +91,32 @@ export function validateConnection(value: ModelConfig) {
     throw Error('该 MCP 工具需要填写模型名称。')
 }
 
+export function ProfileSelect({ value, change }: Props) {
+  const choices = profiles()
+  if (!choices.length) return null
+  const selected = value.enabled ? choices.findIndex((c) => profileId(c) === profileId(value)) : -1
+  return (
+    <label className="session-profiles">
+      本次会话的连接
+      <select
+        aria-label="本次会话的连接"
+        value={selected}
+        onChange={(e) => change(choices[Number(e.target.value)])}
+      >
+        <option value={-1} disabled>
+          选择已有连接
+        </option>
+        {choices.map((v, i) => (
+          <option value={i} key={i}>
+            {modelLabel(selected === i ? value : v)}
+            {v.url && ' · ' + v.url}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
 export function Connection({ value, change, onCodex }: Props) {
   const [busy, setBusy] = useState('')
   const [warning, report] = useState('')
@@ -108,7 +135,7 @@ export function Connection({ value, change, onCodex }: Props) {
       mcpRequired: tool?.required,
       capabilities: capability(tool),
       mcpModel: tool?.model && same ? value.mcpModel : '',
-      reasoningEffort: same ? value.reasoningEffort : undefined,
+      reasoningEffort: value.reasoningEffort,
     })
   }
   const patch = (fields: Partial<ModelConfig>) => {
@@ -172,6 +199,7 @@ export function Connection({ value, change, onCodex }: Props) {
       })
       if (!r.models.length) throw Error('未列出模型，请手动填写。')
       showModels(r.models.map((m) => m.name))
+      if (r.models.length === 1 && !value.name) patch({ name: r.models[0].name })
     } catch (e) {
       report(errorText(e))
     } finally {
@@ -211,6 +239,19 @@ export function Connection({ value, change, onCodex }: Props) {
   const tool = tools?.find((t) => t.name === value.name)
   return (
     <div className="connect-fields">
+      {profiles().length > 0 && (
+        <fieldset className="generation-options" disabled={!!busy}>
+          <ProfileSelect
+            value={value}
+            change={(v) => {
+              list(undefined)
+              showModels([])
+              report('')
+              change({ ...v })
+            }}
+          />
+        </fieldset>
+      )}
       <div className="engine-tabs">
         <button
           type="button"
@@ -268,9 +309,7 @@ export function Connection({ value, change, onCodex }: Props) {
                 patch({
                   url: e.target.value,
                   key: '',
-                  ...(kind === 'mcp'
-                    ? { name: '', capabilities: undefined, mcpModel: '', reasoningEffort: undefined }
-                    : {}),
+                  ...(kind === 'mcp' ? { name: '', capabilities: undefined, mcpModel: '' } : {}),
                 })
               }}
             />

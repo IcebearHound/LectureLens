@@ -5,6 +5,7 @@ import {
   BookOpen,
   Bot,
   Check,
+  CircleHelp,
   CircleAlert,
   Copy,
   Cpu,
@@ -40,7 +41,7 @@ import {
   type ModelConfig,
   type Usage,
 } from '../model'
-import { downloadKit, linked, serviceAddress, unlink } from '../service'
+import { downloadKit, linked, localPanel, probeLauncher, serviceAddress, unlink } from '../service'
 import { Connection, modelLabel, validateConnection } from '../studio/Connection'
 import { JobLine } from '../studio/Studio'
 import { live, type JobInfo } from '../studio/types'
@@ -335,6 +336,8 @@ export default function Control({
   )
   const [error, report] = useState('')
   const [actionError, warn] = useState('')
+  const manager = localPanel(lib?.launcher)
+  const [sleeping, sleep] = useState(false)
   const [epoch, reload] = useState(0)
   const active = lib?.courses.filter((c) => !c.archived) || []
   const jobs = info?.jobs || []
@@ -346,8 +349,17 @@ export default function Control({
       timer = 0
     async function get() {
       try {
-        const v = await api<Overview>('control')
+        if (timer && manager) {
+          const status = await probeLauncher(manager)
+          if (current && status && !status.ready) {
+            sleep(true)
+            timer = window.setTimeout(get, 10000)
+            return
+          }
+        }
+        const v = await api<Overview>(timer ? 'control?poll' : 'control')
         if (current) {
+          sleep(false)
           update(v)
           report('')
         }
@@ -361,7 +373,7 @@ export default function Control({
       current = false
       clearTimeout(timer)
     }
-  }, [epoch, fast])
+  }, [epoch, fast, manager])
   const check = () => reload((x) => x + 1)
   const stop = async (j: JobInfo) => {
     try {
@@ -412,6 +424,7 @@ export default function Control({
                 onClick={() => {
                   choose(id)
                   warn('')
+                  if (sleeping) check()
                 }}
               >
                 <Icon size={17} />
@@ -421,6 +434,17 @@ export default function Control({
             ))}
           </nav>
           <div className="control-jumps">
+            <button onClick={() => open('tour')}>
+              <CircleHelp size={17} /> 使用导览
+            </button>
+            <button onClick={() => open('setup')}>
+              <Settings2 size={17} /> AI 与翻译导览
+            </button>
+            {manager && (
+              <a href={manager} target="_blank" rel="noopener">
+                <Power size={17} /> 启停与更新
+              </a>
+            )}
             <a href="?public" target="_blank" rel="noopener">
               <BookOpen size={17} />
               公开课
@@ -432,7 +456,21 @@ export default function Control({
           </div>
         </aside>
         <section className="control-body" key={section}>
-          {error ? (
+          {sleeping && manager ? (
+            <div className="control-callout">
+              <Power size={23} />
+              <div>
+                <strong>本机服务已休息</strong>
+                <p>继续处理课程时会按需启动。手动停止后，请先到启动器里开启服务。</p>
+                <button className="link-btn" onClick={check}>
+                  重新连接
+                </button>
+                <a href={manager} className="link-btn" target="_blank" rel="noopener">
+                  打开启动器面板 <ArrowRight size={15} />
+                </a>
+              </div>
+            </div>
+          ) : error ? (
             <>
               <div className="control-callout problem">
                 <CircleAlert size={23} />
@@ -520,6 +558,10 @@ export default function Control({
                     </button>
                   </div>
                   <div className="panel-buttons">
+                    <button className="outline-btn" disabled={!lib} onClick={() => open('new')}>
+                      <FolderOpen size={16} />
+                      新建课程
+                    </button>
                     <button className="primary-btn" disabled={!lib} onClick={() => open('import')}>
                       <FileUp size={16} />
                       导入资料
@@ -545,6 +587,13 @@ export default function Control({
                   )}
                   <ImportProgress jobs={lib?.jobs || []} />
                   {!!running.length && jobsList(running)}
+                  {manager && (
+                    <a className="active-class" href={manager} target="_blank" rel="noopener">
+                      <Power size={16} />
+                      管理启动器 · 登录自启、闲置退出、更新与卸载
+                      <ArrowRight size={16} />
+                    </a>
+                  )}
                   <h3>运行环境</h3>
                   <div className="control-tools">
                     <div>

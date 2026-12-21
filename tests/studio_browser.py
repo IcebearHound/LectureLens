@@ -98,7 +98,8 @@ def run(page, base, endpoint):
         page.get_by_label(label, exact=True).fill(value)
 
     page.goto(base)
-    button("导入资料").first.click()
+    button("跳过导览").click()
+    loc(".tour-choices button").click()
     field("课程名称", "操作系统")
     loc(".dropzone input").first.set_input_files(
         {"name": "01 存储系统.pdf", "mimeType": "application/pdf", "buffer": teaching_pdf()}
@@ -229,7 +230,11 @@ def run(page, base, endpoint):
     assert len(Writer.requests) == 1
     button("精讲工坊").click()
     button("全文翻译").click()
-    loc(".depth-options button").last.click()
+    expect(loc(".setup-window .studio-offline option")).to_have_count(3)
+    loc(".setup-window .depth-options button").last.click()
+    expect(loc(".setup-charge")).to_contain_text("消耗")
+    expect(loc(".session-profiles select option:checked")).to_contain_text("test-only")
+    button("使用此设置").click()
     expect(page.get_by_label("推理等级", exact=True)).to_have_value("high")
     page.get_by_label("推理等级", exact=True).select_option("low")
     button("预览处理范围").click()

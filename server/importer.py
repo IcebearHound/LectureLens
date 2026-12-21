@@ -276,6 +276,7 @@ def _waiting():
 class ImportQueue:
     def __init__(self):
         self.ready = threading.Event()
+        self.working = threading.Event()
         self.stopping = False
         self.thread = threading.Thread(target=self._work, name="local-import", daemon=True)
 
@@ -295,8 +296,10 @@ class ImportQueue:
     def _work(self):
         while not self.stopping:
             self.ready.wait()
+            self.working.set()
             self.ready.clear()
             if self.stopping:
+                self.working.clear()
                 return
             prepared = {}
             for retry in (False, True):
@@ -324,6 +327,7 @@ class ImportQueue:
             publish_ready(prepared)
             if _waiting():
                 self.ready.set()
+            self.working.clear()
 
     def _convert(self, prepared, retry):
         limit = worker_count()

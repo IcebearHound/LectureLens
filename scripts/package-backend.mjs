@@ -58,11 +58,13 @@ for (const path of [
   'start.py',
   'requirements.txt',
   'requirements-mt.txt',
+  'server/runtime.lock.json',
   '启动学习平台.cmd',
   '安装离线英译中.cmd',
   'src/term-context.json',
   'src/term-case.json',
   'docs/本机使用.md',
+  'docs/Windows部署.md',
   'docs/Agent编排.md',
   'docs/课程包.md',
 ]) {
@@ -76,12 +78,12 @@ const ui = 'dist-pages/'
 const files = (await readdir(ui, { recursive: true, withFileTypes: true }))
   .filter((f) => f.isFile())
   .map((f) => relative(ui, join(f.parentPath, f.name)).replaceAll('\\', '/'))
-for (const name of ['index.html', 'mark.svg', 'third-party.md', 'pdfjs/LICENSE']) {
+for (const name of ['index.html', 'mark.svg', 'wake.js', 'third-party.md', 'pdfjs/LICENSE']) {
   if (!files.includes(name)) throw Error('Missing client asset: ' + name)
 }
 for (const path of files.sort()) {
   if (
-    !/^(index\.html|mark\.svg|third-party\.md|assets\/[\w.-]+\.(?:css|m?js|woff2?|ttf|svg|png)|pdfjs\/(?:LICENSE|(?:iccs|cmaps|wasm|standard_fonts)\/[\w.-]+))$/.test(
+    !/^(index\.html|mark\.svg|wake\.js|third-party\.md|assets\/[\w.-]+\.(?:css|m?js|woff2?|ttf|svg|png)|pdfjs\/(?:LICENSE|(?:iccs|cmaps|wasm|standard_fonts)\/[\w.-]+))$/.test(
       path,
     )
   )

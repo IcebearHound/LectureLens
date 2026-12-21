@@ -7,6 +7,7 @@ import {
   BookOpenCheck,
   ChevronLeft,
   ChevronRight,
+  CircleHelp,
   ChevronsUpDown,
   FlaskConical,
   FolderOpen,
@@ -17,10 +18,13 @@ import {
   NotebookPen,
   PanelLeft,
   PanelRight,
+  Plus,
   Search,
   X,
 } from 'lucide-react'
 import { Gateway, ServiceButton } from '../src/control/Connect'
+import { firstVisit, Tour } from '../src/control/Tour'
+import { preferences } from '../src/preferences'
 import { hosted } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
 import { TeachingContext, pad, useTeaching, type Activity, type Study } from '../src/model'
@@ -66,6 +70,8 @@ type Sheet =
   | 'saved'
   | 'search'
   | 'about'
+  | 'tour'
+  | 'new'
   | 'outline'
   | 'pane'
   | Activity
@@ -212,9 +218,12 @@ function Reader({ connect }: { connect: () => void }) {
     resolveReading(paths, location.hash ? location.hash.slice(2) : String(state.position || ''), items[0])
   const [reading, move] = useState(find)
   const { item: current, extra } = reading
-  const [sheet, open] = useState<Sheet>(() =>
-    new URLSearchParams(location.search).has('backend') ? 'about' : 'study',
-  )
+  const [sheet, open] = useState<Sheet>(() => {
+    const query = new URLSearchParams(location.search)
+    if (query.has('backend')) return 'about'
+    if (query.has('new')) return 'new'
+    return firstVisit(preferences.get(storage) || '') ? 'tour' : 'study'
+  })
   const [mobile, setMobile] = useState(mobileQuery.matches)
   const [left, outline] = useState(true)
   const [right, pane] = useState(true)
@@ -243,6 +252,10 @@ function Reader({ connect }: { connect: () => void }) {
     close()
   }
   const close = () => open('study')
+  const create = () => {
+    if (hosted) open('new')
+    else location.assign('?new')
+  }
   const jump: Jump = (item, highlight, extra) => {
     if (!item) return
     const hash = address({ item, extra })
@@ -426,19 +439,36 @@ function Reader({ connect }: { connect: () => void }) {
             ))}
           </nav>
           <div className="top-actions">
+            <button
+              className="icon-btn web-tour"
+              title="使用导览"
+              aria-label="使用导览"
+              onClick={() => open('tour')}
+            >
+              <CircleHelp size={18} />
+            </button>
             <button className="search-btn" aria-label="搜索课程" onClick={() => open('search')}>
               <Search size={16} />
               <span>搜索课程内容</span>
               <kbd>Ctrl K</kbd>
             </button>
+            <button
+              className="primary-btn web-create"
+              aria-label="新建课程"
+              title="新建课程"
+              onClick={create}
+            >
+              <Plus size={17} />
+              <span>新建课程</span>
+            </button>
             <a
-              className="primary-btn web-open-lens"
+              className="outline-btn web-open-lens"
               href="?lens"
               aria-label="打开课程包"
               title="打开 .lens 课程包"
             >
               <FolderOpen size={17} />
-              打开课程包
+              <span>课程包</span>
             </a>
             <ServiceButton onClick={hosted ? () => open('about') : undefined} />
           </div>
@@ -585,11 +615,13 @@ function Reader({ connect }: { connect: () => void }) {
             <Workshop kind={sheet} close={close} />
           </Suspense>
         )}
-        {sheet === 'about' && (
+        {sheet === 'tour' && <Tour close={close} create={create} />}
+        {(sheet === 'about' || sheet === 'new') && (
           <Gateway
+            creating={sheet === 'new'}
             connect={connect}
             close={() => {
-              if (new URLSearchParams(location.search).has('backend'))
+              if (new URLSearchParams(location.search).has('backend') || sheet === 'new')
                 history.replaceState(null, '', location.pathname + location.hash)
               close()
             }}

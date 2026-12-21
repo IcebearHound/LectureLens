@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>本机服务 · LectureLens</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/panel.css" />
+    <script src="/panel.js" defer></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="drive" viewBox="0 0 24 24">
+        <path d="m2 14 3-9a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l3 9M6 16h.1M10 16h.1" />
+        <rect x="2" y="12" width="20" height="8" rx="2" />
+      </symbol>
+      <symbol id="folder" viewBox="0 0 24 24">
+        <path d="M2 7a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="server" viewBox="0 0 24 24">
+        <rect x="2" y="3" width="20" height="7" rx="2" />
+        <rect x="2" y="14" width="20" height="7" rx="2" />
+        <path d="M6 6.5h.1M6 17.5h.1" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></symbol>
+      <symbol id="shield" viewBox="0 0 24 24">
+        <path d="m12 2 8 3v7c0 5-4 8-8 10-4-2-8-5-8-10V5zM8 11l3 3 5-5" />
+      </symbol>
+    </svg>
+    <header>
+      <div><img src="/mark.svg" width="33" height="33" alt="" />LectureLens <span>本机服务</span></div>
+      <a href="https://icebearhound.github.io/LectureLens/"
+        >打开公开课 <svg><use href="#arrow" /></svg
+      ></a>
+    </header>
+    <main>
+      <div id="steps" hidden>
+        <span id="first"><i>1</i>安装位置</span>
+        <hr />
+        <span id="second"><i>2</i>连接 AI</span>
+        <hr />
+        <span><i>3</i>翻译</span>
+      </div>
+      <article>
+        <section id="loading"><h1>正在打开本机服务…</h1></section>
+        <div id="progress" hidden role="status">
+          <div><strong id="phase"></strong><b id="percent"></b></div>
+          <progress max="100" aria-label="部署进度"></progress>
+          <small class="path"></small>
+        </div>
+        <p id="error" role="alert" hidden></p>
+        <p id="notice" role="status" hidden></p>
+        <section id="install" hidden>
+          <h1>课程放在哪儿？</h1>
+          <p>选好位置就会新建 LectureLens 文件夹，开始安装。不需要手动解压。</p>
+          <button id="reuse" class="choice" hidden>
+            <svg><use href="#folder" /></svg
+            ><span><strong>使用已保存的目录</strong><small class="path"></small></span
+            ><svg><use href="#arrow" /></svg>
+          </button>
+          <div id="places">
+            <button id="local" class="choice">
+              <svg><use href="#folder" /></svg
+              ><span
+                ><strong>当前用户的应用目录 <em>推荐</em></strong
+                ><small>适合只在这台电脑上自己使用</small></span
+              ><svg><use href="#arrow" /></svg>
+            </button>
+            <div id="drives"></div>
+            <button id="browse" class="subtle">
+              <svg><use href="#folder" /></svg>选择其他文件夹
+            </button>
+          </div>
+          <p class="foot">
+            <svg><use href="#shield" /></svg
+            ><span>首次安装从官方来源下载约 160 MB 的程序和依赖。不会上传课程，也不会下载翻译模型。</span>
+          </p>
+          <div class="actions">
+            <button id="quit" class="subtle">退出启动器</button>
+            <button id="cleanup" class="subtle" hidden>清理安装文件</button>
+          </div>
+        </section>
+        <section id="ai" hidden>
+          <h1>精讲和答疑，用哪个 AI？</h1>
+          <p>先选连接方式，安装好后再确认模型。也可以暂时只读课件。</p>
+          <div class="providers">
+            <label
+              ><input type="radio" name="provider" value="codex" checked /><span
+                ><b>Codex</b><small>用本机已登录的账号</small></span
+              ></label
+            >
+            <label
+              ><input type="radio" name="provider" value="api" /><span
+                ><b>模型 API</b><small>填写服务地址与密钥</small></span
+              ></label
+            >
+            <label
+              ><input type="radio" name="provider" value="mcp" /><span
+                ><b>MCP</b><small>连接已有的模型工具</small></span
+              ></label
+            >
+          </div>
+          <label class="row"
+            ><span><strong>默认推理等级</strong><small>下一步会按模型支持的等级调整。</small></span>
+            <select id="effort" aria-label="默认推理等级">
+              <option value="low">低 · low</option>
+              <option value="medium">中 · medium</option>
+              <option value="high" selected>高 · high</option>
+              <option value="xhigh">极高 · xhigh</option>
+            </select>
+          </label>
+          <div class="actions">
+            <button id="skip">暂不连接</button
+            ><button id="continue" class="primary">
+              继续连接 <svg><use href="#arrow" /></svg>
+            </button>
+          </div>
+          <p id="pending" aria-live="polite" hidden>
+            已记下选择，安装完成后将自动继续。<button class="subtle" id="cancel">取消自动继续</button>
+          </p>
+        </section>
+        <section id="manage" hidden>
+          <div class="headline">
+            <i
+              ><svg><use href="#server" /></svg></i
+            ><span
+              ><h1 id="status"></h1>
+              <small id="version"></small
+            ></span>
+          </div>
+          <p class="path"></p>
+          <p id="busy" hidden></p>
+          <div class="actions left">
+            <button id="open" class="primary">
+              进入课程 <svg><use href="#arrow" /></svg>
+            </button>
+            <button id="power"></button><button id="update">检查更新</button>
+          </div>
+          <h2>启动与连接</h2>
+          <label class="row"
+            ><span
+              ><strong>登录 Windows 时启动</strong
+              ><small>只开启轻量启动器，需要处理课程时才启动后端。</small></span
+            ><input id="startup" type="checkbox" role="switch" aria-label="登录 Windows 时启动"
+          /></label>
+          <label class="row"
+            ><span
+              ><strong>闲置后退出服务</strong><small>导入、生成、下载、翻译和导出期间不会退出。</small></span
+            ><select id="idle" aria-label="闲置后退出服务">
+              <option value="5">5 分钟</option>
+              <option value="15">15 分钟</option>
+              <option value="30">30 分钟</option>
+              <option value="60">1 小时</option>
+              <option value="0">从不</option>
+            </select></label
+          >
+          <div class="row">
+            <span><strong>AI 与翻译</strong><small>调整默认模型，或按需下载离线翻译模型。</small></span
+            ><button id="options">设置模型</button>
+          </div>
+          <div class="actions">
+            <button id="close">退出启动器</button><button id="remove" class="danger">卸载</button>
+          </div>
+        </section>
+        <section id="finished" hidden>
+          <h1 id="result"></h1>
+          <p id="details"></p>
+        </section>
+      </article>
+      <footer>
+        <svg><use href="#shield" /></svg>仅在本机运行 · 可以随时关闭此网页
+      </footer>
+    </main>
+    <template id="disk"
+      ><button class="choice">
+        <svg><use href="#drive" /></svg><span><strong></strong><small></small></span></button
+    ></template>
+    <dialog>
+      <form id="confirm">
+        <h2>卸载 LectureLens？</h2>
+        <p>启动器、本机服务和登录自启都会移除。默认保留课程、精讲、笔记、学习记录和已下载的模型。</p>
+        <p class="path"></p>
+        <label><input type="checkbox" id="erase" />同时永久删除以上本机数据</label>
+        <div id="challenge" hidden>
+          <label for="phrase">删除后无法恢复。请先导出备份，再输入「删除课程数据」。</label
+          ><input id="phrase" type="text" autocomplete="off" />
+        </div>
+        <div class="actions">
+          <button type="button" id="back">取消</button
+          ><button type="submit" class="danger" id="delete">卸载并保留数据</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
+</html>

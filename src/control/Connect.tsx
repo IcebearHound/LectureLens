@@ -1,7 +1,16 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, Download, ExternalLink, FolderOpen, PlugZap, Server, ShieldCheck } from 'lucide-react'
 import { Modal, Spinner } from '../common'
-import { address, downloadKit, hosted, pair } from '../service'
+import {
+  address,
+  downloadKit,
+  downloadLauncher,
+  hosted,
+  launcherOrigin,
+  pair,
+  probeLauncher,
+} from '../service'
+import { preferences } from '../preferences'
 import { errorText } from '../model'
 import './control.css'
 
@@ -109,44 +118,155 @@ export function PairForm({ onConnect }: { onConnect: () => void }) {
   )
 }
 
-export function Gateway({ close, connect }: { close: () => void; connect: () => void }) {
+const remembered = 'll:windows-launcher'
+
+export function Gateway({
+  close,
+  connect,
+  creating = false,
+}: {
+  close: () => void
+  connect: () => void
+  creating?: boolean
+}) {
+  const [status, update] = useState<Awaited<ReturnType<typeof probeLauncher>>>()
+  const [checking, wait] = useState(true)
+  const [attempt, retry] = useState(0)
+  const [waitingForInstall, download] = useState(false)
+  useEffect(() => {
+    let active = true,
+      timer = 0
+    const until = Date.now() + (waitingForInstall ? 120000 : 13500)
+    let recovering = attempt > 0
+    async function check() {
+      const result = await probeLauncher()
+      if (!active) return
+      if (result) {
+        if (result.installed) preferences.set(remembered, 'yes')
+        if (creating && result.installed && !waitingForInstall) {
+          // Back must return to the reader, not immediately reopen the launcher.
+          const here = new URL(location.href)
+          here.searchParams.delete('new')
+          history.replaceState(null, '', here)
+          close()
+          location.assign(launcherOrigin + '/new')
+          return
+        }
+        update(result)
+        wait(false)
+        if (result.installed) return
+      } else if (creating && !recovering && !waitingForInstall && preferences.get(remembered) === 'yes') {
+        recovering = true
+        location.href = 'lecturelens://open'
+      }
+      if ((waitingForInstall || recovering) && Date.now() < until) {
+        timer = window.setTimeout(check, waitingForInstall ? 2500 : 850)
+        return
+      }
+      wait(false)
+    }
+    void check()
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [attempt, creating, waitingForInstall])
+
   return (
-    <Modal title="本机服务" subtitle="导入原稿，制作自己的互动课程" className="gateway" close={close}>
+    <Modal
+      title={creating ? '新建课程' : '本机服务'}
+      subtitle={
+        creating ? '原稿保存在本机。选择一种方式连接，就能开始导入。' : '导入原稿，制作自己的互动课程'
+      }
+      className="gateway"
+      close={close}
+    >
       <div className="gateway-grid about-site">
-        <section>
-          <h3>首次使用</h3>
-          <ol className="gateway-steps">
-            <li>
-              <strong>下载并解压后端</strong>
-              <p>需要 Python 3.11 或更高版本。模型按需下载。</p>
-              <a className="outline-btn" href={downloadKit} download>
-                <Download size={16} />
-                下载后端 ZIP
+        <section className="gateway-deploy">
+          {status ? (
+            <>
+              <h3>{status.installed ? (status.ready ? '本机服务已启动' : '启动器已就绪') : '继续安装'}</h3>
+              <p>在启动器中管理安装位置、登录自启和闲置退出。课程、模型和学习记录都保存在本机。</p>
+              {status.installed && (
+                <>
+                  <a className="primary-btn" href={launcherOrigin + (creating ? '/new' : '/open')}>
+                    {creating ? '新建课程' : '进入本机课程'}
+                    <ArrowRight size={17} />
+                  </a>
+                  {!creating && (
+                    <a className="outline-btn" href={launcherOrigin + '/new'}>
+                      新建课程
+                    </a>
+                  )}
+                </>
+              )}
+              <a className={status.installed ? 'link-btn' : 'primary-btn'} href={launcherOrigin + '/'}>
+                打开启动器面板 <ExternalLink size={15} />
               </a>
-            </li>
-            <li>
-              <strong>启动本机服务</strong>
+            </>
+          ) : (
+            <>
+              <h3>Windows 一键部署</h3>
               <p>
-                Windows 双击「启动学习平台.cmd」。其他系统在解压目录运行 <code>python3 start.py</code>
-                。首次启动会安装依赖。
+                下载并打开启动器，选好磁盘或文件夹。安装时就能选 Codex、模型 API 或 MCP，翻译可以稍后再设。
               </p>
-            </li>
-            <li>
-              <strong>打开服务面板</strong>
-              <p>可以直接在本机操作，也可用连接码授权此网页。生成精讲时可选 Codex、模型 API 或 MCP。</p>
-            </li>
-          </ol>
+              {checking ? (
+                <Spinner>正在检查本机启动器…</Spinner>
+              ) : (
+                <>
+                  {waitingForInstall ? (
+                    <p className="gateway-note" role="status">
+                      请在下载列表中打开 LectureLens-Launcher.exe，再按系统提示确认。
+                    </p>
+                  ) : null}
+                  <a className="primary-btn" href={downloadLauncher} download onClick={() => download(true)}>
+                    <Download size={16} />
+                    {waitingForInstall ? '重新下载启动器' : '下载 Windows 启动器'}
+                  </a>
+                  <small>Windows 10 / 11 · x64 · 无需另装 Python</small>
+                  <a
+                    className="link-btn"
+                    href="lecturelens://open"
+                    onClick={() => {
+                      wait(true)
+                      download(false)
+                      retry((n) => n + 1)
+                    }}
+                  >
+                    已安装？唤起启动器 <ArrowRight size={15} />
+                  </a>
+                  {!!attempt && (
+                    <p className="gateway-note">
+                      连接不上？请允许浏览器访问本地网络，或直接
+                      <a href={launcherOrigin + '/'}>打开本机面板</a>。
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          <details className="gateway-manual">
+            <summary>手动启动或使用其他系统</summary>
+            <p>
+              需要 Python 3.11 或更高版本。解压后，Windows 双击「启动学习平台.cmd」，其他系统运行{' '}
+              <code>python3 start.py</code>。
+            </p>
+            <a className="outline-btn" href={downloadKit} download>
+              <Download size={16} />
+              下载后端 ZIP
+            </a>
+          </details>
         </section>
         {hosted ? (
           <PairForm
             onConnect={() => {
-              history.replaceState(null, '', location.pathname + '?backend')
+              history.replaceState(null, '', location.pathname + (creating ? '?new' : '?backend'))
               connect()
             }}
           />
         ) : (
-          <a className="primary-btn" href="?backend">
-            打开本机服务面板
+          <a className="primary-btn" href={creating ? '?new' : '?backend'}>
+            {creating ? '用当前服务新建课程' : '打开本机服务面板'}
             <ArrowRight size={16} />
           </a>
         )}

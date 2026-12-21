@@ -49,6 +49,11 @@ class LocalOnly:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
         request = Request(scope)
+        activity = getattr(scope["app"].state, "activity", None)
+        if activity and activity.closing:
+            return await JSONResponse(
+                {"error": "本机服务正在退出。"}, status_code=503, headers={"X-LectureLens-Idle": "1"}
+            )(scope, receive, send)
         cors = {}
         if request.url.path.startswith("/api/"):
             origin = request.headers.get("origin")
@@ -97,7 +102,12 @@ class LocalOnly:
                             b"default-src 'self'; object-src 'none'; img-src 'self' data: blob:; "
                             b"font-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                             b"script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; "
-                            b"frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+                            b"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+                            + (
+                                f"; connect-src 'self' http://127.0.0.1:{activity.launcher}".encode()
+                                if activity
+                                else b""
+                            ),
                         ),
                     ]
                 )
@@ -105,6 +115,9 @@ class LocalOnly:
                     headers.append((b"cache-control", b"no-store"))
             await send(message)
 
+        if activity:
+            with activity.request(request.method, request.url.path):
+                return await self.app(scope, receive, reply)
         await self.app(scope, receive, reply)
 
 
@@ -121,7 +134,11 @@ def conflict(req, error):
 
 
 def library(req):
-    return JSONResponse({**store.catalog(), "usage": tutor.usage()})
+    body = {**store.catalog(), "usage": tutor.usage()}
+    activity = getattr(req.app.state, "activity", None)
+    if activity and not req.scope.get("lens.remote"):
+        body["launcher"] = activity.launcher
+    return JSONResponse(body)
 
 
 def health(req):

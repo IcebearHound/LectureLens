@@ -55,7 +55,7 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
     let id = 0
     async function poll() {
       try {
-        const state = await api<Job>(root + '/' + token)
+        const state = await api<Job>(root + '/' + token + (id ? '?poll' : ''))
         if (!active) return
         toggle(state.personal)
         update(state)
