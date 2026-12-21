@@ -139,6 +139,73 @@ class PDFLayout(TestCase):
                     self.assertTrue(p["reflow"])
                     self.assertEqual(pages[0]["issues"], 2)
 
+    def test_inline_operator_keeps_both_limits_in_one_crop_across_editions(self):
+        from server import pdf_layout as pl, translation as tr
+
+        # A fraction precedes the operator. The PDF starts a block for
+        # each of the denominator, the sum with upper limit, and the body.
+        op = span("P", 64, 33, font="CMEX10")
+        # A TeX extension font draws the large glyph below its origin.
+        op["bbox"] = (64, 32, 70, 43)
+        rows = [
+            block(line(span("Mean ", 10, 40), span("f =", 38, 40, font="CMMI10"), span("1", 57, 36, 7))),
+            block(line(span("n", 57, 44, 7, "CMMI7"))),
+            block(line(op, span("n", 70, 36, 7, "CMMI7"))),
+            block(
+                line(span("i", 70, 44, 7, "CMMI7"), span("=1", 74, 44, 7), span("z", 83, 40, font="CMMI10"))
+            ),
+            block(line(span("Next topic", 105, 40))),
+        ]
+
+        class Page:
+            rect = pl.pdf.Rect(0, 0, 300, 400)
+            rotation_matrix = derotation_matrix = pl.pdf.Matrix(1, 1)
+
+            def get_text(self, *args, **kwargs):
+                return dict(blocks=rows)
+
+        source = ["Mean f =1", "n", "Pn", "i=1z", "Next topic"]
+        idx = pl.analyze(Page(), rows, [[s] for s in source])
+        self.assertEqual(idx["rawJoins"], [1, 2, 3])
+        self.assertEqual(idx["joins"], idx["rawJoins"])
+        expression = "f =1nPni=1z"
+        self.assertEqual(idx["inline"][0][1], expression)
+        self.assertEqual(idx["rawInline"][0][0], expression)
+        self.assertEqual(idx["joined"], [[0, "Mean " + expression]])
+        for edition in (
+            source,
+            [source[0] + source[1], *source[2:]],
+            [*source[:2], source[2] + source[3], source[4]],
+        ):
+            parts = [dict(en=s, type="text", zh="旧" + s) for s in edition]
+            old = "".join(s["zh"] for s in parts[:-1])
+            page = dict(n=1, parts=parts)
+            with patch.object(pl, "for_document", return_value={"1": idx}):
+                pl.apply_translations([page], Path())
+                pl.apply_translations([page], Path())
+            merged, next_part = page["parts"]
+            self.assertEqual(merged["zh"], old)
+            self.assertEqual(merged["flag"], "review")
+            self.assertEqual(next_part["en"], "Next topic")
+            self.assertEqual(tr.Rules(online=True).mask(merged["en"], merged["mathRuns"])[1], [expression])
+        self.assertEqual(pl._pending_joins([{"en": "different"}] * 3, idx), [])
+        self.assertFalse(pl._stacked(rows[0]["lines"][0], line(span("P", 200, 33, font="CMEX10"))))
+        self.assertFalse(pl._stacked(rows[0]["lines"][0], line(span("P", 64, 65, font="CMEX10"))))
+
+    def test_crop_uses_neighboring_ink_but_not_the_numerator_as_a_boundary(self):
+        from server import pdf_layout as pl
+
+        rect = pl.pdf.Rect(50, 89, 190, 111)
+        ink = [
+            pl.pdf.Rect(45, 78, 191, 93),
+            pl.pdf.Rect(45, 103, 170, 115),
+            pl.pdf.Rect(65, 90, 70, 93.5),
+            pl.pdf.Rect(10, 102, 49, 115),
+        ]
+        result = pl._trim_neighbors(rect, 100, 10, ink)
+        self.assertAlmostEqual(result.y0, 92.2, places=3)
+        self.assertAlmostEqual(result.y1, 103.8, places=3)
+
     def test_roman_function_names_stay_with_their_math_arguments_and_indices(self):
         from types import SimpleNamespace
         from server import pdf_layout as pl, translation as tr

@@ -18,7 +18,7 @@ import pymupdf as pdf
 
 from .render import CONTACT, PDF_LOCK, strip_private, tidy
 
-VERSION = 12
+VERSION = 13
 FLAGS = pdf.TEXTFLAGS_TEXT & ~pdf.TEXT_PRESERVE_LIGATURES
 _LOCK = RLock()
 _MATH_FONT = re.compile(
@@ -100,6 +100,24 @@ def _native_rows(page, blocks):
     return lines
 
 
+def _beside_operator(left, right):
+    """An inline large delimiter or operator can sit one font ascent above the baseline."""
+    a, b = left[-1], right[0]
+    if not (_EXTENSION.search(a["font"]) or _EXTENSION.search(b["font"])):
+        return False
+    if not a["text"].rstrip().endswith((":", "：")) and not any(_MATH_FONT.search(s["font"]) for s in left):
+        return False
+    if not any(_word(s["text"]) and not _call_head(left, i) for i, s in enumerate(left)):
+        return False
+    if _word(b["text"]) and not _call_head(right, 0):
+        return False
+    em = max(s["size"] for s in left)
+    gap = b["bbox"][0] - a["bbox"][2]
+    baseline = max(left, key=lambda s: s["size"])["origin"][1]
+    center = (b["bbox"][1] + b["bbox"][3]) / 2
+    return -0.2 * em <= gap <= 0.48 * em and abs(center - (baseline - em * 0.3)) <= em * 0.55
+
+
 def _stacked(before, after):
     """TeX puts a superscript and subscript in the same horizontal slot.
 
@@ -113,6 +131,10 @@ def _stacked(before, after):
     if not left or not right:
         return
     a, b = left[-1], right[0]
+    # Once the numerator and denominator have been reunited, a large
+    # operator can still be detached from them and from its own limits.
+    if _beside_operator(left, right):
+        return a["text"].strip(), b["text"].strip()
     size = max(a["size"], b["size"])
     x, y = a["origin"]
     u, v = b["origin"]
@@ -195,7 +217,24 @@ def _call_head(spans, i):
     return arg["size"] < head["size"] * 0.91 and bool(re.match(r"\w{1,4}\s?\(", tail))
 
 
-def _inline(block, page):
+def _trim_neighbors(rect, base, em, ink):
+    """Stop tightly spaced formulas at the next line's actual ink.
+
+    Extension font boxes can extend a full line below a sum. MuPDF's
+    fill-text bounds include a point of padding; leave a small safety
+    margin. Only use broad, full-height runs, never a script as a boundary.
+    """
+    for line in ink:
+        if line.x1 <= rect.x0 or line.x0 >= rect.x1 or line.width < em * 2.5 or line.height < em * 0.86:
+            continue
+        if base + 0.1 * em < line.y0 < rect.y1:
+            rect.y1 = min(rect.y1, line.y0 + 0.8)
+        elif rect.y0 < line.y1 < base - 0.63 * em:
+            rect.y0 = max(rect.y0, line.y1 - 0.8)
+    return rect
+
+
+def _inline(block, page, ink=()):
     """Use the real glyphs for offset runs and math fonts with broken Unicode."""
     for line in block["lines"]:
         if tuple(line["dir"]) != (1.0, 0.0):
@@ -258,7 +297,10 @@ def _inline(block, page):
                 # descender. Restrict each glyph against its own baseline,
                 # not the prose baseline (which would chop off scripts).
                 glyph = pdf.Rect(g["bbox"])
-                glyph.y1 = min(glyph.y1, g["origin"][1] + g["size"] * 0.29)
+                if _EXTENSION.search(g["font"]) and words:
+                    glyph.y1 = min(glyph.y1, base + size * 0.38)
+                elif not _EXTENSION.search(g["font"]):
+                    glyph.y1 = min(glyph.y1, g["origin"][1] + g["size"] * 0.29)
                 rect |= glyph
             if chunks[0]["text"][0].isspace():
                 rect.x0 += size * 0.12
@@ -272,7 +314,8 @@ def _inline(block, page):
                 label = label[:-1].rstrip()
                 rect.x1 -= size * 0.25
             pad = size * 0.05
-            box = _box(rect + (-pad, -pad, pad, pad), page, size)
+            padded = rect + (-pad, -pad, pad, pad)
+            box = _box(_trim_neighbors(padded, base, size, ink) if words else padded, page, size)
             if box and 0 < box[4] < 70:
                 yield [label, box]
 
@@ -420,11 +463,11 @@ def _regions(blocks, bounds):
         i = j
 
 
-def _locate(block, page, group):
+def _locate(block, page, group, ink):
     # Repeated symbols can belong to different sentences. Advance in
     # the original sequence rather than replacing every matching letter.
     row, at = 0, 0
-    for label, box in _inline(block, page):
+    for label, box in _inline(block, page, ink):
         for j in range(row, len(group)):
             start = group[j].find(label, at if j == row else 0)
             if start >= 0:
@@ -457,6 +500,9 @@ def analyze(page, blocks, paragraphs):
     for group in groups:
         offsets.append(offsets[-1] + len(group))
     raw_inline = []
+    ink = []
+    if isinstance(page, pdf.Page) and any(_EXTENSION.search(s["font"]) for b in blocks for s in _spans(b)):
+        ink = [pdf.Rect(box) for kind, box in page.get_bboxlog() if kind == "fill-text"]
     covered_raw = set()
     for i, j, rect, em in _regions(raw_blocks, bounds):
         box = _box(rect, page, em) if rect is not None else None
@@ -469,7 +515,7 @@ def analyze(page, blocks, paragraphs):
     for i, block in enumerate(raw_blocks):
         if i not in covered_raw:
             raw_inline.extend(
-                [label, box, offsets[i] + row] for row, label, box in _locate(block, page, groups[i])
+                [label, box, offsets[i] + row] for row, label, box in _locate(block, page, groups[i], ink)
             )
     covered = set()
     for i, j, rect, em in regions:
@@ -484,7 +530,7 @@ def analyze(page, blocks, paragraphs):
         if i in covered:
             continue
         inline.extend(
-            [positions[i] + row, label, box] for row, label, box in _locate(block, page, paragraphs[i])
+            [positions[i] + row, label, box] for row, label, box in _locate(block, page, paragraphs[i], ink)
         )
     repairs = list(dict.fromkeys(_repairs(blocks)))
     if (
@@ -497,6 +543,12 @@ def analyze(page, blocks, paragraphs):
         and not raw_joins
     ):
         return {}
+    # A previous edition may already have joined only the first half of
+    # a formula. Record just the affected sentences for a lossless upgrade.
+    joined = []
+    if joins:
+        labels = [text for group in paragraphs for text in group]
+        joined = [[j, labels[j]] for j in sorted({i - k - 1 for k, i in enumerate(joins)})]
     return dict(
         raw=raw,
         rawInline=raw_inline,
@@ -506,6 +558,7 @@ def analyze(page, blocks, paragraphs):
         count=positions[-1],
         repairs=repairs,
         joins=joins,
+        joined=joined,
         rawJoins=raw_joins,
     )
 
@@ -618,6 +671,26 @@ def _reflow(native, joins, protect):
         del native[i]
 
 
+def _pending_joins(native, info):
+    """Only join older fragments if their exact source text still matches."""
+    delta = len(native) - info["count"]
+    if delta == len(info["joins"]):
+        return info["joins"]
+    if not 0 < delta < len(info["joins"]):
+        return []
+    pending = []
+    for row, target in info.get("joined", []):
+        pos = row + len(pending)
+        source = native[pos]["en"]
+        while source != target and target.startswith(source) and len(pending) < delta:
+            pos += 1
+            source += native[pos]["en"]
+            pending.append(pos)
+        if source != target:
+            return []
+    return pending if len(pending) == delta else []
+
+
 def _translated_runs(text, runs):
     """Locate the actual printed formulas after language-dependent reordering.
     Ignore spacing, never spelling, signs or case. Reserve a full expression
@@ -656,8 +729,8 @@ def apply_translations(pages, folder, *, protect=False):
             part.pop("mathRuns", None)
             part.pop("zhRuns", None)
         native = [p for p in parts if not p.get("ocr")]
-        if info.get("joins") and len(native) == info["count"] + len(info["joins"]):
-            _reflow(native, info["joins"], protect)
+        if info.get("joins") and (pending := _pending_joins(native, info)):
+            _reflow(native, pending, protect)
             page["parts"] = native + [p for p in parts if p.get("ocr")]
         if len(native) != info["count"]:
             continue

@@ -69,6 +69,7 @@ GREEK = re.compile(r"[Α-ϿµΩℓ]")
 # Do not translate "trace the program" as a matrix trace, or "state your
 # answer" as a machine state. An explicit user glossary always comes first.
 CONTEXT_TERMS = {
+    "metric": ("度量", re.compile(r"\b(?:distance|triangle inequality|normed space)\b", re.I)),
     "trace": ("迹", re.compile(r"(?i:\b(?:matrix|matrices|scalar|cyclic|eigenvalues?)\b)|\btr[A-Z]|[∈∇▽]")),
     "properties": ("性质", re.compile(r"\b(?:matrix|matrices|function|theorem|probability)\b", re.I)),
     "event": ("事件", re.compile(r"\b(?:sample space|probability|outcomes?)\b|P\(", re.I)),
@@ -685,6 +686,19 @@ def _phrase(template, values):
             form = form[: ref.start()] + "@" + form[ref.end() :]
     if form == "@":
         return prefix + values[0] + punct
+    # The condition belongs before the event in Chinese. Translate this
+    # only for a resolved probability term, never e.g. "a book given ...".
+    if form == "@ of @ given @" and values[0] in {
+        "概率",
+        "条件概率",
+        "条件分布",
+        "条件概率分布",
+        "条件概率质量函数",
+        "条件概率密度函数",
+    }:
+        return f"{prefix}给定 {values[2]} 时，{values[1]} 的{values[0]}" + punct
+    if form == "with @ at least @, @" and values[0] == "概率" and values[2] == "可得":
+        return f"{prefix}以下结论以至少 {values[1]} 的概率成立" + punct
     if prefix == "令" and form == "@ of @ be zero":
         return f"令{values[1]}的{values[0]}为零" + punct
     if form in {"by using @, @", "using @, @"} and values[1] == "可得":
@@ -833,10 +847,33 @@ def _repeated_ending(source, text):
     return len(stems) == len(set(stems))
 
 
+_EXTRA_WORDS = (
+    ("无标题文档", r"untitled|unnamed|document"),
+    ("公司简介", r"compan|corporat|profile|about us"),
+    ("系列", r"series|sequenc|family|range|suite|lineup|collection|serial|chain|batch|set of"),
+    ("配色", r"colo[u]?r|palette|theme"),
+    ("隐藏", r"hid|conceal|latent|invisible|secret|mask"),
+    ("固体", r"solid(?! (?:\w+ ){0,2}(?:line|curve|arrow))"),
+)
+
+
+def _unsupported_output(source, text):
+    """Common intrusions from short NMT inputs. Never strip a legitimate term."""
+    if re.search(r"支持[。.;]?$", text) and not re.search(
+        r"support|backing|endorse|advoca|favor|favour|assist|help|enable|evidence", source, re.I
+    ):
+        return True
+    return any(word in text and not re.search(cue, source, re.I) for word, cue in _EXTRA_WORDS)
+
+
 def offline_result(source, text, flag):
     """Apply the same final safeguards to fresh and cached CPU results."""
     if not text:
         return text, flag
+    if _unsupported_output(source, text):
+        if text.strip(" 。！？") in {"无标题文档", "公司简介"}:
+            return "", "original"
+        flag = flag or "review"
     if re.fullmatch("[A-Za-z]+", source) and re.search(r"你好吗|你好[？！!?]|组合键", text):
         if not re.fullmatch(r"hello|hi|key|shortcut", source, re.I):
             return "", "original"

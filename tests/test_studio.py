@@ -396,6 +396,40 @@ class Planning(TestCase):
             "review",
         )
 
+    def test_short_translation_should_not_invent_boilerplate(self):
+        from server.translation import Rules, offline_result
+
+        self.assertEqual(offline_result("Vector", "公司简介", ""), ("", "original"))
+        self.assertEqual(offline_result("Document without a title", "无标题文档", "")[1], "")
+        self.assertEqual(offline_result("Company profile", "公司简介", "")[1], "")
+        self.assertEqual(offline_result("Update the parameters", "更新参数系列", "")[1], "review")
+        self.assertEqual(offline_result("Hidden layers", "隐藏层", "")[1], "")
+        self.assertEqual(offline_result("A sequence of tests", "一系列测试", "")[1], "")
+        self.assertEqual(offline_result("The solid line", "固体线", "")[1], "review")
+        self.assertEqual(offline_result("A solid object", "固体物体", "")[1], "")
+        self.assertEqual(offline_result("A polynomial", "多项式 支持", "")[1], "review")
+        self.assertEqual(offline_result("Technical support", "技术支持", "")[1], "")
+        self.assertEqual(Rules().prepare("Marginal PDF f(z)", [["f(z)", []]])[2], "边缘概率密度函数 f(z)")
+        self.assertEqual(Rules("Marginal PDF=自定术语").prepare("Marginal PDF")[2], "自定术语")
+
+    def test_condition_precedes_event_without_swapping_or_losing_equations(self):
+        from server.translation import Rules
+
+        rules = Rules()
+        operands = [["u ≤ Z ≤ v", []], ["W = 0", []]]
+        self.assertEqual(
+            rules.prepare("Probability of u ≤ Z ≤ v given W = 0", operands)[2],
+            "给定 W = 0 时，u ≤ Z ≤ v 的概率",
+        )
+        self.assertEqual(
+            rules.prepare("Conditional PDF of Y given X = t")[2], "给定 X = t 时，Y 的条件概率密度函数"
+        )
+        self.assertEqual(
+            rules.prepare("With probability at least 1 −δ, we have", [["1 −δ", []]])[2],
+            "以下结论以至少 1 −δ 的概率成立",
+        )
+        self.assertFalse(rules.prepare("Find the book given to the student.")[2])
+
     def test_local_recovery_keeps_math_and_only_unresolved_english(self):
         from server import translation as mt
 

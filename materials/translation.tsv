@@ -106,11 +106,23 @@ prior distribution	先验分布
 posterior distribution	后验分布
 probability distribution	概率分布
 joint probability distribution	联合概率分布
+conditional probability distribution	条件概率分布
 conditional distribution	条件分布
 marginal distribution	边缘分布
 joint distribution	联合分布
 probability mass function	概率质量函数
 probability density function	概率密度函数
+marginal PDF	边缘概率密度函数
+marginal PMF	边缘概率质量函数
+joint PMF	联合概率质量函数
+joint PDF	联合概率密度函数
+conditional PMF	条件概率质量函数
+conditional PDF	条件概率密度函数
+conditional probability density function	条件概率密度函数
+conditional probability mass function	条件概率质量函数
+marginal density	边缘密度
+marginal Gaussian distribution	边缘高斯分布
+marginal Gaussian	边缘高斯分布
 cumulative distribution function	累积分布函数
 central limit theorem	中心极限定理
 law of large numbers	大数定律
@@ -186,6 +198,10 @@ vector space	向量空间
 norm	范数
 distance metric	距离度量
 euclidean distance	欧氏距离
+squared Euclidean distance	欧氏距离的平方
+Manhattan distance	曼哈顿距离
+Mahalanobis distance	马氏距离
+maximum distance	最大距离
 differentiable	可微
 continuous function	连续函数
 objective function	目标函数
@@ -272,6 +288,7 @@ class label	类别标签
 target value	目标值
 generalization	泛化
 generalization error	泛化误差
+expected generalization error	期望泛化误差
 overfitting	过拟合
 underfitting	欠拟合
 regularization	正则化
@@ -296,6 +313,8 @@ cross validation	交叉验证
 cross-validation	交叉验证
 empirical risk	经验风险
 empirical risk minimization	经验风险最小化
+expected risk	期望风险
+expected loss	期望损失
 loss function	损失函数
 cost function	代价函数
 squared loss	平方损失
