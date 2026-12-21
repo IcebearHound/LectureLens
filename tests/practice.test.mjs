@@ -6,7 +6,7 @@ import { solveRegex, traceDfa } from '../src/practice/regex.ts'
 import { solveBlock } from '../src/practice/block.ts'
 import { courseExamples, forPage, fromItems } from '../src/practice/courseExamples.ts'
 import { quickPractice, sourcePages } from '../src/focus.ts'
-import { folderPlan, folderOf, prepareFiles } from '../src/importPlan.ts'
+import { droppedFiles, folderPlan, folderOf, prepareFiles } from '../src/importPlan.ts'
 import { corrected, withReadings } from '../src/pageMarks.ts'
 import { inlineTerms, termMatch } from '../src/termTokens.ts'
 import { currentLesson, lessonPlace, placeKey, readRoute, resolvePlace, routeHash } from '../src/model.ts'
@@ -219,6 +219,79 @@ test('local lesson suggestions require shared terms, skip the task page and resp
   assert.equal(result.decks[2].tasks[0].matches, undefined)
   assert.equal(result.decks[3].tasks[0], manual.tasks[0])
   assert.equal(t.matches, undefined)
+})
+
+test('folder drops walk every batch and preserve relative locations, failures and lab projects', async () => {
+  const doc = (name) => ({
+    name,
+    isFile: true,
+    file: (ok) => ok(new File(['demo'], name)),
+  })
+  const dir = (name, ...pages) => ({
+    name,
+    isDirectory: true,
+    createReader() {
+      let next = 0
+      return { readEntries: (ok) => ok(pages[next++] || []) }
+    },
+  })
+  let opened = false
+  const ignored = (name) => ({
+    name,
+    isDirectory: true,
+    createReader() {
+      opened = true
+      throw Error()
+    },
+  })
+  const home = dir(
+    '大三',
+    [
+      dir(
+        'A',
+        Array.from({ length: 100 }, (_, i) => doc(i + '.pptx')),
+        [
+          dir('实验一', [doc('main.cpp'), ignored('node_modules'), ignored('.git')]),
+          doc('credentials.txt'),
+          doc('a.pdf'),
+          { name: 'b.pdf', isFile: true, file: (_, fail) => fail() },
+        ],
+      ),
+    ],
+    [dir('B', [doc('a.pdf')])],
+  )
+  const transfer = {
+    files: [],
+    items: [home, dir('大四', [dir('C', [doc('a.pdf')])])].map((entry) => ({
+      kind: 'file',
+      getAsFile: () => null,
+      webkitGetAsEntry: () => entry,
+    })),
+  }
+  const signal = new AbortController().signal
+  const result = await droppedFiles(transfer, signal, () => {})
+  assert.deepEqual(result.errors, ['大三/A/b.pdf'])
+  assert.equal(result.skipped, 3)
+  assert.equal(opened, false)
+  const { files } = prepareFiles(result.files)
+  assert.equal(files.length, 104)
+  assert.deepEqual(
+    new Set(files.filter((f) => f.name === 'a.pdf').map(folderOf)),
+    new Set(['大三/A', '大三/B', '大四/C']),
+  )
+  assert.equal(files.find((f) => f.name === '实验一.zip').project[0].path, 'main.cpp')
+  const books = await droppedFiles(transfer, signal, () => {}, true)
+  assert.deepEqual(
+    books.files.map((f) => f.name),
+    ['a.pdf', 'a.pdf', 'a.pdf'],
+  )
+  const controller = new AbortController()
+  await assert.rejects(
+    droppedFiles(transfer, controller.signal, () => controller.abort()),
+    { name: 'AbortError' },
+  )
+  const single = { files: [doc('lecture.pdf')] }
+  assert.deepEqual((await droppedFiles(single, signal, () => {})).files, single.files)
 })
 
 test('book picker keeps book formats without grouping unrelated sources as books', () => {

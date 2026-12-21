@@ -14,6 +14,7 @@ import {
   Download,
   File,
   FileUp,
+  FolderOpen,
   FolderPlus,
   LibraryBig,
   LockKeyhole,
@@ -48,6 +49,7 @@ import {
   acceptBooks,
   acceptFiles,
   byFileName,
+  droppedFiles,
   folderOf,
   folderPlan,
   prepareFiles,
@@ -459,6 +461,14 @@ export function ImportDialog({
   }
   const [drag, hover] = useState(false),
     [busy, wait] = useState(false)
+  const scan = useRef<AbortController | null>(null)
+  const [found, scanning] = useState<number | null>(null)
+  const reading = found !== null
+  const cancelScan = () => {
+    scan.current?.abort()
+    scan.current = null
+    scanning(null)
+  }
   const [receipts, setReceipts] = useState<Set<string>>(new Set())
   const [err, error] = useState('')
   const [sent, progress] = useState(0)
@@ -466,29 +476,62 @@ export function ImportDialog({
     folder = useRef<HTMLInputElement>(null)
   useEffect(() => {
     folder.current?.setAttribute('webkitdirectory', '')
+    return () => scan.current?.abort()
   }, [])
-  const add = (input: FileList | null) => {
+  const add = (input: FileList | File[] | null, discarded = 0, failures: string[] = []) => {
     if (!input || busy) return
     const { files: eligible, skipped } = prepareFiles(Array.from(input), booksOnly)
+    const warning = failures.length
+      ? '有 ' +
+        failures.length +
+        ' 项无法读取：' +
+        failures.slice(0, 3).join('、') +
+        (failures.length > 3 ? ' 等' : '') +
+        '。请检查权限，或点「选择文件夹」重试。'
+      : ''
     if (!eligible.length) {
       error(
-        booksOnly
-          ? '没有找到教材文件。请选择 PDF、EPUB、Word 或文本文件。'
-          : '未找到可导入的资料。实验源码可单独选择，或放在 lab1、实验一等项目目录中。',
+        warning ||
+          (booksOnly
+            ? '没有找到教材文件。请选择 PDF、EPUB、Word 或文本文件。'
+            : '未找到可导入的资料。可以点「选择文件夹」重试，实验源码请放在 lab1、实验一等项目目录中。'),
       )
       return
     }
-    skip((old) => old + skipped)
-    error('')
+    if (!target && !files.length) {
+      const roots = new Set(eligible.map((f) => folderOf(f).split('/')[0]))
+      const root = eligible[0].webkitRelativePath?.split('/')[0]
+      if (roots.size === 1 && root && folderOf(eligible[0])) setName((old) => old || root)
+    }
+    skip((old) => old + skipped + discarded)
+    error(warning)
     setReceipts(new Set())
     assigned([])
     // A basename, modification time and size do not identify a file.
     // Only the local worker, which has the bytes, can skip duplicates.
-    update([...files, ...eligible].sort(byFileName))
+    update((old) => [...old, ...eligible].sort(byFileName))
+  }
+  const drop = async (transfer: DataTransfer) => {
+    if (busy || scan.current) return
+    const controller = new AbortController()
+    scan.current = controller
+    scanning(0)
+    error('')
+    try {
+      const result = await droppedFiles(transfer, controller.signal, scanning, booksOnly)
+      if (!controller.signal.aborted) add(result.files, result.skipped, result.errors)
+    } catch {
+      if (!controller.signal.aborted) error('浏览器未能读取拖入的目录，请点「选择文件夹」重试。')
+    } finally {
+      if (!controller.signal.aborted) {
+        scan.current = null
+        scanning(null)
+      }
+    }
   }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!plan.count || busy || plan.blocked) return
+    if (!plan.count || busy || scan.current || plan.blocked) return
     error('')
     wait(true)
     progress(0)
@@ -626,7 +669,24 @@ export function ImportDialog({
       }
       className="import-modal"
     >
-      <form onSubmit={submit} className="modal-content">
+      <form
+        onSubmit={submit}
+        className="modal-content"
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = busy || reading ? 'none' : 'copy'
+          if (!busy && !reading) hover(true)
+        }}
+        onDragLeave={(e) => {
+          if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) hover(false)
+        }}
+        onDrop={(e) => {
+          e.preventDefault()
+          hover(false)
+          void drop(e.dataTransfer)
+        }}
+      >
         <div className="spread form-label">
           <label>导入到</label>
           {!preset && !busy && (
@@ -711,7 +771,7 @@ export function ImportDialog({
               <b>批量设置类型</b>
               <small>
                 {skipped
-                  ? '已跳过 ' + skipped + ' 个无关或打包文件。'
+                  ? '已跳过 ' + skipped + ' 个无关文件或目录。'
                   : defaultKind
                     ? '可在下方为每份文件单独修改。'
                     : '自动分类会在解析正文后更新。'}
@@ -803,16 +863,7 @@ export function ImportDialog({
           className={
             'dropzone' + (drag ? ' dragging' : '') + (files.length || destinations.length ? ' compact' : '')
           }
-          onDragOver={(e) => {
-            e.preventDefault()
-            hover(true)
-          }}
-          onDragLeave={() => hover(false)}
-          onDrop={(e) => {
-            e.preventDefault()
-            hover(false)
-            add(e.dataTransfer.files)
-          }}
+          aria-busy={reading}
         >
           <input
             type="file"
@@ -835,36 +886,48 @@ export function ImportDialog({
               e.target.value = ''
             }}
           />
-          <UploadCloud size={files.length || destinations.length ? 20 : 30} />
-          {!files.length && !destinations.length && (
+          {reading ? (
+            <div className="row" role="status">
+              <Spinner>扫描文件夹 · 已找到 {found} 份</Spinner>
+              <button type="button" className="link-quiet" onClick={cancelScan}>
+                取消扫描
+              </button>
+            </div>
+          ) : (
             <>
-              <strong>{preset === 'textbook' ? '拖放电子教材到这里' : '拖放文件，或选择课程文件夹'}</strong>
-              <small>
-                {preset === 'textbook'
-                  ? 'PDF 保留原版式，EPUB 会在本机分页'
-                  : 'PPT / PPTX、PDF、Word、EPUB、图片、文本与实验源码'}
-              </small>
+              {!files.length && !destinations.length && (
+                <>
+                  <UploadCloud size={30} />
+                  <strong>{booksOnly ? '把教材或文件夹拖到这里' : '把文件或文件夹拖到这里'}</strong>
+                  <small>
+                    {preset === 'textbook'
+                      ? 'PDF 保留原版式，EPUB 会在本机分页'
+                      : '会查找子文件夹里的课件、作业、实验和教材，确认后再导入。'}
+                  </small>
+                </>
+              )}
+              <div className="row">
+                <button
+                  type="button"
+                  className="outline-btn"
+                  disabled={busy}
+                  onClick={() => file.current?.click()}
+                >
+                  <FileUp size={16} />
+                  选择文件
+                </button>
+                <button
+                  type="button"
+                  className="primary-btn"
+                  disabled={busy}
+                  onClick={() => folder.current?.click()}
+                >
+                  <FolderOpen size={16} />
+                  选择文件夹
+                </button>
+              </div>
             </>
           )}
-          <div className="row">
-            <button
-              type="button"
-              className={booksOnly && !files.length && !receipts.size ? 'primary-btn' : 'link-btn'}
-              disabled={busy}
-              onClick={() => file.current?.click()}
-            >
-              选择文件
-            </button>
-            <i />
-            <button
-              type="button"
-              className="link-btn"
-              disabled={busy}
-              onClick={() => folder.current?.click()}
-            >
-              选择文件夹
-            </button>
-          </div>
         </div>
         {plan.loose.length > 0 && (
           <div className="file-list">{plan.loose.map((f, i) => fileRow(f, i, true))}</div>
@@ -923,6 +986,7 @@ export function ImportDialog({
               className="primary-btn"
               disabled={
                 busy ||
+                reading ||
                 !plan.count ||
                 plan.blocked ||
                 (!grouped && !target && (!name.trim() || (!gid && !newGroup.trim())))

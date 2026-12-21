@@ -38,6 +38,88 @@ export function folderOf(f: File) {
   return (f.webkitRelativePath || '').replace(/\\/g, '/').split('/').slice(0, -1).join('/')
 }
 
+function accepts(name: string, booksOnly: boolean) {
+  const ext = name.toLowerCase().split('.').at(-1)!
+  return name.includes('.') && (booksOnly ? bookFormats : formats).includes(ext)
+}
+
+/** Drag data is readable only in the synchronous drop handler. Snapshot all
+ * roots first, then walk directory readers until their *empty* final batch. */
+export async function droppedFiles(
+  transfer: DataTransfer,
+  signal: AbortSignal,
+  progress: (found: number) => void,
+  booksOnly = false,
+) {
+  const fallback = Array.from(transfer.files)
+  const roots = Array.from(transfer.items || [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => ({
+      entry: item.webkitGetAsEntry?.() || null,
+      file: item.getAsFile(),
+    }))
+  const files: File[] = []
+  const errors: string[] = []
+  let skipped = 0
+  if (!roots.some((x) => x.entry?.isDirectory)) return { files: fallback, skipped, errors }
+  const folders: { entry: FileSystemDirectoryEntry; path: string }[] = []
+  const entries: { entry: FileSystemFileEntry; path: string }[] = []
+  function collect(entry: FileSystemEntry, parent = '') {
+    const part = entry.name
+    if (!part || /[/\\\0]/.test(part) || ignore.test(part)) {
+      skipped++
+      return
+    }
+    const path = parent ? parent + '/' + part : part
+    if (entry.isDirectory) folders.push({ entry: entry as FileSystemDirectoryEntry, path })
+    else if (entry.isFile && accepts(part, booksOnly))
+      entries.push({ entry: entry as FileSystemFileEntry, path })
+    else skipped++
+  }
+  for (const { entry, file } of roots) {
+    if (entry) collect(entry)
+    else if (file) files.push(file)
+    else errors.push('未能读取拖入的文件')
+  }
+  for (const { entry, path } of folders) {
+    signal.throwIfAborted()
+    try {
+      const reader = entry.createReader()
+      for (;;) {
+        const batch = await new Promise<FileSystemEntry[]>((ok, fail) => reader.readEntries(ok, fail))
+        signal.throwIfAborted()
+        if (!batch.length) break
+        for (const child of batch) collect(child, path)
+        progress(files.length + entries.length)
+      }
+    } catch {
+      signal.throwIfAborted()
+      errors.push(path)
+    }
+  }
+  // Resolve metadata in a bounded pool. Preserve the browser's original order
+  // for equal filenames, without reading any file contents or starting uploads.
+  let cursor = 0
+  const resolved: File[] = []
+  async function worker() {
+    while (cursor < entries.length) {
+      signal.throwIfAborted()
+      const i = cursor++
+      const { entry, path } = entries[i]
+      try {
+        const file = await new Promise<File>((ok, fail) => entry.file(ok, fail))
+        if (path !== entry.name) Object.defineProperty(file, 'webkitRelativePath', { value: path })
+        resolved[i] = file
+      } catch {
+        errors.push(path)
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(entries.length, 12) }, worker))
+  signal.throwIfAborted()
+  return { files: files.concat(resolved.filter(Boolean)), skipped, errors }
+}
+
 /** A lab folder becomes one read-only document. Never include executables,
  * build products or shell scripts. Nothing is read until the user submits. */
 export function prepareFiles(inputs: File[], booksOnly = false) {
@@ -49,11 +131,7 @@ export function prepareFiles(inputs: File[], booksOnly = false) {
     const folder = folderOf(file)
     const dirs = folder ? folder.split('/') : []
     const ext = file.name.toLowerCase().split('.').at(-1)!
-    if (
-      !file.name.includes('.') ||
-      !(booksOnly ? bookFormats : formats).includes(ext) ||
-      [...dirs, file.name].some((s) => ignore.test(s))
-    ) {
+    if (!accepts(file.name, booksOnly) || [...dirs, file.name].some((s) => ignore.test(s))) {
       skipped++
       continue
     }
@@ -111,7 +189,8 @@ export type Bucket = Folder & {
 }
 
 const compare = new Intl.Collator('zh-CN', { numeric: true })
-export const byFileName = (a: File, b: File) => compare.compare(a.name, b.name)
+export const byFileName = (a: File, b: File) =>
+  compare.compare(a.name, b.name) || compare.compare(folderOf(a), folderOf(b))
 const fold = (s: string) => s.replace(/[A-Z]/g, (x) => x.toLowerCase())
 const labels = (group: string, course: string) => JSON.stringify([fold(group), course])
 

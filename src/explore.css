@@ -1239,12 +1239,28 @@
   font-weight: 570;
 }
 .dropzone .row {
-  gap: 15px;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
 }
-.dropzone .row i {
-  height: 12px;
-  width: 1px;
-  background: #dad8ed;
+.dropzone .row button {
+  font-size: 13px;
+  padding-inline: 13px;
+}
+.dropzone > small {
+  text-align: center;
+  line-height: 1.6;
+}
+.dropzone:not(.compact) > .row {
+  margin-top: 5px;
+}
+@media (max-width: 400px) {
+  .dropzone {
+    padding: 18px 8px;
+  }
+  .dropzone .row button {
+    padding-inline: 10px;
+  }
 }
 .file-list {
   max-height: 170px;

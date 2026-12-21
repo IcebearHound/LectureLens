@@ -632,7 +632,19 @@ def run(page, base, model, home, *, atlas_only=False):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_bytes(pdf + (b"\n" if relative.endswith("10.pdf") else b""))
     click("导入资料")
-    loc(".dropzone input").last.set_input_files(root)
+    box = loc(".dropzone").bounding_box()
+    drag = page.context.new_cdp_session(page)
+    for event in ("dragEnter", "dragOver", "drop"):
+        drag.send(
+            "Input.dispatchDragEvent",
+            {
+                "type": event,
+                "x": int(box["x"] + 40),
+                "y": int(box["y"] + 20),
+                "data": {"items": [], "files": [str(root.resolve())], "dragOperationsMask": 1},
+            },
+        )
+    drag.detach()
     page.get_by_label("目录结构").select_option("library")
     expect(loc(".directory-plan")).to_contain_text("3 个分组 · 4 门课程 · 5 份资料")
     expect(loc(".plan-targets>div")).to_have_count(4)
@@ -813,9 +825,9 @@ def run(page, base, model, home, *, atlas_only=False):
     click("清除已结束记录")
     expect(loc(".job")).to_have_count(0)
     page.get_by_label("导入课程").select_option("")
-    page.get_by_label("课程名称").fill("练习课")
     loc(".dropzone input").last.set_input_files(root)
     expect(loc(".upload-row")).to_have_count(5)
+    expect(page.get_by_label("课程名称")).to_have_value("练习课")
     expect(loc(".upload-project summary")).to_contain_text("2 个文件")
     loc(".upload-project summary").click()
     expect(loc(".file-list")).to_contain_text("src/main.cpp")
