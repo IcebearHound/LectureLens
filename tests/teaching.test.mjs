@@ -4,6 +4,7 @@ import katex from 'katex'
 import { parseMarkup, mathSpans } from '../src/markup.ts'
 import { inlineClips, regions, visualLines } from '../src/pdfRanges.ts'
 import { compile, checkExperiment } from '../src/studio/scalar.ts'
+import { withReasoning } from '../src/studio/reasoning.ts'
 import {
   constraint,
   conclusion,
@@ -21,6 +22,25 @@ import {
   sourceParagraphs,
   sourceSentence,
 } from '../src/summary/story.ts'
+
+test('new connections prefer high without overriding an explicit setting or unsupported schema', () => {
+  const effort = (config) => withReasoning(config).reasoningEffort
+  assert.equal(effort({}), 'high')
+  assert.equal(effort({ provider: 'api', reasoningEffort: '' }), '')
+  assert.equal(effort({ provider: 'api', reasoningEffort: 'none' }), 'none')
+  const codex = { provider: 'codex', codexModels: [{ name: 'small', levels: ['low', 'medium'] }] }
+  assert.equal(effort(codex), 'high')
+  const small = withReasoning({ ...codex, codexModel: 'small' })
+  assert.equal(small.reasoningEffort, undefined)
+  assert.equal(effort({ ...small, codexModel: 'another' }), 'high')
+  assert.equal(effort({ ...small, reasoningEffort: 'medium' }), 'medium')
+  const mcp = { provider: 'mcp', capabilities: { effort: 'reasoning', levels: ['low', 'high'] } }
+  assert.equal(effort(mcp), 'high')
+  assert.equal(effort({ ...mcp, reasoningEffort: 'low' }), 'low')
+  assert.equal(effort({ ...mcp, capabilities: { effort: 'effort', levels: [] } }), 'high')
+  assert.equal(effort({ ...mcp, capabilities: { effort: '', levels: [] } }), undefined)
+  assert.equal(effort({ ...mcp, capabilities: { effort: 'effort', levels: ['medium'] } }), undefined)
+})
 
 const tokens = (s) => (parseMarkup(s) || []).flatMap((t) => t.children || [t])
 test('summary quotes finish a wrapped sentence but do not cross a display or a bullet', () => {

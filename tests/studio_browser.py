@@ -110,7 +110,7 @@ def run(page, base, endpoint):
     field("接口地址", endpoint)
     field("模型名称", "test-only")
     field("API 密钥", "temporary-key")
-    page.get_by_label("推理等级", exact=True).select_option("medium")
+    expect(page.get_by_label("推理等级", exact=True)).to_have_value("high")
     loc(".generation-extra summary").click()
     page.get_by_label("输出上限（token）").fill("6000")
     page.get_by_label("温度（0–2）").fill("0")
@@ -130,7 +130,7 @@ def run(page, base, endpoint):
     first = loc(".finished-line").filter(has_text=unit["title"])
     expect(first).to_be_visible(timeout=25000)
     assert len(Writer.requests) == 1
-    assert Writer.requests[0]["reasoning_effort"] == "medium"
+    assert Writer.requests[0]["reasoning_effort"] == "high"
     assert Writer.requests[0]["max_completion_tokens"] == 6000 and Writer.requests[0]["temperature"] == 0
     assert "temporary-key" not in page.evaluate("JSON.stringify(localStorage)")
     first.locator("button").first.click()
@@ -202,6 +202,7 @@ def run(page, base, endpoint):
     button("精讲工坊").click()
     button("全文翻译").click()
     loc(".depth-options button").last.click()
+    expect(page.get_by_label("推理等级", exact=True)).to_have_value("high")
     page.get_by_label("推理等级", exact=True).select_option("low")
     button("预览处理范围").click()
     expect(button("开始翻译")).to_be_visible()

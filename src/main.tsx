@@ -50,6 +50,7 @@ import {
   sequenceSize,
 } from './model'
 import { StudioDialog, useStudio } from './studio/Studio'
+import { withReasoning } from './studio/reasoning'
 import { live, lessonTerm, type Topic } from './studio/types'
 import { Blank, Brand, Spinner } from './common'
 import type { CourseExercise } from './practice/courseExamples'
@@ -90,11 +91,11 @@ const tabs = [
 function loadModel(): ModelConfig {
   const defaults = { url: '', name: '', key: '', budget: 15, enabled: false }
   try {
-    if (reader || linked()) return defaults
+    if (reader || linked()) return withReasoning(defaults)
     const options = JSON.parse(preferences.get('ll:model') || '{}')
-    return { ...defaults, ...options, key: '', enabled: false }
+    return withReasoning({ ...defaults, ...options, key: '', enabled: false })
   } catch {
-    return defaults
+    return withReasoning(defaults)
   }
 }
 

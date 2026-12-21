@@ -41,6 +41,7 @@ import {
 } from './model'
 import { Modal, Spinner } from './common'
 import { Connection, validateConnection } from './studio/Connection'
+import { withReasoning } from './studio/reasoning'
 import type { Topic } from './studio/types'
 import type { GlobalProps } from './main'
 import {
@@ -1127,7 +1128,7 @@ export function Settings({
     [err, error] = useState('')
   const [clear, confirm] = useState(false)
   const patch = (d: Partial<ModelConfig>) => {
-    set({ ...value, ...d })
+    set(withReasoning({ ...value, ...d }))
     error('')
   }
   const submit = (e: FormEvent) => {
@@ -1165,7 +1166,9 @@ export function Settings({
             aria-pressed={value.enabled}
             onClick={() =>
               patch(
-                value.provider === 'codex' ? { enabled: true, provider: 'api', name: '' } : { enabled: true },
+                value.provider === 'codex'
+                  ? { enabled: true, provider: 'api', name: '', reasoningEffort: undefined }
+                  : { enabled: true },
               )
             }
           >

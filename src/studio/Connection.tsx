@@ -11,6 +11,7 @@ import {
 import { Modal } from '../common'
 import { api, errorText, useRoom, type ModelConfig } from '../model'
 import type { Engine } from './types'
+import { withReasoning } from './reasoning'
 
 type Tool = NonNullable<ModelConfig['capabilities']> & {
   name: string
@@ -107,15 +108,12 @@ export function Connection({ value, change, onCodex }: Props) {
       mcpRequired: tool?.required,
       capabilities: capability(tool),
       mcpModel: tool?.model && same ? value.mcpModel : '',
-      reasoningEffort:
-        tool?.effort && same && (!tool.levels.length || tool.levels.includes(value.reasoningEffort || ''))
-          ? value.reasoningEffort
-          : '',
+      reasoningEffort: same ? value.reasoningEffort : undefined,
     })
   }
   const patch = (fields: Partial<ModelConfig>) => {
     report('')
-    change({ ...value, ...fields, enabled: true })
+    change(withReasoning({ ...value, ...fields, enabled: true }))
   }
   const choose = (provider: Engine) => {
     if (kind === provider && value.enabled) return
@@ -124,7 +122,7 @@ export function Connection({ value, change, onCodex }: Props) {
     patch({
       provider,
       capabilities: kind === provider ? value.capabilities : undefined,
-      reasoningEffort: kind === provider ? value.reasoningEffort : '',
+      reasoningEffort: kind === provider ? value.reasoningEffort : undefined,
       maxCompletionTokens: kind === provider ? value.maxCompletionTokens : undefined,
       temperature: kind === provider ? value.temperature : undefined,
       key: '',
@@ -143,17 +141,17 @@ export function Connection({ value, change, onCodex }: Props) {
         { provider: 'codex' },
       )
       if (!r.ready) throw Error(r.reason)
-      const v: ModelConfig = {
+      const v = withReasoning({
         provider: 'codex',
         name: 'Codex',
         codexModels: r.models,
         codexModel: value.codexModel,
-        reasoningEffort: kind === 'codex' ? value.reasoningEffort : '',
+        reasoningEffort: kind === 'codex' ? value.reasoningEffort : undefined,
         enabled: true,
         url: '',
         key: '',
         budget: value.budget,
-      }
+      })
       change(v)
       onCodex?.(v)
     } catch (e) {
@@ -271,7 +269,7 @@ export function Connection({ value, change, onCodex }: Props) {
                   url: e.target.value,
                   key: '',
                   ...(kind === 'mcp'
-                    ? { name: '', capabilities: undefined, mcpModel: '', reasoningEffort: '' }
+                    ? { name: '', capabilities: undefined, mcpModel: '', reasoningEffort: undefined }
                     : {}),
                 })
               }}
@@ -398,17 +396,7 @@ export function Connection({ value, change, onCodex }: Props) {
                 autoComplete="off"
                 placeholder="默认模型 · 可填模型 ID"
                 value={value.codexModel || ''}
-                onChange={(e) => {
-                  const selected = value.codexModels?.find((m) => m.name === e.target.value)
-                  patch({
-                    codexModel: e.target.value,
-                    ...(selected?.levels.length &&
-                    value.reasoningEffort &&
-                    !selected.levels.includes(value.reasoningEffort)
-                      ? { reasoningEffort: '' }
-                      : {}),
-                  })
-                }}
+                onChange={(e) => patch({ codexModel: e.target.value })}
               />
             </label>
           )}
@@ -427,7 +415,7 @@ export function Connection({ value, change, onCodex }: Props) {
                   <option value="">
                     {cap?.effortRequired
                       ? '请选择'
-                      : '服务默认' + (current?.default ? ' · ' + current.default : '')}
+                      : '服务默认' + (kind === 'codex' && current?.default ? ' · ' + current.default : '')}
                   </option>
                   {levels.map((k) => (
                     <option key={k} value={k}>
@@ -472,7 +460,7 @@ export function Connection({ value, change, onCodex }: Props) {
           )}
           {kind === 'api' && (
             <p className="subtle span-all">
-              兼容 Chat Completions。默认不发送可选参数；请按模型能力选择，不支持时会提示错误。
+              兼容 Chat Completions。如果模型不支持推理等级，请选「服务默认」。
             </p>
           )}
           {kind === 'codex' && (
