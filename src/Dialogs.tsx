@@ -1,4 +1,6 @@
 import { ServiceDownload } from './lens/Media'
+import { ImportProgress } from './ImportProgress'
+import { jobPercent } from './importTotals'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   Archive,
@@ -332,18 +334,13 @@ function JobList({
           </button>
         )}
       </div>
-      {(!!failures.length || !!pending.length) && (
+      {!pending.length && <ImportProgress jobs={jobs} latest />}
+      {!!failures.length && (
         <div className="job-count spread">
-          <span>
-            {pending.length ? pending.length + ' 份处理中 · ' : ''}
-            {jobs.length - pending.length - failures.length} 份已完成
-            {failures.length ? ' · ' + failures.length + ' 份失败' : ''}
-          </span>
-          {!!failures.length && (
-            <button type="button" className="link-btn" onClick={() => filter(!failed)}>
-              {failed ? '显示全部' : '只看失败'}
-            </button>
-          )}
+          <span>全部记录中有 {failures.length} 份未能导入</span>
+          <button type="button" className="link-btn" onClick={() => filter(!failed)}>
+            {failed ? '显示全部' : '只看失败'}
+          </button>
         </div>
       )}
       {list.map((j) => (
@@ -362,7 +359,7 @@ function JobList({
             {names.get(j.course)} · {j.kind && j.status !== 'error' && kindNames[j.kind] + ' · '}
             {j.message} {isBusy(j) && j.total > 0 ? j.current + ' / ' + j.total : ''}
           </small>
-          {isBusy(j) && <progress max={j.total || 1} value={j.total ? j.current : undefined} />}
+          {isBusy(j) && <progress aria-label={j.filename + ' 导入进度'} max={100} value={jobPercent(j)} />}
         </div>
       ))}
     </div>
@@ -558,9 +555,11 @@ export function ImportDialog({
         }
         jobs = files.map((file) => ({ file, id }))
       }
+      const batch = crypto.randomUUID()
       for (const [idx, job] of jobs.entries()) {
         const f = job.file
         const body = new FormData()
+        body.append('batch', batch)
         body.append('category', assignedKinds.get(f) ?? defaultKind)
         body.append('folder', folderOf(f))
         if (f.project) {
@@ -687,6 +686,7 @@ export function ImportDialog({
           void drop(e.dataTransfer)
         }}
       >
+        {!busy && <ImportProgress jobs={records} />}
         <div className="spread form-label">
           <label>导入到</label>
           {!preset && !busy && (

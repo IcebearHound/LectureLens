@@ -77,6 +77,11 @@ def init(path: Path | None = None):
           id TEXT PRIMARY KEY, course TEXT REFERENCES courses(id), filename TEXT NOT NULL,
           status TEXT NOT NULL, message TEXT NOT NULL, current INTEGER NOT NULL DEFAULT 0,
           total INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL DEFAULT (unixepoch()));
+        CREATE TABLE IF NOT EXISTS import_progress (
+          job TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE, batch TEXT NOT NULL,
+          bytes INTEGER NOT NULL DEFAULT 0, percent INTEGER NOT NULL DEFAULT 0,
+          gpu TEXT NOT NULL DEFAULT '', gpu_pages INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS import_batch ON import_progress(batch);
         CREATE TABLE IF NOT EXISTS materials (
           id TEXT PRIMARY KEY, hint TEXT NOT NULL DEFAULT '', choice TEXT NOT NULL DEFAULT '',
           detected TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '', toc TEXT NOT NULL DEFAULT '[]');
@@ -146,9 +151,11 @@ def catalog():
         ]
         result["jobs"] = [
             dict(j)
-            for j in db.execute("""SELECT j.*,
+            for j in db.execute("""SELECT j.*, p.batch, p.gpu, p.gpu_pages AS gpuPages,
+              CASE WHEN j.status IN ('done','duplicate','error') THEN 100 ELSE p.percent END AS percent,
               coalesce(nullif(m.choice,''),m.detected,'') AS kind, m.reason AS basis
-              FROM jobs j LEFT JOIN materials m ON m.id=j.id ORDER BY j.rowid DESC""")
+              FROM jobs j LEFT JOIN materials m ON m.id=j.id
+              LEFT JOIN import_progress p ON p.job=j.id ORDER BY j.rowid DESC""")
         ]
         return result
 

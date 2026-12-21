@@ -32,6 +32,10 @@ export type Job = {
   message: string
   current: number
   total: number
+  batch?: string | null
+  percent?: number | null
+  gpu?: string | null
+  gpuPages?: number | null
   kind: Category
   basis?: string
 }
@@ -345,8 +349,7 @@ export function currentLesson(deck: Deck, page: number) {
 export function sequenceSize(deck: Deck, mode: Mode) {
   return mode === 'lesson' ? deck.lessons?.length || 0 : mode === 'guide' ? deck.guides.length : deck.count
 }
-export const isBusy = (job: Job) =>
-  job.status === 'waiting' || job.status === 'active' || job.status === 'staged'
+export { isBusy } from './importTotals.ts'
 export const imgUrl = (did: string, n: number, small = false) =>
   '/api/files/' + did + '/' + n + (small ? '.webp' : '.png')
 export const pad = (n: number) => String(n).padStart(2, '0')

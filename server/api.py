@@ -229,9 +229,17 @@ def manage(action, body):
             )
             store.rebuild(row["course"], db, change="materials")
         elif action == "clear-jobs":
-            db.execute("""DELETE FROM materials WHERE id IN (SELECT id FROM jobs WHERE status IN ('error','duplicate'))
-                           AND id NOT IN (SELECT id FROM decks)""")
-            db.execute("DELETE FROM jobs WHERE status IN ('done','duplicate','error')")
+            # Keep finished members of live batches: clearing older records
+            # must not shrink the total or make a running progress bar regress.
+            cleared = db.execute("""DELETE FROM jobs WHERE status IN ('done','duplicate','error')
+                         AND id NOT IN (SELECT p.job FROM import_progress p WHERE p.batch IN (
+                           SELECT a.batch FROM import_progress a JOIN jobs j ON j.id=a.job
+                           WHERE j.status IN ('waiting','active','staged')))
+                         RETURNING id, status""").fetchall()
+            db.executemany(
+                "DELETE FROM materials WHERE id=? AND id NOT IN (SELECT id FROM decks)",
+                ((j["id"],) for j in cleared if j["status"] != "done"),
+            )
         elif action == "clear-answers":
             db.execute("DELETE FROM answers WHERE course=?", (body["course"],))
         elif action == "order":
@@ -286,15 +294,16 @@ def receive_file(cid, form):
     file = form.get("file")
     parts = form.getlist("part")
     choice, folder = form.get("category", ""), form.get("folder", "")
+    batch = form.get("batch", "")
     if parts and not file and all(getattr(p, "filename", None) for p in parts):
         name = text_value(form, "project")
         if not name.lower().endswith(".zip"):
             raise ValueError("请为实验项目指定 ZIP 名称。")
         with project_archive((p.filename, p.file) for p in parts) as z:
-            return ingest(cid, name, z, choice, folder)
+            return ingest(cid, name, z, choice, folder, batch)
     if not getattr(file, "filename", None) or parts:
         raise ValueError("请先选择一份资料。")
-    return ingest(cid, file.filename, file.file, choice, folder)
+    return ingest(cid, file.filename, file.file, choice, folder, batch)
 
 
 async def upload(req: Request):

@@ -1466,19 +1466,22 @@ def key_pages(pages: list[dict], glossary: dict) -> list[dict]:
         same = bool(
             groups and groups[-1][-1]["n"] == page["n"] - 1 and page["title"] == groups[-1][-1]["title"]
         )
-        overlap = (
-            SequenceMatcher(None, simple[:500], last_text[:500], autojunk=False)
-            if min(len(simple), len(last_text)) >= 10
-            else None
-        )
-        similar = bool(
-            overlap and overlap.quick_ratio() >= 0.60 and overlap.ratio() >= (0.64 if same else 0.88)
-        )
         revealed = (
             same
             and min(len(last_text), len(simple)) >= 8
             and (simple.startswith(last_text) or last_text.startswith(simple))
         )
+        similar = False
+        if not revealed and min(len(simple), len(last_text)) >= 10:
+            # Both quick ratios are upper bounds; discard an impossible match
+            # before quadratic alignment, using the actual decision threshold.
+            threshold = 0.64 if same else 0.88
+            overlap = SequenceMatcher(None, simple[:500], last_text[:500], autojunk=False)
+            similar = (
+                overlap.real_quick_ratio() >= threshold
+                and overlap.quick_ratio() >= threshold
+                and overlap.ratio() >= threshold
+            )
         if groups and simple and (similar or revealed or (same and simple == last_text)):
             groups[-1].append(page)
         else:

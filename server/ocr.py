@@ -144,7 +144,7 @@ def recognize(folder, raw, progress):
             str(folder.resolve()),
         ]
         with TemporaryDirectory(prefix="lecturelens-ocr-") as scratch:
-            if (folder / "on-demand").exists():
+            if (folder / "on-demand").exists() and any(not (folder / f"{n}.png").is_file() for n in batch):
                 cmd[-1] = scratch
                 for n in batch:
                     (Path(scratch) / f"{n}.png").write_bytes(page_png(folder, n))
@@ -158,6 +158,7 @@ def recognize(folder, raw, progress):
             )
         if proc.returncode:
             raise RuntimeError("Windows 文字识别不可用，请检查本机语言包。")
+        progress("本机识别图片文字", offset + len(batch), len(selected))
         for line in proc.stdout.splitlines():
             if not line.strip():
                 continue

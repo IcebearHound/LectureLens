@@ -1332,6 +1332,53 @@
 .job[data-state='waiting'] svg {
   color: var(--accent);
 }
+.import-btn .import-percent {
+  color: white;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+.import-progress {
+  display: grid;
+  gap: 6px;
+  padding: 15px 16px;
+  margin: 5px 0 16px;
+  background: var(--light);
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+}
+.jobs .import-progress {
+  margin-top: 12px;
+}
+.import-progress > div:first-child {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.import-progress strong {
+  color: var(--ink);
+  font-size: 14px;
+}
+.import-progress strong span {
+  font-size: 12px;
+  color: var(--dim);
+  font-weight: 500;
+  margin-left: 9px;
+}
+.import-progress b {
+  font-size: 19px;
+  line-height: 1.25;
+  color: var(--accent-ink);
+}
+.import-progress small {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.import-progress progress,
 .job progress {
   height: 6px;
   border: none;
@@ -1339,6 +1386,28 @@
   overflow: hidden;
   border-radius: 5px;
   accent-color: var(--accent);
+}
+.import-progress progress {
+  height: 8px;
+  margin: 1px 0 3px;
+}
+.import-progress progress::-webkit-progress-bar {
+  background-color: #deddf4;
+}
+.import-progress progress::-webkit-progress-value {
+  border-radius: 6px;
+  background-color: var(--accent);
+}
+.import-progress progress[value='100']::-webkit-progress-value {
+  background-color: var(--mint);
+}
+.import-progress[data-failed] progress[value='100']::-webkit-progress-value {
+  background-color: #c86815;
+}
+@media (max-width: 580px) {
+  .import-progress small span {
+    display: none;
+  }
 }
 .manage-decks > .spread {
   margin-bottom: 15px;

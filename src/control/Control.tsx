@@ -29,6 +29,7 @@ import {
   Workflow,
 } from 'lucide-react'
 import { Modal, Spinner } from '../common'
+import { ImportProgress } from '../ImportProgress'
 import {
   api,
   errorText,
@@ -542,6 +543,7 @@ export default function Control({
                       <ArrowRight size={15} />
                     </button>
                   )}
+                  <ImportProgress jobs={lib?.jobs || []} />
                   {!!running.length && jobsList(running)}
                   <h3>运行环境</h3>
                   <div className="control-tools">
@@ -668,6 +670,7 @@ export default function Control({
                     <Activity size={18} />
                     任务记录
                   </h3>
+                  <ImportProgress jobs={lib?.jobs || []} latest />
                   {importing.map((j) => (
                     <button className="control-import" key={j.id} onClick={() => open('import')}>
                       {j.filename} · {j.message} <ArrowRight size={14} />

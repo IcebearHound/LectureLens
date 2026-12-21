@@ -15,13 +15,16 @@ import pymupdf as pdf
 from PIL import Image
 
 from .config import ROOT
-from . import pdf_text
+from . import pdf_text, thumbnail_gpu
 from .kinds import TEXT, IMAGES
 from .documents import text_pdf, epub_pdf, image_pdf
 
 BULLETS = re.compile(r"[\ue000-\uf8ff➢➤▪▫◦◆●⚫•‣\u200b\u00ad]")
 CONTACT = re.compile(r"\S+@\S+|(?<!\d)1[3-9]\d{9}(?!\d)|https?://\S+", re.I)
 PDF_LOCK = RLock()
+# Import workers replace this with one process-shared lock. Only the native
+# Office conversion needs it; indexing a converted PDF can overlap the next.
+OFFICE_LOCK = RLock()
 
 
 class ConversionError(ValueError):
@@ -115,14 +118,14 @@ def _outline(title, body):
     return entries >= 5 or (entries >= 3 and entries * 2 >= len(body))
 
 
-def extract(page: pdf.Page, n: int) -> dict:
+def extract(page: pdf.Page, n: int, *, blocks=None) -> dict:
     width, height = page.rect.width, page.rect.height
     rotation = page.rotation_matrix if page.rotation else None
     lines, spans, headings, banner = [], [], [], []
     section = ""
     lead = ""
     missing = 0
-    for bi, block in enumerate(pdf_text.blocks(page, raw=True)):
+    for bi, block in enumerate(blocks if blocks is not None else pdf_text.blocks(page, raw=True)):
         for line in block.get("lines", []):
             if not line["spans"]:
                 continue
@@ -198,8 +201,8 @@ def page_png(folder, n):
     path = folder / f"{n}.png"
     if path.is_file():
         return path.read_bytes()
-    # A thick book only needs a small local thumbnail index. Full pages are
-    # rendered on demand and cached by the browser, not kept as a second book.
+    # Retain the source PDF instead of a second uncompressed page library.
+    # The browser can cache each lossless 1920px read as before.
     if not (folder / "on-demand").is_file():
         raise ValueError("原页图片不存在，请重新导入。")
     with PDF_LOCK, pdf.open(folder / "document.pdf") as doc:
@@ -208,16 +211,18 @@ def page_png(folder, n):
         return _pixels(doc[n - 1]).tobytes("png")
 
 
-def bitmap(page: pdf.Page, folder: Path, n: int, defer=False) -> None:
-    if (defer or (folder / f"{n}.png").is_file()) and (folder / f"{n}.webp").is_file():
+def bitmap(page: pdf.Page, folder: Path, n: int, defer=False, *, lazy=False, gpu=False) -> None:
+    if (defer or lazy or (folder / f"{n}.png").is_file()) and (folder / f"{n}.webp").is_file():
         return
     pix = _pixels(page, 480 if defer else 1920)
     # A stopped import resumes only from completely written pages.
-    if not defer:
+    if not defer and not lazy:
         image = folder / f"{n}.part.png"
         pix.save(str(image))
         image.replace(folder / f"{n}.png")
-    thumb = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
+    thumb = thumbnail_gpu.reduce(pix) if gpu else None
+    if thumb is None:
+        thumb = Image.frombytes("RGB", (pix.width, pix.height), pix.samples_mv)
     thumb.thumbnail((320, 320), Image.Resampling.LANCZOS, reducing_gap=2.0)
     preview = folder / f"{n}.part.webp"
     thumb.save(preview, quality=82, method=3)
@@ -248,29 +253,41 @@ def visible_hits(page, preview):
     return page
 
 
-def render(folder: Path, progress=lambda *args: None, filename="", book=False) -> list[dict]:
+def render(
+    folder: Path, progress=lambda *args: None, filename="", book=False, *, gpu=False, measurements=None
+) -> list[dict]:
     from .ocr import ensure_layer, needs_scan, scan_pages, merge_page
-    from . import pdf_layout
+    from . import atlas_vision, pdf_layout
 
     progress("转换文件", 0, 0)
-    if Path(filename).suffix.lower() in TEXT | IMAGES | {".epub", ".zip"}:
+    extension = Path(filename).suffix.lower()
+    if extension in TEXT | IMAGES | {".epub", ".zip"}:
         with PDF_LOCK:
+            expected = prepare(folder, filename)
+    elif extension in {".pptx", ".ppt", ".docx", ".doc"}:
+        with OFFICE_LOCK:
             expected = prepare(folder, filename)
     else:
         expected = prepare(folder, filename)
-    with PDF_LOCK:
-        doc = pdf.open(folder / "document.pdf")
     try:
-        if doc.needs_pass:
-            raise ValueError("PDF 有密码保护，请先在本地解密。")
-        if not doc.is_pdf or not len(doc):
-            raise ValueError("文件中没有可读取的页面。")
-        if expected and len(doc) != expected:
-            raise ValueError("转换后页数不一致，请从 PowerPoint 导出包含隐藏页的 PDF。")
         with PDF_LOCK:
+            doc = pdf.open(folder / "document.pdf")
+    except pdf.FileDataError:
+        raise ValueError("无法打开 PDF，请检查文件是否完整，或从原稿重新导出。") from None
+    try:
+        with PDF_LOCK:
+            if doc.needs_pass:
+                raise ValueError("PDF 有密码保护，请先在本地解密。")
+            if not doc.is_pdf or not len(doc):
+                raise ValueError("文件中没有可读取的页面。")
             size = len(doc)
+            if expected and size != expected:
+                raise ValueError("转换后页数不一致，请从 PowerPoint 导出包含隐藏页的 PDF。")
             defer = book or (size >= 40 and doc[0].rect.height > doc[0].rect.width and bool(filename))
-            if defer:
+            # Keep a ready first page and all OCR inputs. The other full-sized
+            # PNGs are expensive to encode and are not even used by .lens.
+            lazy = bool(filename) and size >= 12
+            if defer or lazy:
                 (folder / "on-demand").touch()
             toc = [
                 dict(n=p, title=tidy(title), level=level)
@@ -285,15 +302,20 @@ def render(folder: Path, progress=lambda *args: None, filename="", book=False) -
         with gzip.open(pending, "wt", encoding="utf-8", compresslevel=3) as out:
             out.write("[\n")
             for n in range(1, size + 1):
-                if n == 1 or n % 5 == 0 or n == size:
-                    progress("渲染与定位文字", n, size)
                 with PDF_LOCK:
                     page = doc[n - 1]
-                    bitmap(page, folder, n, defer)
-                    row = extract(page, n)
+                    blocks = pdf_text.blocks(page, raw=True)
+                    row = extract(page, n, blocks=blocks)
                     if layout is not None and row["text"] and (idx := pdf_layout.page_layout(page)):
                         layout[str(n)] = idx
                     scan = needs_scan(row, page)
+                    bitmap(page, folder, n, defer, lazy=lazy and n > 1 and not scan, gpu=gpu or size >= 96)
+                    if measurements is not None:
+                        geometry = atlas_vision.page_layout(page, blocks)
+                if measurements is not None:
+                    measurements.add(geometry, folder / f"{n}.webp")
+                if n == 1 or n % 5 == 0 or n == size:
+                    progress("渲染与定位文字", n, size)
                 if n == 1 and toc:
                     row["toc"] = toc
                 out.write(
@@ -313,6 +335,7 @@ def render(folder: Path, progress=lambda *args: None, filename="", book=False) -
             doc.close()
     progress("构建本地索引", size, size)
     ensure_layer(folder, items, progress)
+    progress("核对分类与目录", size, size)
     # Let classification see headings on scanned handouts, too.
     for n, lines in scan_pages(folder):
         if n > 8:

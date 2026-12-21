@@ -1137,6 +1137,89 @@ class CoursePack(TestCase):
 
 
 class Library(TestCase):
+    def test_background_progress_across_courses_and_cleanup(self):
+        a, b = course(), course()
+        data = teaching_pdf()
+        with self.assertRaisesRegex(ValueError, "批次"):
+            importer.ingest(a, "不合法.pdf", BytesIO(data), batch="../invalid")
+        first = importer.ingest(a, "已完成.pdf", BytesIO(data), batch="test-group")
+        second = importer.ingest(b, "处理中.pdf", BytesIO(data), batch="test-group")
+        importer.process(job(first))
+        importer.publish_ready()
+        importer.status(second, "active", "核对", 10, 20, percent=70)
+        importer.status(second, "active", "重试", 1, 20, percent=5)
+        api.manage("clear-jobs", {})
+        selected = {j["id"]: j["percent"] for j in store.catalog()["jobs"] if j["batch"] == "test-group"}
+        self.assertEqual(selected, {first: 100, second: 70})
+        importer.process(job(second))
+        self.assertEqual(next(j["percent"] for j in store.catalog()["jobs"] if j["id"] == second), 94)
+        importer.publish_ready()
+        api.manage("clear-jobs", {})
+        with store.database() as db:
+            self.assertFalse(db.execute("SELECT * FROM import_progress WHERE batch='test-group'").fetchall())
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM materials WHERE id IN (?,?)", (first, second)).fetchone()[0],
+                2,
+            )
+        self.assertEqual(len(json.loads(store.snapshot(b))["decks"]), 1)
+
+    def test_worker_order_duplicate_recovery_and_deferred_images(self):
+        import pymupdf as pdf
+        from server import render
+        from time import monotonic, sleep
+
+        c = course()
+        with pdf.open() as doc:
+            for i in range(15):
+                p = doc.new_page(width=800, height=600)
+                p.insert_text((60, 80), f"Index structure {i}")
+                p.insert_text((60, 120), "A search tree is an ordered data structure.")
+            data = doc.tobytes()
+            expected = render._pixels(doc[6]).tobytes("png")
+        ids = [
+            importer.ingest(c, str(i) + ".pdf", BytesIO(src), batch="parallel")
+            for i, src in enumerate([data, teaching_pdf(), data, data + b"\n"])
+        ]
+        importer.status(ids[0], "active", "上次中断")
+        with patch.dict(os.environ, {"LECTURELENS_IMPORT_WORKERS": "2", "LECTURELENS_GPU": "off"}):
+            queue = importer.ImportQueue()
+            queue.start()
+            try:
+                deadline = monotonic() + 50
+                while monotonic() < deadline and any(
+                    job(i)["status"] in {"waiting", "active", "staged"} for i in ids
+                ):
+                    sleep(0.08)
+            finally:
+                queue.stop()
+        self.assertEqual([job(i)["status"] for i in ids], ["done", "done", "duplicate", "done"])
+        self.assertEqual([d["id"] for d in json.loads(store.snapshot(c))["decks"]], [ids[0], ids[1], ids[3]])
+        folder = ASSETS / ids[0]
+        self.assertFalse((folder / "7.png").exists())
+        self.assertTrue((folder / "7.webp").exists())
+        self.assertEqual(request(f"/api/files/{ids[0]}/7.png").content, expected)
+        self.assertEqual(
+            atlas_vision.measure(folder, 15),
+            [
+                {k: v for k, v in row.items() if k != "steps"}
+                for row in atlas_store.features(dict(id=ids[0], count=15))
+            ],
+        )
+
+    def test_thumbnail_without_opencl_returns_to_pillow(self):
+        from server import thumbnail_gpu as gpu
+        from types import SimpleNamespace
+
+        image = SimpleNamespace(width=1920, height=1080, n=3, stride=5760)
+        with (
+            patch.object(gpu, "_enabled", True),
+            patch.object(gpu, "_engine", None),
+            patch.object(gpu, "Prefilter", side_effect=OSError("not supported")) as loader,
+        ):
+            self.assertIsNone(gpu.reduce(image))
+            self.assertIsNone(gpu.reduce(image))
+            loader.assert_called_once()
+
     def test_folder_destinations_are_atomic_and_reusable(self):
         parent = store.uid()
         entries = [

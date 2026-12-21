@@ -39,6 +39,7 @@ class BackendRelease(unittest.TestCase):
                 "server/lens_routes.py",
                 "server/author.py",
                 "server/control.py",
+                "server/thumbnail_gpu.py",
                 "server/author_routes.py",
                 "server/install_mt.py",
                 "server/llama_translate.py",

@@ -1,4 +1,5 @@
 import { reader } from './lens/portable'
+import { importTotals } from './importTotals'
 import { ServiceButton } from './control/Connect'
 import { linked } from './service'
 import { Contents, ExportDialog } from './lens/Package'
@@ -213,7 +214,8 @@ export default function App() {
   useEffect(() => {
     void refresh()
   }, [refresh])
-  const busy = lib?.jobs.filter(isBusy).length || 0
+  const imports = useMemo(() => importTotals(lib?.jobs || []), [lib?.jobs])
+  const busy = imports?.remaining || 0
   useEffect(() => {
     if (!busy) return
     const handle = setInterval(refresh, 1250)
@@ -794,7 +796,11 @@ export default function App() {
         title={busy ? '资料正在本机处理' : course ? course.name : '从第一门课开始'}
         text={
           busy
-            ? '完成后会自动显示资料和术语。'
+            ? '共 ' +
+              imports!.total +
+              ' 份资料，导入进度 ' +
+              imports!.percent +
+              '%。完成后会自动显示资料和术语。'
             : course
               ? '导入课程 PPT、作业、实验或教材，开始阅读。'
               : '把同学期的课程放入一个分组，整门课的资料可以一次导入。'
@@ -907,9 +913,19 @@ export default function App() {
                   disabled={!lib}
                   onClick={() => open('import')}
                   aria-label="导入资料"
+                  title={busy ? '查看导入总进度：' + imports!.percent + '%' : '导入资料'}
                 >
-                  {busy ? <LoaderCircle className="spin" size={17} /> : <Plus size={18} strokeWidth={2.4} />}
-                  <span>{busy ? '导入中 ' + busy : '导入资料'}</span>
+                  {busy ? (
+                    <>
+                      <span>导入中</span>
+                      <b className="import-percent">{imports!.percent}%</b>
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={18} strokeWidth={2.4} />
+                      <span>导入资料</span>
+                    </>
+                  )}
                 </button>
                 <button
                   className="link-quiet lens-export-btn"

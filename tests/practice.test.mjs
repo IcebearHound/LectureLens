@@ -7,6 +7,7 @@ import { solveBlock } from '../src/practice/block.ts'
 import { courseExamples, forPage, fromItems } from '../src/practice/courseExamples.ts'
 import { quickPractice, sourcePages } from '../src/focus.ts'
 import { droppedFiles, folderPlan, folderOf, prepareFiles } from '../src/importPlan.ts'
+import { importTotals, jobPercent } from '../src/importTotals.ts'
 import { corrected, withReadings } from '../src/pageMarks.ts'
 import { inlineTerms, termMatch } from '../src/termTokens.ts'
 import { currentLesson, lessonPlace, placeKey, readRoute, resolvePlace, routeHash } from '../src/model.ts'
@@ -219,6 +220,33 @@ test('local lesson suggestions require shared terms, skip the task page and resp
   assert.equal(result.decks[2].tasks[0].matches, undefined)
   assert.equal(result.decks[3].tasks[0], manual.tasks[0])
   assert.equal(t.matches, undefined)
+})
+
+test('background progress retains settled members across courses but excludes earlier history', () => {
+  const batch = [
+    { id: 'a', course: 'C1', batch: 'day', status: 'active', percent: 50, gpu: 'demo', gpuPages: 6 },
+    { id: 'b', course: 'C2', batch: 'day', status: 'waiting', percent: 0 },
+    { id: 'c', course: 'C1', batch: 'day', status: 'duplicate' },
+    { id: 'd', course: 'C3', batch: 'day', status: 'done', gpu: 'demo', gpuPages: 14 },
+    { id: 'e', course: 'C1', batch: 'day', status: 'error' },
+    { id: 'f', course: 'C1', batch: 'yesterday', status: 'done' },
+  ]
+  const totals = importTotals(batch)
+  assert.equal(totals.total, 5)
+  assert.equal(totals.percent, 70)
+  assert.equal(totals.gpuPages, 20)
+  assert.equal(totals.gpu, 'demo')
+  assert.equal(totals.failed, 1)
+  assert.equal(totals.skipped, 1)
+  assert.equal(totals.done, 1)
+  assert.equal(totals.remaining, 2)
+  assert.equal(importTotals([...batch, { id: 'g', batch: 'late', status: 'waiting' }]).total, 6)
+  assert.equal(jobPercent({ status: 'staged', percent: 100 }), 99)
+  assert.equal(jobPercent({ status: 'active', current: 10, total: 20 }), 45)
+  batch[0].status = batch[1].status = 'done'
+  assert.equal(importTotals(batch).percent, 100)
+  assert.equal(importTotals(batch).total, 5)
+  assert.equal(importTotals([]), null)
 })
 
 test('folder drops walk every batch and preserve relative locations, failures and lab projects', async () => {

@@ -54,7 +54,7 @@ def _transitions(deck, layout, db):
     return layout
 
 
-def features(deck, transaction=None):
+def features(deck, transaction=None, *, measured=None):
     """Measure once. During import the deck is in the caller's transaction."""
     key = deck["id"]
     with nullcontext(transaction) if transaction is not None else store.database() as db:
@@ -64,7 +64,7 @@ def features(deck, transaction=None):
         if cached:
             return _transitions(deck, json.loads(cached[0]), db)
     try:
-        data = atlas_vision.measure(ASSETS / key, deck["count"])
+        data = measured if measured is not None else atlas_vision.measure(ASSETS / key, deck["count"])
     except (OSError, RuntimeError, ValueError) as exc:
         raise ValueError(f"无法读取《{deck['title']}》的本地页面或 PDF，请检查资料是否完整。") from exc
     steps = atlas_steps.read(ASSETS / key / "source.pptx", deck["count"])

@@ -73,24 +73,32 @@ def _overprint(items):
     return dict(overprint=amount, overlays=len(overlays), swaps=len(swaps))
 
 
-def _layout(page):
+def page_layout(page, blocks=None):
     width, height = page.rect.width, page.rect.height
     lines, fonts, pictures, title, contact, emphasis = [], [], 0, 0, False, 0
     rect = page.rect
+    rotation = page.rotation_matrix if page.rotation else None
     items = []
     inline = False
     for image in page.get_image_info():
-        placed = pdf.Rect(image["bbox"]) * page.rotation_matrix & rect
+        placed = pdf.Rect(image["bbox"])
+        if rotation:
+            placed *= rotation
+        placed &= rect
         inline |= embedded(rect, placed)
         pictures = max(pictures, placed.get_area())
-    for block in pdf_text.blocks(page):
+    for block in blocks if blocks is not None else pdf_text.blocks(page):
         for line in block.get("lines", ()):
-            label = "".join(s["text"] for s in line["spans"]).strip()
+            label = "".join(
+                s["text"] if "text" in s else "".join(c["c"] for c in s["chars"]) for s in line["spans"]
+            ).strip()
             if CONTACT.search(label) or re.search(
                 r"(?:手机|邮箱|电话|答疑群|QQ群|微信群|班级群|扫码加入)", label
             ):
                 contact = True
-            box = pdf.Rect(line["bbox"]) * page.rotation_matrix
+            box = pdf.Rect(line["bbox"])
+            if rotation:
+                box *= rotation
             if len(label) >= 2 and box.y0 / height >= 0.04 and not box.is_empty:
                 items.append((box, label, line["spans"][0]["color"]))
             if not label or box.y0 / height < 0.05 or box.y0 / height > 0.91 or not line["spans"]:
@@ -117,20 +125,32 @@ def _layout(page):
     )
 
 
+class Measurements:
+    """Compute the same features inline at conversion or from a legacy PDF."""
+
+    def __init__(self):
+        self.points = []
+        self.previous = None
+
+    def add(self, row, thumbnail):
+        self.previous, ink, delta = _tiles(thumbnail, self.previous)
+        self.points.append(dict(**row, ink=ink, change=delta))
+
+
 def measure(folder, count):
     """One pass per immutable lecture, not per course or per glossary edit."""
-    points, previous = [], None
+    measurements = Measurements()
     with PDF_LOCK:
         doc = pdf.open(folder / "document.pdf")
     try:
-        if len(doc) != count:
-            raise ValueError("资料页数与原稿不一致，请检查课程文件。")
+        with PDF_LOCK:
+            if len(doc) != count:
+                raise ValueError("资料页数与原稿不一致，请检查课程文件。")
         for n in range(1, count + 1):
             with PDF_LOCK:
-                row = _layout(doc[n - 1])
-            previous, ink, delta = _tiles(folder / f"{n}.webp", previous)
-            points.append(dict(**row, ink=ink, change=delta))
+                row = page_layout(doc[n - 1])
+            measurements.add(row, folder / f"{n}.webp")
     finally:
         with PDF_LOCK:
             doc.close()
-    return points
+    return measurements.points
