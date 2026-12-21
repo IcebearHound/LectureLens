@@ -591,6 +591,11 @@
   position: relative;
   background: #edf0f8;
   isolation: isolate;
+  /* Size the slide from a stable, unscrolled frame. Rounding clientWidth or
+     measuring inside the scrollbars can alternate between two fits forever. */
+  container-type: size;
+  height: min(calc(100cqw / var(--ratio)), max(385px, 100dvh - 231px));
+  min-height: 175px;
 }
 .source-trail {
   display: flex;
@@ -653,7 +658,7 @@
 .source-trail button:hover b {
   color: var(--accent-ink);
 }
-.stage-content:has(.source-trail) .image-stage {
+.stage-content:has(.source-trail) .original {
   height: min(calc(100cqw / var(--ratio)), max(342px, 100dvh - 287px));
 }
 @container (max-width:660px) {
@@ -672,12 +677,14 @@
   }
 }
 .image-stage {
-  display: grid;
-  place-items: safe center;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: clip;
+}
+.image-stage.fit-width,
+.image-stage.can-drag {
   overflow: auto;
-  position: relative;
-  height: min(calc(100cqw / var(--ratio)), max(385px, 100dvh - 231px));
-  min-height: 175px;
 }
 .image-stage.can-drag {
   cursor: grab;
@@ -690,14 +697,22 @@
 .image-inner {
   position: relative;
   flex: none;
+  margin: auto;
+  width: calc(min(100cqw, 100cqh * var(--ratio)) * var(--page-zoom));
+  aspect-ratio: var(--ratio);
   max-width: none;
   box-shadow: 0 0 0 1px #1715400b;
   background: white;
 }
+.fit-width .image-inner {
+  width: calc(100% * var(--page-zoom));
+}
 .image-inner > img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   background: white;
 }
 .image-error {
@@ -1436,7 +1451,7 @@
     width: 27px;
     height: 27px;
   }
-  .image-stage {
+  .original {
     min-height: 0;
   }
 }

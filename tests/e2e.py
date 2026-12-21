@@ -142,6 +142,34 @@ def isolated_app(dist=None, *, seed=True, handler=Stub):
                 assert not worker.is_alive()
 
 
+def check_slide_fit(page):
+    """A screenshot cannot catch feedback between auto-fit and native scrollbars."""
+    sizes = page.locator(".image-stage").evaluate("""async stage => {
+      const root = document.documentElement, box = stage.parentNode, img = stage.querySelector('img')
+      const zoom = root.style.zoom, width = box.style.width
+      const sized = getComputedStyle(box).containerType === 'size' ? box : stage
+      const height = sized.style.height, samples = []
+      try {
+        root.style.zoom = '125%'
+        box.style.width = '575.55px'
+        sized.style.height = '323.548px'
+        for (let i=0;i<22;i++) {
+          await new Promise(resolve => requestAnimationFrame(resolve))
+          const frame = stage.getBoundingClientRect(), page = img.getBoundingClientRect()
+          if (i >= 6) samples.push([page.width, page.height, frame.width, frame.height])
+        }
+      } finally {
+        root.style.zoom = zoom
+        box.style.width = width
+        sized.style.height = height
+      }
+      return samples
+    }""")
+    assert len({tuple(v) for v in sizes}) == 1, sizes
+    w, h, width, height = sizes[0]
+    assert 0 < w <= width + 1 and 0 < h <= height + 1 and min(width - w, height - h) < 1, sizes
+
+
 def run(page, base, model, home, *, atlas_only=False):
     page.set_default_timeout(6500)
     errors = []
@@ -246,6 +274,7 @@ def run(page, base, model, home, *, atlas_only=False):
     expect(loc(".term-chips")).to_contain_text("压栈")
     goto("study/compiler-03/page/6")
     expect(loc(".image-inner img")).to_have_js_property("naturalWidth", 1920)
+    check_slide_fit(page)
     click("解释：标识符")
     expect(loc(".term-title h2")).to_have_text("标识符")
     press("h")
@@ -1301,7 +1330,7 @@ if __name__ == "__main__":
     )
     args = cli.parse_args()
     with isolated_app(args.dist) as target, sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(ignore_default_args=["--hide-scrollbars"])
         p = browser.new_page(viewport={"width": 1440, "height": 900})
         try:
             run(p, *target, atlas_only=args.atlas)

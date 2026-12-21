@@ -200,7 +200,7 @@
 .app.immersive .reading-wrap:has(.raw-card) {
   max-width: 1800px;
 }
-.app.immersive .image-stage {
+.app.immersive .original {
   height: calc(100dvh - 126px);
 }
 .app.immersive .foot-hint {
@@ -380,7 +380,7 @@
   .note-editor textarea {
     font-size: 16px;
   }
-  .app.immersive .image-stage {
+  .app.immersive .original {
     height: min(calc(100cqw / var(--ratio)), 100dvh - 181px);
   }
   .topbar {
@@ -485,7 +485,7 @@
   .foot-hint {
     display: none;
   }
-  .image-stage {
+  .original {
     height: min(calc(100cqw / var(--ratio)), max(350px, 100dvh - 310px));
   }
   .app.immersive .reading-wrap {

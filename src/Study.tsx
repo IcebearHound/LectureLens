@@ -520,20 +520,9 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
   const [zoom, change] = useState(1)
   const [bad, set] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
   const path = step ? frameSrc(course.id, deck.id, page.n, step, p!.frames!) : imgUrl(deck.id, page.n)
   const [ready, loaded] = useState('')
   const pointer = useRef<{ x: number; y: number; top: number; left: number; dragging: boolean } | null>(null)
-  useEffect(() => {
-    const target = box.current!
-    const resize = new ResizeObserver(() =>
-      setWidth(
-        fitWidth ? target.clientWidth : Math.min(target.clientWidth, target.clientHeight * page.ratio),
-      ),
-    )
-    resize.observe(target)
-    return () => resize.disconnect()
-  }, [page.ratio, fitWidth])
   const onZoom = (next: number) => {
     const el = box.current!
     const x = (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth
@@ -574,11 +563,10 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
           )}
         </div>
       )}
-      <div className="original">
+      <div className="original" style={{ '--ratio': page.ratio, '--page-zoom': zoom } as React.CSSProperties}>
         <div
           ref={box}
-          className={'image-stage' + (zoom > 1 ? ' can-drag' : '')}
-          style={{ '--ratio': page.ratio } as React.CSSProperties}
+          className={'image-stage' + (fitWidth ? ' fit-width' : '') + (zoom > 1 ? ' can-drag' : '')}
           onPointerDown={(e) => {
             if (zoom === 1 || e.pointerType === 'touch') return
             pointer.current = {
@@ -604,10 +592,7 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
           onPointerUp={() => (pointer.current = null)}
           onPointerCancel={() => (pointer.current = null)}
         >
-          <div
-            className="image-inner"
-            style={{ width: width ? width * zoom : '100%', aspectRatio: page.ratio }}
-          >
+          <div className="image-inner">
             {bad ? (
               <div className="image-error">
                 原页图片加载失败。
