@@ -246,6 +246,7 @@ function Reader({ connect }: { connect: () => void }) {
   const { guide, chapter, index, place } = current
   const selection = useSelectionTools({
     location: current.id,
+    content: main,
     state,
     save,
     notice,

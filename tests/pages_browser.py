@@ -140,10 +140,45 @@ def verify(base, output=None, sweep=False):
         page.get_by_label("个人评论").fill("这里是选文评论")
         shot("selection-comment")
         button("保存评论").click()
+        title = heading.inner_text()
+        page.wait_for_function(
+            "title => [...CSS.highlights.get('lecture-comment') || []].some(r => r.toString() === title)",
+            arg=title,
+        )
+        terms = element(".lesson .inline-term").filter(has_text=re.compile("^编译器$"))
+        assert terms.count() > 1
+        context = text_menu(page, terms.first)
+        context.get_by_role("menuitem", name="高亮", exact=True).click()
+        page.wait_for_function("CSS.highlights.get('lecture-selection')?.size === 1")
+        assert terms.first.evaluate("el => [...CSS.highlights.get('lecture-selection')][0].intersectsNode(el)")
+        assert not terms.last.evaluate("el => [...CSS.highlights.get('lecture-selection')][0].intersectsNode(el)")
+        shot("selection-highlights")
         page.reload(wait_until="domcontentloaded")
+        page.wait_for_function("CSS.highlights.get('lecture-comment')?.size === 1 && CSS.highlights.get('lecture-selection')?.size === 1")
+        assert terms.first.evaluate("el => [...CSS.highlights.get('lecture-selection')][0].intersectsNode(el)")
         button("查看选文批注").click()
         expect(element(".selection-list")).to_contain_text("这里是选文评论")
         page.keyboard.press("Escape")
+        hit = page.evaluate("""() => {
+            const box = [...CSS.highlights.get('lecture-comment')][0].getBoundingClientRect();
+            return [box.left + box.width / 2, box.top + box.height / 2];
+        }""")
+        page.mouse.click(*hit, button="right")
+        context = page.get_by_role("menu", name="选中文字")
+        context.get_by_role("menuitem", name="编辑评论").click()
+        expect(page.get_by_label("个人评论")).to_have_value("这里是选文评论")
+        page.keyboard.press("Escape")
+        context = text_menu(page, terms.first)
+        context.get_by_role("menuitem", name="取消高亮").click()
+        page.wait_for_function("!CSS.highlights.get('lecture-selection')?.size && CSS.highlights.get('lecture-comment')?.size === 1")
+        paragraph = terms.first.locator("xpath=ancestor::p[1]")
+        context = text_menu(page, paragraph)
+        context.get_by_role("menuitem", name="高亮", exact=True).click()
+        page.wait_for_function(
+            """text => [...CSS.highlights.get('lecture-selection') || []]
+            .some(r => r.toString() === text && r.startContainer !== r.endContainer)""",
+            arg=paragraph.inner_text().strip(),
+        )
         context = text_menu(page, heading)
         context.get_by_role("menuitem", name="询问 AI").click()
         expect(element(".selection-source")).to_contain_text("公开阅读版不调用 AI")
@@ -185,7 +220,7 @@ def verify(base, output=None, sweep=False):
         with page.expect_download() as download:
             button("导出 Markdown").click()
         records = Path(download.value.path()).read_text("utf-8")
-        assert "比较同一输入" in records and "这里是选文评论" in records and "选文释义" in records
+        assert all(text in records for text in ("比较同一输入", "这里是选文评论", "选文释义", "选文高亮"))
         element("dialog .web-list>button").first.click()
         element(".choice").filter(has_text="目标程序").click()
         expect(element(".quiz-result")).to_contain_text("答对了")
@@ -203,6 +238,10 @@ def verify(base, output=None, sweep=False):
         expect(element(".quiz-result")).to_contain_text("答对了")
         button("写笔记").click()
         expect(note).to_have_value("比较同一输入在两个阶段的含义")
+        button("查看选文批注").click()
+        element(".selection-list button").filter(has_text="这里是选文评论").click()
+        button("删除批注").click()
+        page.wait_for_function("!CSS.highlights.get('lecture-comment')?.size && CSS.highlights.get('lecture-selection')?.size === 1")
         page.keyboard.press("Control+k")
         field = page.get_by_role("searchbox")
         field.fill("DFA")

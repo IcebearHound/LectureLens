@@ -1082,6 +1082,7 @@ export function StudyView() {
   const local = placeKey(place) + (place.summary || '')
   const selection = useSelectionTools({
     location: placeKey(place),
+    content: center,
     state,
     save,
     notice,

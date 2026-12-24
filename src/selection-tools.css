@@ -1,6 +1,16 @@
 .selection-menu button.selection-action {
   grid-template-columns: 17px 1fr;
 }
+.selection-menu .selection-highlight > svg:first-child {
+  color: #986000;
+}
+::highlight(lecture-selection) {
+  background-color: #ffe79a;
+}
+::highlight(lecture-comment) {
+  background-color: #e8ddff;
+  text-decoration: underline #8060ca;
+}
 .selection-dialog {
   width: min(580px, 94vw);
 }

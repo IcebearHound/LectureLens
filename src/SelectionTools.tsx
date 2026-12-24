@@ -1,14 +1,16 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
-import { BookOpenText, Copy, MessageSquare, MessageSquareQuote, Sparkles } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react'
+import { BookOpenText, Copy, Highlighter, MessageSquare, MessageSquareQuote, Sparkles } from 'lucide-react'
 import { Modal, Spinner } from './common'
 import { Markdown } from './Prose'
 import { errorText, type Study } from './model'
-import { annotationKey, annotations, type Annotation } from './selectionRecords'
+import { annotationKey, annotationLabel, annotations, type Annotation } from './selectionRecords'
+import { captureAnchor, locate, selectionRanges } from './selectionAnchors'
 import './selection-tools.css'
 
-type Action = Annotation['kind'] | 'ask'
-type Position = { quote: string; x: number; y: number }
-type Editor = { action: Action; quote: string }
+type Action = Exclude<Annotation['kind'], 'highlight'> | 'ask'
+type Excerpt = Pick<Annotation, 'quote' | 'anchor'>
+type Position = Excerpt & { x: number; y: number }
+type Editor = Excerpt & { action: Action }
 type AI = { label: string; request: (prompt: string) => Promise<string> }
 const MAX_QUOTE = 2000
 const MAX_BODY = 12000
@@ -18,9 +20,14 @@ const actions = [
   { action: 'comment', icon: MessageSquare },
   { action: 'definition', icon: BookOpenText },
 ] as const
+const highlightName = 'lecture-selection'
+const commentName = 'lecture-comment'
+const atPoint = (range: Range, x: number, y: number) =>
+  [...range.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
 
 export function useSelectionTools({
   location,
+  content,
   state,
   save,
   definition,
@@ -30,6 +37,7 @@ export function useSelectionTools({
   notice,
 }: {
   location: string
+  content: RefObject<HTMLElement | null>
   state: Study
   save: (patch: Study) => void
   definition: (quote: string) => string | undefined
@@ -39,11 +47,39 @@ export function useSelectionTools({
   notice: (message: string) => void
 }) {
   const key = annotationKey(location)
-  const entries = annotations(state, key)
+  const record = state[key]
+  const entries = useMemo(() => annotations(record), [record])
   const [point, setPoint] = useState<Position>()
   const [editor, edit] = useState<Editor>()
   const [listing, list] = useState(false)
   const menu = useRef<HTMLDivElement>(null)
+  const painted = useRef<ReturnType<typeof selectionRanges>>([])
+  useLayoutEffect(() => {
+    const root = content.current
+    if (!root || !entries.some((a) => a.kind !== 'definition')) return
+    const paint = () => {
+      painted.current = selectionRanges(root, entries)
+      if (!CSS.highlights) return
+      const highlights = new Highlight()
+      const comments = new Highlight()
+      comments.priority = 1
+      for (const { entry, range } of painted.current) {
+        const group = entry.kind === 'comment' ? comments : highlights
+        group.add(range)
+      }
+      CSS.highlights.set(highlightName, highlights)
+      CSS.highlights.set(commentName, comments)
+    }
+    paint()
+    const observer = new MutationObserver(paint)
+    observer.observe(root, { childList: true, characterData: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      painted.current = []
+      CSS.highlights?.delete(highlightName)
+      CSS.highlights?.delete(commentName)
+    }
+  }, [content, entries, key])
   const start = (value: Editor) => {
     list(false)
     edit(value)
@@ -54,25 +90,27 @@ export function useSelectionTools({
       return
     const s = window.getSelection()
     const quote = s?.toString().trim()
-    if (
-      !s?.rangeCount ||
-      !quote ||
-      !e.currentTarget.contains(s.anchorNode) ||
-      !e.currentTarget.contains(s.focusNode)
-    )
-      return
-    const range = s.getRangeAt(0)
+    const root = e.currentTarget
     const keyboard = e.clientX === 0 && e.clientY === 0
-    if (
-      !keyboard &&
-      ![...range.getClientRects()].some(
-        (r) => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom,
-      )
-    )
+    const range =
+      s?.rangeCount && quote && root.contains(s.anchorNode) && root.contains(s.focusNode)
+        ? s.getRangeAt(0)
+        : undefined
+    if (range && quote && (keyboard || atPoint(range, e.clientX, e.clientY))) {
+      e.preventDefault()
+      const box = range.getBoundingClientRect()
+      setPoint({
+        quote,
+        anchor: captureAnchor(root, range),
+        x: keyboard ? box.left : e.clientX,
+        y: keyboard ? box.bottom : e.clientY,
+      })
       return
+    }
+    const hit = !keyboard && painted.current.find(({ range }) => atPoint(range, e.clientX, e.clientY))
+    if (!hit) return
     e.preventDefault()
-    const box = range.getBoundingClientRect()
-    setPoint({ quote, x: keyboard ? box.left : e.clientX, y: keyboard ? box.bottom : e.clientY })
+    setPoint({ quote: hit.entry.quote, anchor: hit.entry.anchor, x: e.clientX, y: e.clientY })
   }
   useLayoutEffect(() => {
     const node = menu.current
@@ -105,12 +143,27 @@ export function useSelectionTools({
     edit(undefined)
     list(false)
   }, [key])
-  const selected = editor && entries.find((a) => a.kind === editor.action && a.quote === editor.quote)
-  const persist = (value?: Annotation) => {
-    if (!editor) return
-    const next = entries.filter((a) => a.kind !== editor.action || a.quote !== editor.quote)
+  const itemFor = (kind: Action | 'highlight', excerpt: Excerpt) => {
+    const text = content.current?.textContent || ''
+    const place = locate(text, excerpt)
+    return entries.find((a) => {
+      if (a.kind !== kind) return false
+      if (a.anchor === excerpt.anchor && a.quote === excerpt.quote) return true
+      const candidate = locate(text, a)
+      return !!place && candidate?.start === place.start && candidate.length === place.length
+    })
+  }
+  const selected = editor && itemFor(editor.action, editor)
+  const marked = point && itemFor('highlight', point)
+  const replace = (previous?: Annotation, value?: Annotation) => {
+    const next = entries.filter((a) => a !== previous)
     if (value) next.unshift(value)
     save({ [key]: next.length ? next : null })
+  }
+  const persist = (value?: Annotation) => {
+    if (!editor) return
+    replace(selected, value && { ...value, anchor: editor.anchor })
+    if (value?.kind === 'comment') window.getSelection()?.removeAllRanges()
     edit(undefined)
     notice(value ? '已保存选文批注' : '已删除选文批注')
   }
@@ -149,6 +202,32 @@ export function useSelectionTools({
               }
             }}
           >
+            {(CSS.highlights || marked) && (
+              <button
+                className="selection-action selection-highlight"
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                onClick={() => {
+                  if (!marked && point.quote.length > MAX_QUOTE) {
+                    notice('选文超过 2000 字，请缩小范围后再试')
+                  } else {
+                    replace(
+                      marked,
+                      marked
+                        ? undefined
+                        : { kind: 'highlight', quote: point.quote, anchor: point.anchor, body: '' },
+                    )
+                    window.getSelection()?.removeAllRanges()
+                    notice(marked ? '已取消高亮' : '已高亮选文')
+                  }
+                  setPoint(undefined)
+                }}
+              >
+                <Highlighter size={16} />
+                {marked ? '取消高亮' : '高亮'}
+              </button>
+            )}
             {actions.map(({ action, icon: Icon }) => (
               <button
                 className="selection-action"
@@ -160,11 +239,11 @@ export function useSelectionTools({
                   if (point.quote.length > MAX_QUOTE) {
                     notice('选文超过 2000 字，请缩小范围后再试')
                     setPoint(undefined)
-                  } else start({ action, quote: point.quote })
+                  } else start({ action, quote: point.quote, anchor: point.anchor })
                 }}
               >
                 <Icon size={16} />
-                {titles[action]}
+                {action === 'comment' && itemFor('comment', point) ? '编辑评论' : titles[action]}
               </button>
             ))}
             <button
@@ -190,15 +269,22 @@ export function useSelectionTools({
         {listing && (
           <Modal title="本处选文批注" close={() => list(false)} className="selection-dialog">
             <div className="selection-content selection-list">
-              {entries.map((a) => (
+              {entries.map(({ kind, quote, body, anchor }, i) => (
                 <button
                   type="button"
-                  key={JSON.stringify([a.kind, a.quote])}
-                  onClick={() => start({ action: a.kind, quote: a.quote })}
+                  key={JSON.stringify([kind, quote, anchor?.start])}
+                  onClick={() => {
+                    if (kind !== 'highlight') start({ action: kind, quote, anchor })
+                    else {
+                      replace(entries[i])
+                      if (entries.length === 1) list(false)
+                      notice('已取消高亮')
+                    }
+                  }}
                 >
-                  <small>{a.kind === 'comment' ? '评论' : '释义'}</small>
-                  <strong>{a.quote}</strong>
-                  <span>{a.body}</span>
+                  <small>{annotationLabel[kind]}</small>
+                  <strong>{quote}</strong>
+                  <span>{kind === 'highlight' ? '取消高亮' : body}</span>
                 </button>
               ))}
             </div>

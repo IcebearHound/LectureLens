@@ -36,6 +36,8 @@ def use_selected_text(page, endpoint):
     choose("写评论")
     page.get_by_label("个人评论").fill("这条选文批注不发送给模型")
     button("保存评论").click()
+    choose("高亮")
+    page.wait_for_function("CSS.highlights.get('lecture-comment')?.size === 1 && CSS.highlights.get('lecture-selection')?.size === 1")
     choose("询问 AI")
     button("打开服务设置").click()
     page.get_by_role("button", name="接入 AI 模型").click()
@@ -166,12 +168,14 @@ def check_reader(browser, base, work, library):
         flag = loc(".lesson-list .outline-mark-trigger").first
         if personal:
             expect(flag).to_have_attribute("data-mark", "focus")
+            page.wait_for_function("CSS.highlights.get('lecture-comment')?.size === 1 && CSS.highlights.get('lecture-selection')?.size === 1")
             button("查看选文批注").click()
             expect(loc(".selection-list")).to_contain_text("核对后保存的释义")
             page.keyboard.press("Escape")
         else:
             expect(flag).not_to_have_attribute("data-mark", "focus")
             expect(button("查看选文批注")).to_have_count(0)
+            assert not page.evaluate("CSS.highlights.get('lecture-comment')?.size || CSS.highlights.get('lecture-selection')?.size")
         button("笔记").click()
         note = page.get_by_label("本页笔记")
         expect(note).to_have_value("独立用例的笔记" if personal else "")
