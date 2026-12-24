@@ -8,7 +8,7 @@ import tempfile
 from threading import Event, Lock
 from types import SimpleNamespace as State
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from zipfile import ZipFile
 
 from server import managed, win_runtime
@@ -127,13 +127,58 @@ class ManagedRuntime(unittest.TestCase):
     def test_base_never_installs_models(self):
         recipe = win_runtime.RECIPE
         entries = [recipe["python"], recipe["node"], *recipe["base"]]
-        for item in [*entries, *recipe["quickmt"], recipe["hy"]]:
+        for item in [*entries, *win_runtime.addon_items(False), recipe["hy"]]:
             self.assertRegex(item["url"], r"^https://[^?]+(?:\.whl|\.zip)$")
             self.assertRegex(item["sha256"], r"^[0-9a-f]{64}$")
             self.assertGreater(item["size"], 0)
         self.assertFalse(any(item in entries for item in [*recipe["quickmt"], recipe["hy"]]))
         for item in entries:
-            self.assertNotRegex(item["url"].lower(), "huggingface|llama|ctranslate|sentencepiece|gguf")
+            self.assertNotRegex(
+                item["url"].lower(), "huggingface|llama|ctranslate|sentencepiece|gguf|onnxruntime|numpy|pyyaml"
+            )
+
+    def test_legacy_quickmt_can_still_use_its_base_dependencies(self):
+        recipe = win_runtime.RECIPE
+        with tempfile.TemporaryDirectory() as root:
+            tools = Path(root)
+            expected = [*recipe["base"], recipe["node"]]
+            self.assertEqual(win_runtime.base_items(tools), expected)
+            addon = tools / win_runtime.ADDONS["quickmt"]
+            addon.mkdir()
+            (addon / ".ready").touch()
+            self.assertEqual(
+                win_runtime.base_items(tools), [*recipe["base"], *recipe["quickmt_deps"], recipe["node"]]
+            )
+            (addon / "numpy").mkdir()
+            self.assertEqual(win_runtime.base_items(tools), expected)
+            self.assertEqual(win_runtime.addon_items(False)[-2:], recipe["quickmt_deps"])
+
+    def test_large_downloads_are_dispatched_first_but_extracted_in_recipe_order(self):
+        pool = Mock()
+        pool.submit.side_effect = lambda fn, item, *_: State(result=lambda: item["size"])
+        items = [{"size": size} for size in (2, 50, 1, 20)]
+        with tempfile.TemporaryDirectory() as root, patch.object(win_runtime, "ThreadPoolExecutor") as executor:
+            executor.return_value.__enter__.return_value = pool
+            self.assertEqual(win_runtime.install(items, Path(root), Mock(), Event()), [2, 50, 1, 20])
+        self.assertEqual([call.args[1]["size"] for call in pool.submit.call_args_list], [50, 20, 2, 1])
+
+    def test_verified_stream_is_committed_without_rereading_temporary_file(self):
+        from hashlib import sha256
+
+        url = "https://files.pythonhosted.org/pkg.whl"
+        content = b"accepted download"
+        response = BytesIO(content)
+        response.geturl = lambda: url
+        item = dict(url=url, size=len(content), sha256=sha256(content).hexdigest())
+        with tempfile.TemporaryDirectory() as root:
+            cache = Path(root)
+            with (
+                patch.object(win_runtime, "urlopen", return_value=response),
+                patch.object(win_runtime, "_verified", return_value=False) as cache_check,
+            ):
+                path = win_runtime.fetch(item, cache, Mock(), Event())
+            cache_check.assert_called_once_with(cache / "pkg.whl", item)
+            self.assertEqual(path.read_bytes(), content)
 
     def test_bad_transport_and_partial_downloads_are_not_installed(self):
         class Response(BytesIO):

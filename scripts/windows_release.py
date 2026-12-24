@@ -26,6 +26,7 @@ def compile_launcher(path, *, test=False):
             "/platform:x64",
             "/optimize+",
             *flags,
+            "/win32icon:launcher/mark.ico",
             "/out:" + str(path),
             "/reference:System.Web.Extensions.dll,System.Windows.Forms.dll,System.Drawing.dll",
             "/reference:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll",
@@ -34,7 +35,7 @@ def compile_launcher(path, *, test=False):
                 for item in ("panel.html", "panel.js", "panel.css")
             ],
             r"/resource:public\mark.svg,mark.svg",
-            *[str(Path("launcher", name + ".cs")) for name in ("Host", "Installation", "Packages", "Worker")],
+            *[str(Path("launcher", name + ".cs")) for name in ("Host", "Desktop", "Installation", "Packages", "Worker")],
         ],
         cwd=ROOT,
         check=True,

@@ -49,17 +49,21 @@ def fetch(item, cache, tick, cancel):
             raise InterruptedError()
         part = dest.with_suffix(dest.suffix + ".part")
         try:
+            received = 0
+            digest = hashlib.sha256()
             with urlopen(req, timeout=45) as res, part.open("wb") as out:
                 if urlsplit(res.geturl()).scheme != "https":
                     raise ValueError("下载地址未使用 HTTPS。")
                 while chunk := res.read(512 * 1024):
                     if cancel.is_set():
                         raise InterruptedError()
-                    out.write(chunk)
-                    if out.tell() > item["size"]:
+                    received += len(chunk)
+                    if received > item["size"]:
                         raise ValueError("下载文件长度与清单不符。")
-                    tick(dest.name, out.tell())
-            if not _verified(part, item):
+                    out.write(chunk)
+                    digest.update(chunk)
+                    tick(dest.name, received)
+            if received != item["size"] or digest.hexdigest() != item["sha256"]:
                 raise ValueError("下载未完成或文件校验失败：" + dest.name)
             os.replace(part, dest)
             return dest
@@ -125,7 +129,11 @@ def install(items, cache, report, cancel):
             report(sum(transferred.values()))
 
     with ThreadPoolExecutor(max_workers=5) as pool:
-        downloads = [pool.submit(fetch, item, cache, tick, cancel) for item in items]
+        # Put the largest transfers in flight immediately without changing
+        # the caller's unpack order (the Node archive still goes last).
+        downloads = [None] * len(items)
+        for index in sorted(range(len(items)), key=lambda i: items[i]["size"], reverse=True):
+            downloads[index] = pool.submit(fetch, items[index], cache, tick, cancel)
         try:
             return [job.result() for job in downloads]
         except Exception:
@@ -149,7 +157,7 @@ def activate():
 
 
 def addon_items(hy):
-    return [RECIPE["hy"]] if hy else RECIPE["quickmt"]
+    return [RECIPE["hy"]] if hy else [*RECIPE["quickmt"], *RECIPE["quickmt_deps"]]
 
 
 def ensure_addon(hy, report, cancel):
@@ -182,7 +190,7 @@ def base():
     if not MANAGED or runtime.name.lower() != "python" or not (runtime.parent / ".installing").is_file():
         raise ValueError("请从本机启动器安装。")
     cache = TOOLS.parent / "packages"
-    items = [*RECIPE["base"], RECIPE["node"]]
+    items = base_items(TOOLS)
     total = sum(i["size"] for i in items)
 
     def report(amount):
@@ -193,6 +201,15 @@ def base():
     for archive in files[:-1]:
         unpack(archive, runtime / "Lib" / "site-packages")
     unpack(files[-1], runtime / "node", "node")
+
+
+def base_items(tools):
+    quickmt = tools / ADDONS["quickmt"]
+    # Older add-ons contained only the engine/tokenizer and used NumPy and
+    # PyYAML from the base wheels. Keep them working across a backend update.
+    legacy = (quickmt / ".ready").is_file() and not (quickmt / "numpy").is_dir()
+    deps = RECIPE["quickmt_deps"] if legacy else []
+    return [*RECIPE["base"], *deps, RECIPE["node"]]
 
 
 if __name__ == "__main__":

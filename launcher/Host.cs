@@ -20,6 +20,14 @@ namespace LectureLens
         public bool? enabled { get; set; }
     }
 
+    sealed class PanelState
+    {
+        public bool installed, running, alive, paused, startup, exiting;
+        public string home, version, busy, site, operation, error, notice, label;
+        public int idle, percent;
+        public object[] drives;
+    }
+
     sealed class Host
     {
 #if SANDBOX_TEST
@@ -42,10 +50,15 @@ namespace LectureLens
 
         Host() { worker = new Worker(installation); }
 
-        static void Browser()
+        internal static void Browse(string address)
         {
 #if !SANDBOX_TEST
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Address + "/") { UseShellExecute = true });
+            try {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(address) { UseShellExecute = true });
+            } catch (System.ComponentModel.Win32Exception) {
+                MessageBox.Show("无法打开默认浏览器。请手动访问 " + address, "LectureLens",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
 #endif
         }
 
@@ -60,14 +73,33 @@ namespace LectureLens
             if (!interactive && args[0] != "--background" && args[0] != "--wake") return;
             bool owns;
             using (var once = new Mutex(true, @"Local\LectureLens.Control." + Port, out owns)) {
-                if (!owns) { if (interactive) Browser(); return; }
+                if (!owns) { if (interactive) Browse(Address + "/"); return; }
                 try {
                     if (!Environment.Is64BitOperatingSystem) throw new PlatformNotSupportedException();
                     var host = new Host();
                     host.listener.Prefixes.Add(Address + "/");
                     host.listener.Start();
-                    if (interactive) Browser();
-                    host.Listen();
+                    using (host.listener) {
+#if SANDBOX_TEST
+                        if (Environment.GetEnvironmentVariable("LL_TEST_TRAY") != "1") { host.Listen(); return; }
+#endif
+                        Application.EnableVisualStyles();
+                        Application.SetCompatibleTextRenderingDefault(false);
+                        using (var desktop = new Desktop(host.State, host.Begin, Address + "/", Site + "/")) {
+                            var http = new Thread(() => {
+                                try { host.Listen(); }
+                                finally { desktop.Finish(); }
+                            }) { IsBackground = true };
+                            http.Start();
+#if SANDBOX_TEST
+                            desktop.ShowPanel();
+#else
+                            if (interactive && host.installation.Installed) desktop.ShowPanel();
+                            else if (interactive) Browse(Address + "/");
+#endif
+                            Application.Run(desktop);
+                        }
+                    }
                 } catch (Exception e) {
 #if SANDBOX_TEST
                     Console.Error.WriteLine(e.ToString());
@@ -96,7 +128,7 @@ namespace LectureLens
                         }
                     });
                 }
-                catch (HttpListenerException) { if (exiting) return; throw; }
+                catch (HttpListenerException) { return; }
                 catch (ObjectDisposedException) { return; }
             }
         }
@@ -110,13 +142,14 @@ namespace LectureLens
             response.OutputStream.Write(data, 0, data.Length);
         }
 
-        object State()
+        PanelState State()
         {
-            return new {
+            return new PanelState {
                 installed = installation.Installed, home = installation.Home, version = installation.Version,
-                running = worker.Ready, paused = worker.Paused, busy = worker.Busy, site = Site,
+                running = worker.Ready, alive = worker.Running, paused = worker.Paused, busy = worker.Busy, site = Site,
                 idle = installation.Idle, startup = installation.Startup,
-                operation, error, notice, label, percent, drives, exiting
+                operation = operation, error = error, notice = notice, label = label, percent = percent,
+                drives = drives, exiting = exiting
             };
         }
 

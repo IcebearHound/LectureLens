@@ -160,9 +160,17 @@ def smoke():
     ):
         importlib.import_module(name)
     from . import api, config, store
+    import pymupdf as pdf
 
     if not (config.STATIC / "index.html").is_file() or not api.app:
         raise ValueError("应用文件不完整。")
+    # The managed distribution uses the core PDF engine, not the optional
+    # machine-learning layout stack. Exercise the native reader and renderer.
+    with pdf.open() as document:
+        page = document.new_page()
+        page.insert_text((30, 40), "LectureLens")
+        if not page.get_pixmap().width or "LectureLens" not in page.get_text():
+            raise ValueError("PDF 读取或渲染检查未通过。")
     store.init()
     subprocess.run([shutil.which("node"), "--version"], check=True, timeout=12)
     print("LL:checked", flush=True)

@@ -86,8 +86,7 @@ namespace LectureLens
             if (!File.Exists(file) || new FileInfo(file).Length != package.size) return false;
             using (var data = File.OpenRead(file))
             using (var verifier = SHA256.Create()) {
-                string actual = BitConverter.ToString(verifier.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
-                return actual == package.sha256;
+                return Hex(verifier.ComputeHash(data)) == package.sha256;
             }
         }
 
@@ -97,20 +96,31 @@ namespace LectureLens
             if (Verified(path, package)) { progress(end, label); return; }
             string part = path + "." + Guid.NewGuid().ToString("N") + ".part";
             try {
+                using (var verifier = SHA256.Create())
                 using (var input = Open(source))
                 using (var output = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None)) {
                     var buffer = new byte[131072];
+                    long received = 0;
                     int read;
                     while ((read = input.Read(buffer, 0, buffer.Length)) > 0) {
+                        received += read;
+                        if (received > package.size) throw new InvalidDataException("下载超过预期长度。");
                         output.Write(buffer, 0, read);
-                        if (output.Length > package.size) throw new InvalidDataException("下载超过预期长度。");
-                        progress(start + (int)((end - start) * output.Length / package.size), label);
+                        verifier.TransformBlock(buffer, 0, read, null, 0);
+                        progress(start + (int)((end - start) * received / package.size), label);
                     }
+                    verifier.TransformFinalBlock(new byte[0], 0, 0);
+                    if (received != package.size || Hex(verifier.Hash) != package.sha256)
+                        throw new InvalidDataException("下载不完整或版本正在更新，请重试。");
                 }
-                if (!Verified(part, package)) throw new InvalidDataException("下载不完整或版本正在更新，请重试。");
                 if (File.Exists(path)) File.Replace(part, path, null);
                 else File.Move(part, path);
             } finally { if (File.Exists(part)) File.Delete(part); }
+        }
+
+        static string Hex(byte[] bytes)
+        {
+            return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
         }
 
         static void Unpack(string zip, string target, string prefix)

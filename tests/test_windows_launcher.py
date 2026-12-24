@@ -16,6 +16,64 @@ from scripts.windows_release import compile_launcher, publish
 
 @unittest.skipUnless(os.name == "nt", "Windows Launcher")
 class WindowsLauncher(unittest.TestCase):
+    def test_closing_native_window_keeps_controller_running(self):
+        import ctypes
+        from ctypes import wintypes
+
+        ui = ctypes.WinDLL("user32", use_last_error=True)
+        ui.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
+        ui.FindWindowW.restype = wintypes.HWND
+        ui.IsWindowVisible.argtypes = (wintypes.HWND,)
+        ui.IsWindow.argtypes = (wintypes.HWND,)
+        ui.PostMessageW.argtypes = (wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            exe = root / "native.exe"
+            compile_launcher(exe, test=True)
+            process = subprocess.Popen(
+                [exe, "--background"],
+                env={**os.environ, "LL_TEST_AREA": str(root), "LL_TEST_TRAY": "1"},
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            port = 47314
+            origin = f"http://127.0.0.1:{port}"
+            try:
+                for _ in range(100):
+                    window = ui.FindWindowW(None, "LectureLens · 本机服务")
+                    if window and ui.IsWindowVisible(window):
+                        break
+                    self.assertIsNone(process.poll(), "launcher exited before showing the native window")
+                    time.sleep(0.05)
+                else:
+                    self.fail("native control window did not appear")
+                owner = wintypes.DWORD()
+                ui.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
+                ui.GetWindowThreadProcessId(window, ctypes.byref(owner))
+                self.assertEqual(owner.value, process.pid)
+                self.assertTrue(ui.PostMessageW(window, 0x0112, 0xF060, 0))  # WM_SYSCOMMAND / SC_CLOSE
+                for _ in range(100):
+                    if not ui.IsWindowVisible(window):
+                        break
+                    time.sleep(0.05)
+                self.assertFalse(ui.IsWindowVisible(window))
+                self.assertTrue(ui.IsWindow(window), "close should hide the window, not destroy it")
+                conn = HTTPConnection("127.0.0.1", port, timeout=4)
+                try:
+                    conn.request(
+                        "POST", "/control", '{"action":"exit"}',
+                        {"Origin": origin, "Content-Type": "application/json", "X-LectureLens": "1"},
+                    )
+                    res = conn.getresponse()
+                    self.assertEqual(res.status, 202)
+                    res.read()
+                finally:
+                    conn.close()
+                self.assertEqual(process.wait(timeout=10), 0)
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=10)
+
     def test_nonblocking_control_pipe_does_not_stall_spawn(self):
         # Do not send any command until the worker has finished: this caught
         # an inherited, blocking console read stalling the very first import.

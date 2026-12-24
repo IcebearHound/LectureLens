@@ -1,0 +1,185 @@
+using System;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace LectureLens
+{
+    // The tray and HTTP panel share the same Host and command gate. Neither
+    // owns a second service or changes manual installations.
+    sealed class Desktop : ApplicationContext
+    {
+        static readonly Color Ink = Color.FromArgb(32, 35, 55);
+        static readonly Color Muted = Color.FromArgb(83, 93, 117);
+        static readonly Color Accent = Color.FromArgb(96, 67, 223);
+        static readonly Color Green = Color.FromArgb(24, 113, 83);
+        static readonly Color Red = Color.FromArgb(162, 49, 62);
+
+        readonly Func<PanelState> state;
+        readonly Func<Command, bool> begin;
+        readonly Icon brand = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        readonly NotifyIcon tray;
+        readonly ContextMenuStrip menu = new ContextMenuStrip();
+        readonly Form window = new Form();
+        readonly Timer repaint = new Timer { Interval = 400 };
+        readonly Label title = TextLine("", 19, Ink, true);
+        readonly Label detail = TextLine("", 10, Muted);
+        readonly Label feedback = TextLine("", 10, Muted);
+        readonly Label address = TextLine("", 9, Muted);
+        readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Height = 6, Visible = false };
+        readonly Button power = ActionButton("启动服务", true);
+        readonly Button course = ActionButton("打开课程", false);
+        readonly ToolStripMenuItem summary = new ToolStripMenuItem { Enabled = false };
+        readonly ToolStripMenuItem trayPower, trayQuit;
+
+        public Desktop(Func<PanelState> read, Func<Command, bool> send, string panel, string site)
+        {
+            state = read;
+            begin = send;
+            trayPower = new ToolStripMenuItem("启动服务", null, (s, e) => Power());
+            trayQuit = new ToolStripMenuItem("退出启动器", null, (s, e) => Run("exit"));
+            menu.Items.AddRange(new ToolStripItem[] {
+                summary, new ToolStripMenuItem("打开控制窗口", null, (s, e) => ShowPanel()),
+                new ToolStripSeparator(), trayPower,
+                new ToolStripMenuItem("网页设置", null, (s, e) => Host.Browse(panel)),
+                new ToolStripSeparator(), trayQuit
+            });
+            menu.Opening += (s, e) => Refresh();
+            tray = new NotifyIcon { Icon = brand, Text = "LectureLens · 本机服务", ContextMenuStrip = menu, Visible = true };
+            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ShowPanel(); };
+
+            window.Text = "LectureLens · 本机服务";
+            window.Icon = brand;
+            window.AutoScaleMode = AutoScaleMode.Dpi;
+            window.Font = new Font("Microsoft YaHei UI", 10);
+            window.BackColor = Color.White;
+            window.ForeColor = Ink;
+            window.FormBorderStyle = FormBorderStyle.FixedSingle;
+            window.StartPosition = FormStartPosition.CenterScreen;
+            window.MaximizeBox = false;
+            window.ClientSize = new Size(460, 260);
+
+            var layout = new TableLayoutPanel {
+                Dock = DockStyle.Fill, Padding = new Padding(24, 20, 24, 14), ColumnCount = 1, RowCount = 7
+            };
+            foreach (int height in new[] { 24, 37, 29, 44, 48, 8, 20 })
+                layout.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            var brandName = TextLine("LECTURELENS  /  本机控制", 10, Accent, true);
+            layout.Controls.Add(brandName, 0, 0);
+            layout.Controls.Add(title, 0, 1);
+            layout.Controls.Add(detail, 0, 2);
+            layout.Controls.Add(feedback, 0, 4);
+            layout.Controls.Add(progress, 0, 5);
+            layout.Controls.Add(address, 0, 6);
+
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            var settings = ActionButton("网页设置", false);
+            power.Click += (s, e) => Power();
+            course.Click += (s, e) => { if (state().running) Host.Browse(site); };
+            settings.Click += (s, e) => Host.Browse(panel);
+            buttons.Controls.AddRange(new Control[] { power, course, settings });
+            layout.Controls.Add(buttons, 0, 3);
+            window.Controls.Add(layout);
+            window.FormClosing += (s, e) => {
+                if (e.CloseReason != CloseReason.UserClosing && e.CloseReason != CloseReason.TaskManagerClosing)
+                    return;
+                e.Cancel = true;
+                window.Hide();
+            };
+            window.VisibleChanged += (s, e) => repaint.Enabled = window.Visible;
+            repaint.Tick += (s, e) => Refresh();
+            // Create the dispatcher handle even if the app starts in the tray.
+            var handle = window.Handle;
+        }
+
+        static Label TextLine(string value, float size, Color color, bool bold = false)
+        {
+            return new Label {
+                Text = value, Dock = DockStyle.Fill, ForeColor = color, AutoEllipsis = true,
+                Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft,
+                Font = new Font("Microsoft YaHei UI", size, bold ? FontStyle.Bold : FontStyle.Regular)
+            };
+        }
+
+        static Button ActionButton(string value, bool primary)
+        {
+            var button = new Button {
+                Text = value, Size = new Size(110, 35), Margin = new Padding(0, 4, 10, 4),
+                FlatStyle = FlatStyle.Flat, BackColor = primary ? Accent : Color.White,
+                ForeColor = primary ? Color.White : Ink
+            };
+            button.FlatAppearance.BorderColor = primary ? Accent : Color.FromArgb(214, 217, 231);
+            return button;
+        }
+
+        public void ShowPanel()
+        {
+            Refresh();
+            if (!window.Visible) window.Show();
+            if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
+            window.Activate();
+        }
+
+        void Run(string action)
+        {
+            if (!begin(new Command { action = action })) ShowPanel();
+            Refresh();
+        }
+
+        void Power()
+        {
+            var s = state();
+            if (CanPower(s)) Run(s.running ? "stop" : "start");
+        }
+
+        static bool CanPower(PanelState s)
+        {
+            return s.installed && !s.exiting && s.operation == "" && s.busy == "" && (s.running || !s.alive);
+        }
+
+        void Refresh()
+        {
+            var s = state();
+            string status = s.exiting ? "正在退出" : s.operation == "stop" ? "正在停止" :
+                s.operation == "start" || s.operation == "resume" ? "正在启动" :
+                s.running ? "服务运行中" : !s.installed ? "尚未安装" :
+                s.alive ? "正在停止" : s.paused ? "服务已停止" : "服务待命";
+            title.Text = summary.Text = status;
+            title.ForeColor = s.running ? Green : Ink;
+            detail.Text = s.busy != "" ? "正在" + s.busy + " · 任务结束后才可停止" :
+                s.running ? "服务仅供这台电脑使用。" :
+                !s.installed ? "在网页设置中选择安装位置。" :
+                s.paused ? "手动停止后，课程页不会自动唤醒服务。" : "需要处理课程时再启动服务。";
+            feedback.ForeColor = s.error != "" ? Red : Muted;
+            feedback.Text = s.error != "" ? s.error :
+                s.operation != "" && !s.exiting ? (s.label == "" ? "正在准备…" : s.label) +
+                    (s.percent > 0 ? " · " + s.percent + "%" : "") :
+                s.notice != "" ? s.notice : "关闭窗口只会收回托盘，不会停止服务。";
+            address.Text = s.installed ? s.site + "   ·   版本 " + s.version : "";
+            progress.Visible = !s.exiting && (s.operation == "install" || s.operation == "update" || s.operation == "uninstall");
+            progress.Value = s.percent;
+            power.Text = trayPower.Text = s.running ? "停止服务" : "启动服务";
+            power.Enabled = trayPower.Enabled = CanPower(s);
+            course.Enabled = s.running && !s.exiting && s.operation == "";
+            trayQuit.Enabled = !s.exiting && s.operation == "" && s.busy == "";
+        }
+
+        public void Finish()
+        {
+            try { window.BeginInvoke(new Action(ExitThread)); }
+            catch (InvalidOperationException) { } // The Windows session already ended.
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) {
+                tray.Visible = false;
+                tray.Dispose();
+                menu.Dispose();
+                repaint.Dispose();
+                window.Dispose();
+                brand.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+}
