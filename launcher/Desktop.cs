@@ -71,7 +71,7 @@ namespace LectureLens
             layout.Controls.Add(progress, 0, 5);
             layout.Controls.Add(address, 0, 6);
 
-            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false };
+            var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
             var settings = ActionButton("网页设置", false);
             power.Click += (s, e) => Power();
             course.Click += (s, e) => { if (state().running) Host.Browse(site); };
