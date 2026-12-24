@@ -6,7 +6,7 @@ import re
 import unicodedata
 from typing import Any
 
-from .narrative import VOICE
+from .narrative import OUTLINE_TITLES, VOICE
 from .render import normalize
 from .store import dumps
 
@@ -47,7 +47,7 @@ SHAPE = {
         "goals": [{"step": 1, "text": "给出一个具体情境，读完这一步，学生能自己判断或算出什么？"}],
         "joins": [{"step": 2, "text": "用上一步刚得到的结果，引出这一步非做不可的理由。"}],
     },
-    "title": "一张投影片的短标题，不附章节号",
+    "title": "概括本讲主题的目录式短标题，不用问句，不附章节号",
     "question": "从直观困惑出发，要解决什么问题？",
     "bridge": "需要时展开的预备知识，解释前提和符号，不写内容提要",
     "takeaway": "说清结论及成立条件",
@@ -55,7 +55,7 @@ SHAPE = {
     "figure": {"page": 1, "caption": "指出原图或原文中该先看哪里、再对照什么。没给图时不要声称看到了图。"},
     "steps": [
         {
-            "title": "这一环做什么",
+            "title": "概括本步操作或结果的短标题，不用问句",
             "mark": "图中短标签、状态变化或小公式",
             "body": "与图配合。先说从哪里出发，再用短句分行推导，一次只做一件事。",
             "why": "为什么这样做，得到的结果如何接到下一步。",
@@ -96,6 +96,7 @@ SHAPE = {
 }
 SYSTEM = (
     VOICE
+    + OUTLINE_TITLES
     + """你在为初学者制作一节可点击操作的中文 Web PPT。像老师在黑板上逐步演示，不写报告、课件摘要或阅读指南。
 首屏直接给出让人想操作的具体问题（question 一句）和第一张图。每个 step 是一屏，只推进一个判断、状态或等式，title 是动作，mark 是这一屏的关键结果，body 是板书和口头解释，why 讲理由。用一组可跟踪的输入贯穿演示；解释清楚变量、单位和假设。长算式用 $$...$$ 独立成行，行内用 $...$，在 JSON 中反斜杠必须双写。示例分步揭晓，每步要能让学生先猜再验证。
 thread.gist 给没上过课的人看，先交代已知的条件和要回答的问题，再说根据哪一点得到了什么结论，开头不要重复标题。goals 是可以动手检验的学习目标，每个都给实际讲到它的 step。joins 从第 2 步起逐步填写，写出上一步留下的疑问，body 让读者看清依据，why 直接回答这句疑问，三者分工，不要复读。如换了问题就说清区别，不编造因果。只有相邻标题支持时才呼应上一讲，标题不能当事实。

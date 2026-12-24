@@ -40,6 +40,8 @@ class PublicEdition(unittest.TestCase):
         self.assertEqual(len(course["terms"]), 315)
         self.assertEqual(sum(len(g["extras"]) for g in lessons), 229)
         for guide in lessons:
+            self.assertNotRegex(guide["section"], r"[?？]")
+            self.assertNotRegex(guide["title"], r"[?？]")
             anchors = [note["anchor"] for note in guide["extras"]]
             self.assertEqual(len(anchors), len(set(anchors)))
             self.assertTrue(all(n.isdecimal() for n in anchors))

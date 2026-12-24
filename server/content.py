@@ -46,13 +46,17 @@ def parse_guide(path: Path) -> list[dict]:
         if lines[0].startswith("# "):
             section = lines.pop(0)[2:]
         spec, title = lines[0].split(" ", 1)
-        interval, focus, kind = spec.split(":")
+        interval, focus, kind, answer = spec.split(":")
         start, end = map(int, interval.split("-"))
         steps = [line.split("|") for line in lines[3:-2]]
         if not section or not all(len(step) == 3 for step in steps):
             raise ValueError(f"{path}: malformed example at {title}")
         question, right, distractor, other, reason = lines[-1].split("|")
-        order = (start * 7 + end + len(title)) % 3
+        # The browser stores the selected option index. A title edit must not
+        # move that option or change the answer to a previously attempted quiz.
+        order = int(answer)
+        if not 0 <= order < 3:
+            raise ValueError(f"{path}: invalid answer index at {title}")
         choices = [distractor, other]
         choices.insert(order, right)
         result.append(

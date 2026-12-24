@@ -217,7 +217,7 @@ def run(page, base, model, home, *, atlas_only=False):
         return
     task("reading, nested links, quiz, spaced review, durable notes")
     goto("study/compiler-01/guide/1")
-    expect(loc(".lesson h1")).to_have_text("什么是编译器？")
+    expect(loc(".lesson h1")).to_have_text("编译器的定义与输入输出")
     expect(loc(".chapter-row")).to_have_count(8)
     capture("start")
     loc(".slide-summary .inline-term").filter(has_text="源程序").click()
