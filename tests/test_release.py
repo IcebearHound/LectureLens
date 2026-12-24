@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from zipfile import ZipFile
 
+from test_pages import reference_names
+
 ROOT = Path(__file__).resolve().parents[1]
 ZIP = ROOT / "dist-pages/LectureLens-Backend.zip"
 
@@ -84,6 +86,11 @@ class BackendRelease(unittest.TestCase):
             self.assertNotIn(b"server.install_mt", installer)
             pages = ROOT / "dist-pages"
             shared = {p.relative_to(pages).as_posix() for p in pages.rglob("*") if p.is_file() and p != ZIP}
+            references = {name for name in shared if name.startswith("compiler-originals/")}
+            self.assertEqual(references, {"compiler-originals/" + name for name in reference_names()})
+            for name in references:
+                self.assertEqual((pages / name).read_bytes(), (ROOT / "public" / name).read_bytes(), name)
+            shared -= references
             if "windows.json" in shared or "LectureLens-Launcher.exe" in shared:
                 info = json.loads((pages / "windows.json").read_bytes())
                 exe = pages / "LectureLens-Launcher.exe"

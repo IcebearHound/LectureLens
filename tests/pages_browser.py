@@ -4,6 +4,7 @@ from argparse import ArgumentParser
 import re
 from pathlib import Path
 from urllib.parse import urlparse
+from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 
 
@@ -66,6 +67,19 @@ def verify(base, output=None, sweep=False):
         expect(element(".lesson h1")).to_have_text("什么是编译器？")
         expect(element(".brand img")).to_have_js_property("complete", True)
         assert element(".brand img").evaluate("img => img.naturalWidth>0")
+        source = page.get_by_role("navigation", name="本讲原课件")
+        reference = source.get_by_role("link", name="原稿对照", exact=False)
+        expect(reference).to_contain_text("第 9–11 页")
+        expect(reference).to_have_attribute("target", "_blank")
+        pdf_url = reference.evaluate("a => a.href")
+        assert pdf_url.startswith(base + "compiler-originals/") and pdf_url.endswith(".pdf#page=11"), pdf_url
+        preview = page.request.get(pdf_url)
+        assert preview.ok and preview.body().startswith(b"%PDF-")
+        with page.expect_download() as downloaded:
+            source.get_by_role("link", name="原始 PPTX", exact=True).click()
+        assert downloaded.value.suggested_filename == "编译原理Ch01-编译器概述.pptx"
+        with ZipFile(downloaded.value.path()) as pptx:
+            assert "ppt/slides/slide140.xml" in pptx.namelist()
         shot("reader")
         first = element(".side-nav .sections .outline-row").first
         lesson = first.locator("button").first
@@ -213,6 +227,7 @@ def verify(base, output=None, sweep=False):
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(base + "#/01/1")
         expect(element(".scene-captions")).to_be_visible()
+        expect(reference).to_be_in_viewport()
         shot("phone")
         element(".scene-captions button").last.click()
         expect(element("dialog .term-title h2")).to_have_text("目标程序")
@@ -240,6 +255,11 @@ def verify(base, output=None, sweep=False):
         element("dialog .sections button").first.click()
         expect(element(".lesson h1")).to_be_visible()
         assert page.url.endswith("#/04/1"), page.url
+        page.goto(base + "#/11/1")
+        expect(source.get_by_role("link", name="原始 PPTX")).to_have_count(0)
+        original_pdf = source.get_by_role("link", name="原始 PDF")
+        expect(original_pdf).to_have_attribute("download", "编译原理Ch11-目标代码生成.pdf")
+        assert reference.evaluate("a => a.href.split('#')[0]") == original_pdf.evaluate("a => a.href")
         probe = "http://127.0.0.1:7314/probe"
         assert probe not in requests, "reading must not trigger a local-network request"
         # A real local installation must not affect this disconnected-reader test.

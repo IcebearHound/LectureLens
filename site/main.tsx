@@ -45,6 +45,7 @@ import {
   type Jump,
 } from './catalog'
 import { Finder, Notes, Outline, Practice, Records, TermPane } from './Lists'
+import { OriginalLinks } from './OriginalLinks'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/noto-sans-sc'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -538,6 +539,7 @@ function Reader({ connect }: { connect: () => void }) {
                 </div>
               </div>
               <RecapBar place={visiblePlace} go={go} />
+              {!reading.summary && <OriginalLinks current={current} />}
               {reading.summary ? (
                 <div className="slide-card">
                   <Recap place={visiblePlace} go={go} source={{ ...chapter, id: chapter.code }} />

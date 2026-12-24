@@ -73,7 +73,8 @@ for (const path of [
 }
 await add('PREBUILT', 'LectureLens · prebuilt web client\n')
 await add('先读我.txt', '\ufeff' + (await readFile('docs/后端启动.txt', 'utf8')))
-// The public reader and the local service ship the exact same files.
+// The reader and local service share one UI. The course's large static reference
+// files live on Pages; they are not needed to install the local service.
 const ui = 'dist-pages/'
 const files = (await readdir(ui, { recursive: true, withFileTypes: true }))
   .filter((f) => f.isFile())
@@ -82,6 +83,7 @@ for (const name of ['index.html', 'mark.svg', 'wake.js', 'third-party.md', 'pdfj
   if (!files.includes(name)) throw Error('Missing client asset: ' + name)
 }
 for (const path of files.sort()) {
+  if (path.startsWith('compiler-originals/')) continue
   if (
     !/^(index\.html|mark\.svg|wake\.js|third-party\.md|assets\/[\w.-]+\.(?:css|m?js|woff2?|ttf|svg|png)|pdfjs\/(?:LICENSE|(?:iccs|cmaps|wasm|standard_fonts)\/[\w.-]+))$/.test(
       path,

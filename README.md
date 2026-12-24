@@ -10,6 +10,7 @@
 
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。
 - 从[第一讲](https://icebearhound.github.io/LectureLens/#/01/1)点「源程序」，再沿着释义里的链接查下一个词。用 `Ctrl+K` 搜中文名、别名、英文或讲解内容。
+- 点每讲上方的「原稿对照」，在新标签页跳到这讲对应的课件页；点「原始 PPTX」可下载整份课件。第 11 章的原件是 PDF。
 - 想知道这章要解决什么，点「本章总结」。点目标或讲解回到对应位置，点术语直接看解释。「本节总结」把每一步用到的条件、结论和出处放在一起。
 - 试搜「一轮分组」，会直接展开[这条 DFA 化简补讲](https://icebearhound.github.io/LectureLens/#/03/7/note/71)，先自己想，再看答案。点补讲标题右侧的链接图标，可以单独分享一道题。
 - 用方向键翻讲，或在[构造子集](https://icebearhound.github.io/LectureLens/#/03/6)中改一段输入、按步验算。每讲下面都有自测；做错的题可以在「学习记录」里重答。
@@ -59,7 +60,9 @@ npm run preview:pages -- --port 7415
 
 统一入口是 [src/entry.tsx](src/entry.tsx)。`?public` 打开公开课，`?lens` 打开课程书架，`?backend` 打开服务面板。构建时通过 [server/web_course.py](server/web_course.py) 读取项目公开讲解、术语和补充例题，只用 Python 标准库，不读取个人资料库。前端资源使用相对路径，Pages 预览路径为 `/LectureLens/`。自托管网页不会自动获得本机访问权限。
 
-[Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新后先编译并测试 Windows 启动器，再由[发布脚本](scripts/package-backend.mjs)打包 Python 服务、同一次构建的前端文件和 MCP 桥。[安装清单](scripts/windows_release.py)将启动器和后端 ZIP 绑定到同一次发布，**仅发布 `dist-pages/`**。普通 `npm run build` 输出给本机 Python 服务使用的 `dist/`，不生成下载包。仓库不分发原始课件、教材、作业文件、实验项目、模型权重、密钥或个人资料库。
+[Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新后先编译并测试 Windows 启动器，再由[发布脚本](scripts/package-backend.mjs)打包 Python 服务、同一次构建的前端文件和 MCP 桥。[安装清单](scripts/windows_release.py)将启动器和后端 ZIP 绑定到同一次发布，**仅发布 `dist-pages/`**。普通 `npm run build` 输出给本机 Python 服务使用的 `dist/`，不生成下载包。
+
+公开示例的[课件目录](public/compiler-originals/)仅含获准公开的 8 份编译原理原稿和用于浏览器逐页对照的 PDF，不随 Windows 安装包下载。课件版权归原权利人，不适用本仓库的软件许可证。构建仍不读取本机资料库，也不分发其他课件、教材、作业文件、实验项目、模型权重、密钥或个人资料库。
 
 ### 检查
 

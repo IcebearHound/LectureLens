@@ -14,7 +14,7 @@ dist-pages/
 Thumbs.db
 .DS_Store
 
-# Private course overlays. Only the project's original teaching texts belong in Git.
+# Private overlays and documents. Track only explicitly approved public references.
 materials/deep/
 materials/homework.tsv
 materials/compiler-hints.tsv

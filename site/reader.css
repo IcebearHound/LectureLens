@@ -64,6 +64,27 @@
 .web-app .section-top .row {
   gap: 10px;
 }
+.web-originals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 12px;
+  padding: 0 2px 8px;
+}
+.web-originals .link-quiet {
+  min-height: 36px;
+  white-space: nowrap;
+  color: var(--accent-ink);
+}
+.web-originals .link-quiet:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.web-originals span {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
 .web-app .term-title .icon-btn {
   color: var(--muted);
 }

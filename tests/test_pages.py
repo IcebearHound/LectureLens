@@ -1,14 +1,23 @@
-"""The public edition must build without a database or any course originals."""
+"""The public edition uses published materials without touching the local library."""
 
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 
 from server.web_course import build
+
+ROOT = Path(__file__).resolve().parents[1]
+ORIGINALS = json.loads((ROOT / "site/compiler-originals.json").read_bytes())
+
+
+def reference_names():
+    return {name for record in ORIGINALS.values() for name in (record["file"], Path(record["file"]).stem + ".pdf")}
 
 
 class PublicEdition(unittest.TestCase):
@@ -47,3 +56,21 @@ class PublicEdition(unittest.TestCase):
         )
         self.assertNotIn("作业", body)
         self.assertNotIn("provider", body)
+
+    def test_compiler_reference_files_and_page_ranges(self):
+        folder = ROOT / "public/compiler-originals"
+        self.assertEqual({p.name for p in folder.iterdir()}, reference_names())
+        chapters = {c["code"]: c["guides"] for c in build()["chapters"]}
+        self.assertEqual(set(chapters), set(ORIGINALS))
+        for code, record in ORIGINALS.items():
+            with self.subTest(chapter=code):
+                source = folder / record["file"]
+                count = record["pages"]
+                with source.with_suffix(".pdf").open("rb") as preview:
+                    self.assertEqual(preview.read(5), b"%PDF-")
+                if source.suffix == ".pptx":
+                    with ZipFile(source) as pptx:
+                        slides = [name for name in pptx.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", name)]
+                        self.assertEqual(len(slides), count)
+                for guide in chapters[code]:
+                    self.assertTrue(1 <= guide["start"] <= guide["anchor"] <= guide["end"] <= count, guide["title"])

@@ -1,0 +1,33 @@
+import { Download, ExternalLink } from 'lucide-react'
+import { hosted } from '../src/service'
+import type { Item } from './catalog'
+import originals from './compiler-originals.json'
+
+const sourceBase =
+  (hosted ? import.meta.env.BASE_URL : 'https://icebearhound.github.io/LectureLens/') + 'compiler-originals/'
+
+export function OriginalLinks({ current: { chapter, guide } }: { current: Item }) {
+  const original = originals[chapter.code as keyof typeof originals]
+  if (!original) return null
+  const isPpt = original.file.endsWith('.pptx')
+  const pdf = sourceBase + encodeURIComponent(original.file.replace(/\.pptx$/, '.pdf'))
+  const range = guide.start === guide.end ? guide.start : `${guide.start}–${guide.end}`
+
+  return (
+    <nav className="web-originals" aria-label="本讲原课件">
+      <a className="link-quiet" href={`${pdf}#page=${guide.anchor}`} target="_blank" rel="noopener">
+        <ExternalLink size={15} aria-hidden="true" />
+        原稿对照 <span>第 {range} 页</span>
+      </a>
+      <a
+        className="link-quiet"
+        href={sourceBase + encodeURIComponent(original.file)}
+        download={original.file}
+        title={original.file}
+      >
+        <Download size={15} aria-hidden="true" />
+        {isPpt ? '原始 PPTX' : '原始 PDF'}
+      </a>
+    </nav>
+  )
+}
