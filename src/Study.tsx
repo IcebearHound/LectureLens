@@ -50,9 +50,14 @@ import {
   sequenceSize,
   currentLesson,
   lessonPlace,
+  api,
+  type Answer,
 } from './model'
 import { StudioLesson, NearbyLessons, ParallelView, Prose } from './studio/Reader'
 import { Marked, Modal, Toggle } from './common'
+import { OutlineMarks, OutlineRow, outlineMarkKey } from './OutlineMarks'
+import { useSelectionTools } from './SelectionTools'
+import { modelLabel } from './studio/Connection'
 import { PageTasks, PageMarkEditor, LinkedWork } from './Materials'
 import { ReadText } from './ReadText'
 import { Inspector } from './Details'
@@ -227,7 +232,8 @@ function Sidebar() {
             const selected = toc.findLastIndex((item) => item.n <= current)
             return (
               <div key={d.id} className={'chapter-group' + (isCurrent ? ' selected' : '')}>
-                <button
+                <OutlineRow
+                  markKey={outlineMarkKey('chapter', d.id)}
                   className="chapter-row"
                   aria-expanded={open}
                   title={d.title}
@@ -238,13 +244,14 @@ function Sidebar() {
                     <Inline text={d.title} />
                   </strong>
                   {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                </button>
+                </OutlineRow>
                 {open && !lecture && (
                   <div className="sections doc-sections">
                     {toc.map((item, j) => {
                       const here = isCurrent && j === selected
                       return (
-                        <button
+                        <OutlineRow
+                          markKey={outlineMarkKey('toc', d.id, item.n, item.title, item.level)}
                           key={j}
                           title={item.title + ' · 第 ' + item.n + ' 页'}
                           className={here ? 'active' : ''}
@@ -257,7 +264,7 @@ function Sidebar() {
                             <Inline text={item.title} />
                           </span>
                           <small>{item.n}</small>
-                        </button>
+                        </OutlineRow>
                       )
                     })}
                   </div>
@@ -268,7 +275,8 @@ function Sidebar() {
                       const here = isCurrent && place.article === g.id
                       const p = lessonPlace(d, i + 1)
                       return (
-                        <button
+                        <OutlineRow
+                          markKey={outlineMarkKey('lesson', d.id, g.id)}
                           key={g.id}
                           ref={here ? active : null}
                           aria-current={here ? 'location' : undefined}
@@ -280,7 +288,7 @@ function Sidebar() {
                           <span>
                             <Prose text={g.title} terms={false} />
                           </span>
-                        </button>
+                        </OutlineRow>
                       )
                     })}
                   </div>
@@ -293,7 +301,8 @@ function Sidebar() {
                         const complete = indices.every((idx) => state['done:' + d.id + ':guide:' + idx])
                         const start = d.guides[indices[0] - 1]
                         return (
-                          <button
+                          <OutlineRow
+                            markKey={outlineMarkKey('section', d.id, label)}
                             key={label}
                             ref={current ? active : null}
                             className={current ? 'active' : ''}
@@ -311,7 +320,7 @@ function Sidebar() {
                             <span>
                               <Inline text={label} />
                             </span>
-                          </button>
+                          </OutlineRow>
                         )
                       })}
                     </div>
@@ -1029,6 +1038,10 @@ function OriginalExtras() {
 
 export function StudyView() {
   const {
+    course,
+    config,
+    terms,
+    notice,
     article,
     deck,
     place,
@@ -1048,6 +1061,8 @@ export function StudyView() {
     mobile,
     open,
     navigate,
+    state,
+    save,
   } = useRoom()
   const [preferences, remember] = useState<Record<string, string>>({})
   const lecture = deck.kind === 'lecture'
@@ -1065,6 +1080,35 @@ export function StudyView() {
   }
   const center = useRef<HTMLElement>(null)
   const local = placeKey(place) + (place.summary || '')
+  const selection = useSelectionTools({
+    location: placeKey(place),
+    state,
+    save,
+    notice,
+    definition: (quote) => terms.get(quote)?.meaning,
+    unavailable: reader
+      ? '离线课程包不调用 AI，可引用课内释义或手动填写。'
+      : '请先在本机服务设置中连接 AI 模型。',
+    connect: reader ? undefined : () => open('settings'),
+    ai:
+      !reader && config.enabled
+        ? {
+            label: modelLabel(config),
+            request: async (question) => {
+              const answer = await api<Answer>('course/' + course.id + '/ask', {
+                deck: deck.id,
+                page: page.n,
+                guided: guided && !article,
+                lesson: article?.id,
+                lessonStep: article ? place.step || 1 : undefined,
+                question,
+                model: { ...config, image: false },
+              })
+              return answer.text
+            },
+          }
+        : undefined,
+  })
   const title = useMemo(() => chapter(deck), [deck])
   useEffect(() => {
     if (center.current) center.current.scrollTop = 0
@@ -1098,8 +1142,10 @@ export function StudyView() {
       {overlay && (showLeft || showRight) && (
         <button aria-label="收起侧栏" className="overlay" onClick={closeDrawers} />
       )}
-      <Sidebar />
-      <main className="reading" ref={center}>
+      <OutlineMarks state={state} save={save}>
+        <Sidebar />
+      </OutlineMarks>
+      <main className="reading" ref={center} onContextMenu={selection.onContextMenu}>
         <div className="reading-wrap">
           <div className="reader-header">
             <div className="crumb">
@@ -1133,6 +1179,7 @@ export function StudyView() {
               </div>
             </div>
             <div className="row">
+              {selection.button}
               {lecture ? (
                 <div className="segmented study-modes" aria-label="阅读模式">
                   {!deck.code && (!reader || !!deck.lessons?.length) && (
@@ -1312,6 +1359,7 @@ export function StudyView() {
         </div>
       </main>
       <Inspector />
+      {selection.layers}
     </div>
   )
 }

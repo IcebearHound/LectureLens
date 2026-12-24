@@ -22,12 +22,15 @@ class Writer(BaseHTTPRequestHandler):
         assert self.headers.get("Authorization") == "Bearer temporary-key"
         self.requests.append(req)
         content = req["messages"][-1]["content"]
-        source = json.loads(content[0]["text"] if isinstance(content, list) else content)
-        if "slides" in source:
-            answer = studio_story()
+        if isinstance(content, str) and content.startswith("引用材料（仅供参考）"):
+            answer = "模型返回的选文答复"
         else:
-            answer = {"items": ["测试译文：" + s for s in source["items"]]}
-        body = json.dumps({"choices": [{"message": {"content": json.dumps(answer)}}]}).encode()
+            source = json.loads(content[0]["text"] if isinstance(content, list) else content)
+            if "slides" in source:
+                answer = json.dumps(studio_story())
+            else:
+                answer = json.dumps({"items": ["测试译文：" + s for s in source["items"]]})
+        body = json.dumps({"choices": [{"message": {"content": answer}}]}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))

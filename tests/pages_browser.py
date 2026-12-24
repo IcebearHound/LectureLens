@@ -7,6 +7,23 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright, expect
 
 
+def text_menu(page, target):
+    target.scroll_into_view_if_needed()
+    point = target.evaluate("""el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        const rect = [...range.getClientRects()].find(r => r.width > 2 && r.height > 2);
+        return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+    }""")
+    page.mouse.click(*point, button="right")
+    menu = page.get_by_role("menu", name="选中文字")
+    expect(menu).to_be_visible()
+    return menu
+
+
 def verify(base, output=None, sweep=False):
     problems = []
     requests = []
@@ -50,6 +67,58 @@ def verify(base, output=None, sweep=False):
         expect(element(".brand img")).to_have_js_property("complete", True)
         assert element(".brand img").evaluate("img => img.naturalWidth>0")
         shot("reader")
+        first = element(".side-nav .sections .outline-row").first
+        lesson = first.locator("button").first
+        flag = first.locator(".outline-mark-trigger")
+        chapter = element(".side-nav .chapter-row").first
+        menu = page.get_by_role("menu")
+        item = menu.get_by_role("menuitemradio")
+        chapter.click(button="right")
+        item.filter(has_text="重点").click()
+        expect(element(".side-nav .chapter-group").first.locator("[data-mark=focus]")).to_be_visible()
+        lesson.click(button="right")
+        expect(item.filter(has_text="无标记")).to_have_attribute("aria-checked", "true")
+        page.keyboard.press("ArrowDown")
+        expect(item.filter(has_text="待复习")).to_be_focused()
+        shot("outline-marks")
+        page.keyboard.press("Enter")
+        expect(flag).to_have_attribute("data-mark", "review")
+        expect(page).to_have_url(base + "#/01/1")
+        page.reload(wait_until="domcontentloaded")
+        expect(flag).to_have_attribute("data-mark", "review")
+        lesson.press("Shift+F10")
+        expect(item.filter(has_text="待复习")).to_have_attribute("aria-checked", "true")
+        page.keyboard.press("Escape")
+        expect(menu).to_have_count(0)
+        expect(flag).to_be_focused()
+        flag.click()
+        item.filter(has_text="跳过").click()
+        expect(flag).to_have_attribute("data-mark", "skip")
+        lesson.click()
+        expect(page).to_have_url(base + "#/01/1")
+        heading = element(".lesson h1")
+        context = text_menu(page, heading)
+        shot("selection-menu")
+        context.get_by_role("menuitem", name="写评论").click()
+        expect(element(".selection-dialog blockquote")).to_have_text("什么是编译器？")
+        page.get_by_label("个人评论").fill("这里是选文评论")
+        shot("selection-comment")
+        button("保存评论").click()
+        page.reload(wait_until="domcontentloaded")
+        button("查看选文批注").click()
+        expect(element(".selection-list")).to_contain_text("这里是选文评论")
+        page.keyboard.press("Escape")
+        context = text_menu(page, heading)
+        context.get_by_role("menuitem", name="询问 AI").click()
+        expect(element(".selection-source")).to_contain_text("公开阅读版不调用 AI")
+        expect(button("发送给 AI")).to_have_count(0)
+        page.keyboard.press("Escape")
+        term = element(".lesson .inline-term").filter(has_text=re.compile("^编译器$")).first
+        context = text_menu(page, term)
+        context.get_by_role("menuitem", name="生成释义").click()
+        button("引用课内释义").click()
+        assert page.get_by_label("个人释义草稿").input_value().strip()
+        button("保存释义").click()
         button("本章总结").click()
         expect(page).to_have_url(base + "#/01/1/chapter")
         expect(element(".recap h1")).to_contain_text("编译器概述")
@@ -78,7 +147,8 @@ def verify(base, output=None, sweep=False):
         expect(element("dialog .web-list")).to_contain_text("重新答题")
         with page.expect_download() as download:
             button("导出 Markdown").click()
-        assert "比较同一输入" in Path(download.value.path()).read_text("utf-8")
+        records = Path(download.value.path()).read_text("utf-8")
+        assert "比较同一输入" in records and "这里是选文评论" in records and "选文释义" in records
         element("dialog .web-list>button").first.click()
         element(".choice").filter(has_text="目标程序").click()
         expect(element(".quiz-result")).to_contain_text("答对了")
@@ -157,6 +227,15 @@ def verify(base, output=None, sweep=False):
         expect(power.locator(".think p")).to_contain_text("512")
         shot("phone-note")
         button("课程目录").click()
+        outline = element("dialog .side-scroll")
+        outline.locator(".chapter-row").first.click()
+        outlet = outline.locator(".sections .outline-mark-trigger").first
+        expect(outlet).to_have_attribute("data-mark", "skip")
+        outlet.click()
+        expect(menu).to_be_in_viewport()
+        shot("phone-outline-marks")
+        item.filter(has_text="无标记").click()
+        expect(outlet).not_to_have_attribute("data-mark", "skip")
         element("dialog .chapter-row").nth(3).click()
         element("dialog .sections button").first.click()
         expect(element(".lesson h1")).to_be_visible()

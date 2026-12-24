@@ -21,6 +21,8 @@ import {
   Target,
 } from 'lucide-react'
 import { Blank, Marked, Modal } from '../src/common'
+import { OutlineMarks, OutlineRow, outlineMarkKey } from '../src/OutlineMarks'
+import { exportAnnotations } from '../src/selectionRecords'
 import { download, useTeaching, type Activity } from '../src/model'
 import { norm, termMatch } from '../src/termTokens'
 import { paths as routes } from '../src/practice/Paths'
@@ -41,11 +43,11 @@ type Close = { close: () => void }
 
 export function Outline({ current, jump, history }: { history: () => void } & ListProps) {
   const { course, items, groups } = useCatalog()
-  const { state } = useTeaching()
+  const { state, save } = useTeaching()
   const [expanded, set] = useState(current.chapter.code)
   const done = items.filter((t) => state['done:' + t.id]).length
   return (
-    <>
+    <OutlineMarks state={state} save={save}>
       <div className="course-block">
         <div className="course-choice">
           <span className="course-mark">
@@ -78,7 +80,9 @@ export function Outline({ current, jump, history }: { history: () => void } & Li
           const visible = c.code === expanded
           return (
             <div key={c.code} className={'chapter-group' + (current.chapter === c ? ' selected' : '')}>
-              <button
+              <OutlineRow
+                markKey={outlineMarkKey('chapter', c.code)}
+                title={c.title}
                 className="chapter-row"
                 aria-expanded={visible}
                 onClick={() => set(visible ? '' : c.code)}
@@ -88,11 +92,12 @@ export function Outline({ current, jump, history }: { history: () => void } & Li
                   <Inline text={c.title} />
                 </strong>
                 {visible ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-              </button>
+              </OutlineRow>
               {visible && (
                 <div className="sections">
                   {groups.get(c.code)!.map((item) => (
-                    <button
+                    <OutlineRow
+                      markKey={outlineMarkKey('lesson', c.code, item.path)}
                       aria-current={item === current ? 'page' : undefined}
                       title={item.guide.title}
                       key={item.id}
@@ -103,7 +108,7 @@ export function Outline({ current, jump, history }: { history: () => void } & Li
                       <span>
                         <Inline text={item.guide.title} />
                       </span>
-                    </button>
+                    </OutlineRow>
                   ))}
                 </div>
               )}
@@ -126,7 +131,7 @@ export function Outline({ current, jump, history }: { history: () => void } & Li
           复习错题与收藏
         </button>
       </div>
-    </>
+    </OutlineMarks>
   )
 }
 
@@ -420,6 +425,7 @@ export function Records({
   const saved = items.filter((i) => state[pinKey(i)])
   const words = course.terms.filter((t) => state[starKey(t.name)])
   const wrong = items.filter((i) => state['wrong:' + i.id])
+  const annotations = exportAnnotations(state, (key) => items.find((i) => i.id === key)?.guide.title)
   const list = tab === 'notes' ? notes : tab === 'saved' ? saved : wrong
   const empty =
     tab === 'notes'
@@ -430,6 +436,7 @@ export function Records({
   const output = () => {
     const lines = ['# ' + course.name + ' · 学习记录', '', '## 笔记']
     for (const i of notes) lines.push('### ' + i.guide.title, String(state[noteKey(i)]))
+    if (annotations.length) lines.push('## 选文批注', ...annotations)
     lines.push(
       '## 收藏',
       ...saved.map((i) => '- ' + i.guide.title),
@@ -470,7 +477,7 @@ export function Records({
         <button
           className="link-btn"
           onClick={output}
-          disabled={!wrong.length && !saved.length && !words.length && !notes.length}
+          disabled={!wrong.length && !saved.length && !words.length && !notes.length && !annotations.length}
         >
           <Download size={16} />
           导出 Markdown

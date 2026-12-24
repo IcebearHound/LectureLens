@@ -1,0 +1,75 @@
+.selection-menu button.selection-action {
+  grid-template-columns: 17px 1fr;
+}
+.selection-dialog {
+  width: min(580px, 94vw);
+}
+.selection-content {
+  padding: 16px 24px 24px;
+  display: grid;
+  gap: 15px;
+}
+.selection-content blockquote {
+  margin: 0;
+  padding: 10px 13px;
+  max-height: 9em;
+  overflow: auto;
+  border-left: 3px solid var(--accent);
+  border-radius: 0 7px 7px 0;
+  background: var(--wash);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.selection-content form,
+.selection-content label {
+  display: grid;
+  gap: 7px;
+}
+.selection-content form > .primary-btn {
+  justify-self: end;
+}
+.selection-content textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: 9px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.selection-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+}
+.selection-generate:empty {
+  display: none;
+}
+.selection-answer {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.selection-content .selection-error {
+  color: #9c283d;
+}
+.selection-list > button {
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  text-align: left;
+}
+.selection-list > button:hover {
+  background: var(--wash);
+}
+.selection-list > button > :is(strong, span) {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

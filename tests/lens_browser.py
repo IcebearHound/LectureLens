@@ -13,7 +13,53 @@ from playwright.sync_api import expect, sync_playwright
 
 from e2e import CHECKS, ROOT, isolated_app
 from fixtures import studio_story, textbook_pdf
+from pages_browser import text_menu
 from studio_browser import Writer, run as generate
+
+
+def mark_lesson(page):
+    row = page.locator(".lesson-list .outline-row").first
+    row.locator("button").first.click(button="right")
+    page.get_by_role("menuitemradio", name="重点").click()
+    expect(row.locator(".outline-mark-trigger")).to_have_attribute("data-mark", "focus")
+
+
+def use_selected_text(page, endpoint):
+    heading = page.locator(".studio-lesson h1")
+
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    def choose(name):
+        text_menu(page, heading).get_by_role("menuitem", name=name, exact=True).click()
+
+    choose("写评论")
+    page.get_by_label("个人评论").fill("这条选文批注不发送给模型")
+    button("保存评论").click()
+    choose("询问 AI")
+    button("打开服务设置").click()
+    page.get_by_role("button", name="接入 AI 模型").click()
+    button("模型 API").click()
+    for label, value in [
+        ("接口地址", endpoint), ("模型名称", "test-only"), ("API 密钥", "temporary-key"), ("每日调用上限", "10"),
+    ]:
+        page.get_by_label(label, exact=True).fill(value)
+    button("保存设置").click()
+    choose("询问 AI")
+    page.get_by_label("你想问什么？").fill("请解释这个标题")
+    assert len(Writer.requests) == 2
+    button("发送给 AI").click()
+    expect(page.locator(".selection-answer")).to_have_text("模型返回的选文答复")
+    page.keyboard.press("Escape")
+    choose("生成释义")
+    assert len(Writer.requests) == 3
+    button("用 AI 生成释义").click()
+    expect(page.get_by_label("个人释义草稿")).to_have_value("模型返回的选文答复")
+    page.get_by_label("个人释义草稿").fill("核对后保存的释义")
+    button("保存释义").click()
+    for request in Writer.requests[-2:]:
+        prompt = request["messages"][-1]["content"]
+        assert heading.inner_text() in prompt and "这条选文批注不发送给模型" not in prompt
 
 
 def add_textbook(page):
@@ -46,7 +92,10 @@ def export(page, path, personal):
     with ZipFile(path) as z:
         assert not z.testzip()
         assert json.loads(z.read("manifest.json"))["personal"] == personal
-        assert ("独立用例的笔记" in z.read("study.json").decode()) == personal
+        records = json.loads(z.read("study.json"))
+        assert ("独立用例的笔记" in json.dumps(records, ensure_ascii=False)) == personal
+        assert any(k.startswith("outline-mark:") and v == "focus" for k, v in records.items()) == personal
+        assert any(k.startswith("selection:") for k in records) == personal
         assert all(b"temporary-key" not in z.read(n) for n in z.namelist())
 
 
@@ -114,6 +163,15 @@ def check_reader(browser, base, work, library):
         loaded(".article-source img")
         expect(button("精讲工坊")).to_have_count(0)
         expect(button("AI 助教")).to_have_count(0)
+        flag = loc(".lesson-list .outline-mark-trigger").first
+        if personal:
+            expect(flag).to_have_attribute("data-mark", "focus")
+            button("查看选文批注").click()
+            expect(loc(".selection-list")).to_contain_text("核对后保存的释义")
+            page.keyboard.press("Escape")
+        else:
+            expect(flag).not_to_have_attribute("data-mark", "focus")
+            expect(button("查看选文批注")).to_have_count(0)
         button("笔记").click()
         note = page.get_by_label("本页笔记")
         expect(note).to_have_value("独立用例的笔记" if personal else "")
@@ -121,6 +179,8 @@ def check_reader(browser, base, work, library):
             continue
         expect(loc(".lesson-table tr.selected")).to_contain_text("第二次")
         expect(loc(".quiz-result.pass")).to_be_visible()
+        flag.click()
+        page.get_by_role("menuitemradio", name="待复习").click()
         note.fill("这条笔记写在浏览器")
         loc(".lens-index-btn").click()
         with page.expect_download() as dl:
@@ -144,6 +204,8 @@ def check_reader(browser, base, work, library):
                     if name not in ("manifest.json", "study.json"):
                         assert new.read(name) == old.read(name)
                 assert ("这条笔记写在浏览器" in new.read("study.json").decode()) == include
+                records = json.loads(new.read("study.json"))
+                assert any(k.startswith("outline-mark:") and v == "review" for k, v in records.items()) == include
                 assert json.loads(new.read("manifest.json"))["personal"] == include
                 if not include:
                     assert list(json.loads(new.read("study.json"))) == ["pageMarks"]
@@ -167,6 +229,7 @@ def check_reader(browser, base, work, library):
         button("确认移除").click()
         expect(loc(".lens-item")).to_have_count(0)
         select(work / "copy-True.lens")
+        expect(flag).to_have_attribute("data-mark", "review")
         button("笔记").click()
         expect(note).to_have_value("这条笔记写在浏览器")
         page.set_viewport_size(dict(width=375, height=820))
@@ -273,9 +336,13 @@ if __name__ == "__main__":
             generate(page, backend, endpoint)
             page.set_viewport_size(dict(width=1400, height=950))
             add_textbook(page)
+            mark_lesson(page)
+            use_selected_text(page, endpoint)
+            page.reload(wait_until="domcontentloaded")
+            expect(page.locator(".lesson-list .outline-mark-trigger").first).to_have_attribute("data-mark", "focus")
             export(page, work / "course.lens", False)
             export(page, work / "personal.lens", True)
-            assert len(Writer.requests) == 2
+            assert len(Writer.requests) == 4
             page.close()
         check_reader(browser, args.base, work, args.library)
         browser.close()

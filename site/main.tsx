@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 import { Gateway, ServiceButton } from '../src/control/Connect'
 import { firstVisit, Tour } from '../src/control/Tour'
+import { useSelectionTools } from '../src/SelectionTools'
 import { preferences } from '../src/preferences'
 import { hosted } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
@@ -239,6 +240,15 @@ function Reader({ connect }: { connect: () => void }) {
     timer.current = window.setTimeout(() => show(''), 2300)
   }
   const { guide, chapter, index, place } = current
+  const selection = useSelectionTools({
+    location: current.id,
+    state,
+    save,
+    notice,
+    definition: (quote) => terms.get(quote)?.meaning,
+    connect: () => open('about'),
+    unavailable: '公开阅读版不调用 AI。请在本机服务打开对应课程并连接模型；这里仍可写评论、引用课内释义。',
+  })
   const visiblePlace = { ...place, summary: reading.summary }
   const go = (to: typeof place) => {
     const item = paths.get(to.deck + '/' + to.n)
@@ -332,7 +342,8 @@ function Reader({ connect }: { connect: () => void }) {
       close()
     }
     const key = (e: KeyboardEvent) => {
-      if (sheet !== 'study' || e.isComposing || e.defaultPrevented) return
+      if (sheet !== 'study' || e.isComposing || e.defaultPrevented || document.querySelector('dialog[open]'))
+        return
       const c = e.key.toLowerCase()
       if (c === 'k' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
@@ -480,7 +491,7 @@ function Reader({ connect }: { connect: () => void }) {
         )}
         <div className={'study-layout' + (!left ? ' no-left' : '') + (!right ? ' no-right' : '')}>
           {!mobile && left && <aside className="side-nav">{directory}</aside>}
-          <main className="reading" ref={main}>
+          <main className="reading" ref={main} onContextMenu={selection.onContextMenu}>
             <div className="reading-wrap">
               <div className="reader-header">
                 <div className="crumb">
@@ -504,6 +515,7 @@ function Reader({ connect }: { connect: () => void }) {
                   </div>
                 </div>
                 <div className="row">
+                  {selection.button}
                   {!reading.summary && guide.extras.length > 0 && (
                     <button
                       className="link-quiet web-more"
@@ -577,6 +589,7 @@ function Reader({ connect }: { connect: () => void }) {
           </main>
           {!mobile && right && <aside className="inspector">{inspector}</aside>}
         </div>
+        {selection.layers}
         {message && (
           <div className="toast" role="status">
             {message}

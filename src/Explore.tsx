@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 import { Blank, Modal, SourceLink, StarTerm, NoteEditor } from './common'
 import { TermInfo } from './Details'
+import { exportAnnotations } from './selectionRecords'
 import { termMatch } from './termTokens'
 import { BatchEditor, eligible } from './BatchEditor'
 import { quickPractice, type Card } from './focus'
@@ -1196,6 +1197,15 @@ export function NotesView() {
   }
   entries.sort((a, b) => b.stamp - a.stamp)
   const words = book.terms.filter((t) => state['star:' + t.name])
+  const annotations = exportAnnotations(state, (key) => {
+    const place = asPlace(key)
+    const deck = book.decks.find((d) => d.id === place.deck)
+    const title =
+      place.mode === 'lesson'
+        ? deck?.lessons?.find((g) => g.id === place.article)?.title
+        : (place.mode === 'guide' ? deck?.guides : deck?.pages)?.[place.n - 1]?.title
+    return title ? deck?.title + ' · ' + title : undefined
+  })
   const text = norm(query)
   const matches = entries.filter(
     (n) => (tab === 1 ? n.starred : n.body) && norm(n.title + n.body + n.deck.title).includes(text),
@@ -1215,14 +1225,26 @@ export function NotesView() {
         n.body,
     )
     const saved = words.map((t) => '### ' + t.name + '\n\n' + t.meaning + '\n\n' + t.example)
-    download(course.name + '-学习笔记.md', ['# ' + course.name, ...articles, ...saved].join('\n\n'))
+    download(
+      course.name + '-学习笔记.md',
+      [
+        '# ' + course.name,
+        ...articles,
+        ...saved,
+        ...(annotations.length ? ['## 选文批注', ...annotations] : []),
+      ].join('\n\n'),
+    )
   }
   const labels = ['笔记', '收藏页面', '收藏术语']
   return (
     <main className="explore">
       <div className="view-wrap notes-view">
         <PageTitle title="收藏与笔记">
-          <button className="outline-btn" disabled={!entries.length && !words.length} onClick={exportNotes}>
+          <button
+            className="outline-btn"
+            disabled={!entries.length && !words.length && !annotations.length}
+            onClick={exportNotes}
+          >
             <Download size={16} />
             导出 Markdown
           </button>
