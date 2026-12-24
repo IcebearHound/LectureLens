@@ -46,6 +46,7 @@ import {
 } from './catalog'
 import { Finder, Notes, Outline, Practice, Records, TermPane } from './Lists'
 import { OriginalLinks } from './OriginalLinks'
+import { CourseMaterials } from './CourseMaterials'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/noto-sans-sc'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -67,6 +68,7 @@ type Sheet =
   | 'study'
   | 'terms'
   | 'practice'
+  | 'materials'
   | 'records'
   | 'notes'
   | 'saved'
@@ -234,6 +236,7 @@ function Reader({ connect }: { connect: () => void }) {
   const [message, show] = useState('')
   const timer = useRef(0)
   const main = useRef<HTMLElement>(null)
+  const materialsTrigger = useRef<HTMLButtonElement>(null)
   const save = (patch: Study) => update((old) => ({ ...old, ...patch }))
   const notice = (s: string) => {
     clearTimeout(timer.current)
@@ -539,7 +542,18 @@ function Reader({ connect }: { connect: () => void }) {
                 </div>
               </div>
               <RecapBar place={visiblePlace} go={go} />
-              {!reading.summary && <OriginalLinks current={current} />}
+              <div className="web-resource-bar">
+                {!reading.summary && <OriginalLinks current={current} />}
+                <button
+                  ref={materialsTrigger}
+                  className="link-quiet web-materials-trigger"
+                  aria-haspopup="dialog"
+                  onClick={() => open('materials')}
+                >
+                  <FolderOpen size={15} aria-hidden="true" />
+                  课程资料
+                </button>
+              </div>
               {reading.summary ? (
                 <div className="slide-card">
                   <Recap place={visiblePlace} go={go} source={{ ...chapter, id: chapter.code }} />
@@ -616,6 +630,14 @@ function Reader({ connect }: { connect: () => void }) {
             close={close}
             start={sheet === 'records' ? 'wrong' : sheet}
             select={selectTerm}
+          />
+        )}
+        {sheet === 'materials' && (
+          <CourseMaterials
+            close={() => {
+              close()
+              requestAnimationFrame(() => materialsTrigger.current?.focus({ preventScroll: true }))
+            }}
           />
         )}
         {sheet === 'practice' && <Practice close={close} jump={jump} launch={open} />}

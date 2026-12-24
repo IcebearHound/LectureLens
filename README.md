@@ -11,6 +11,7 @@
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。
 - 从[第一讲](https://icebearhound.github.io/LectureLens/#/01/1)点「源程序」，再沿着释义里的链接查下一个词。用 `Ctrl+K` 搜中文名、别名、英文或讲解内容。
 - 点每讲上方的「原稿对照」，在新标签页跳到这讲对应的课件页；点「原始 PPTX」可下载整份课件。第 11 章的原件是 PDF。
+- 点讲义上方的「课程资料」，可打开[山东大学编译原理与技术课程仓库](https://github.com/visee-sdu/CompilerCourse)里的中英文 501 题题库、优选习题答案和教材目录。PDF 由源仓库提供。
 - 想知道这章要解决什么，点「本章总结」。点目标或讲解回到对应位置，点术语直接看解释。「本节总结」把每一步用到的条件、结论和出处放在一起。
 - 试搜「一轮分组」，会直接展开[这条 DFA 化简补讲](https://icebearhound.github.io/LectureLens/#/03/7/note/71)，先自己想，再看答案。点补讲标题右侧的链接图标，可以单独分享一道题。
 - 用方向键翻讲，或在[构造子集](https://icebearhound.github.io/LectureLens/#/03/6)中改一段输入、按步验算。每讲下面都有自测；做错的题可以在「学习记录」里重答。

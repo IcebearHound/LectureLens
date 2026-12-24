@@ -3,7 +3,7 @@
 from argparse import ArgumentParser
 import re
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 from zipfile import ZipFile
 from playwright.sync_api import sync_playwright, expect
 
@@ -81,6 +81,27 @@ def verify(base, output=None, sweep=False):
         with ZipFile(downloaded.value.path()) as pptx:
             assert "ppt/slides/slide140.xml" in pptx.namelist()
         shot("reader")
+        materials_trigger = button("课程资料")
+        materials_trigger.click()
+        materials = page.get_by_role("dialog", name="课程资料")
+        expect(materials).to_contain_text("山东大学计算机科学与技术学院")
+        upstream = "https://github.com/visee-sdu/CompilerCourse"
+        expect(materials.get_by_role("link")).to_have_count(5)
+        for label, name in [
+            ("中文习题库", "习题库501题-cn.pdf"),
+            ("英文习题库", "QuestionBank501-en.pdf"),
+            ("优选习题答案", "优选习题答案.pdf"),
+            ("教材目录", "教材目录.pdf"),
+        ]:
+            link = materials.get_by_role("link", name=re.compile("^" + label))
+            expect(link).to_have_attribute("href", upstream + "/blob/main/" + quote(name))
+            expect(link).to_have_attribute("target", "_blank")
+        expect(materials.get_by_role("link", name="在 GitHub 查看原仓库")).to_have_attribute("href", upstream)
+        shot("course-materials")
+        page.keyboard.press("Escape")
+        expect(materials).to_have_count(0)
+        expect(materials_trigger).to_be_focused()
+        expect(page).to_have_url(base + "#/01/1")
         first = element(".side-nav .sections .outline-row").first
         lesson = first.locator("button").first
         flag = first.locator(".outline-mark-trigger")
@@ -136,6 +157,7 @@ def verify(base, output=None, sweep=False):
         button("本章总结").click()
         expect(page).to_have_url(base + "#/01/1/chapter")
         expect(element(".recap h1")).to_contain_text("编译器概述")
+        expect(materials_trigger).to_be_in_viewport()
         element(".recap-focus .recap-source").first.click()
         expect(page).to_have_url(base + "#/01/1/section")
         page.keyboard.press("ArrowRight")
@@ -229,6 +251,12 @@ def verify(base, output=None, sweep=False):
         expect(element(".scene-captions")).to_be_visible()
         expect(reference).to_be_in_viewport()
         shot("phone")
+        expect(materials_trigger).to_be_in_viewport()
+        materials_trigger.click()
+        expect(materials.get_by_role("link", name=re.compile("^教材目录"))).to_be_in_viewport()
+        shot("phone-course-materials")
+        materials.get_by_role("button", name="关闭").click()
+        expect(materials).to_have_count(0)
         element(".scene-captions button").last.click()
         expect(element("dialog .term-title h2")).to_have_text("目标程序")
         page.keyboard.press("Escape")

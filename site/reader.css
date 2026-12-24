@@ -64,26 +64,72 @@
 .web-app .section-top .row {
   gap: 10px;
 }
+.web-resource-bar,
 .web-originals {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  column-gap: 12px;
+  column-gap: 14px;
+}
+.web-resource-bar {
   padding: 0 2px 8px;
 }
-.web-originals .link-quiet {
+.web-resource-bar .link-quiet {
   min-height: 36px;
   white-space: nowrap;
   color: var(--accent-ink);
 }
-.web-originals .link-quiet:hover {
+.web-resource-bar .link-quiet:hover,
+.web-materials .link-quiet:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.web-materials-trigger {
+  margin-left: auto;
 }
 .web-originals span {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.modal.web-materials {
+  width: min(490px, 94vw);
+}
+.web-materials ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.web-materials li + li {
+  border-top: 1px solid var(--line);
+}
+.web-materials li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px;
+  color: var(--heading);
+  font-size: 15px;
+  font-weight: 560;
+  border-radius: 8px;
+}
+.web-materials li a:hover,
+.web-materials li a:focus-visible {
+  background: var(--wash);
+}
+.web-materials li a span {
+  flex: 1;
+}
+.web-materials li a svg {
+  flex: none;
+  color: var(--accent);
+}
+.web-materials li a small {
+  color: var(--muted);
+}
+.web-materials .link-quiet {
+  min-height: 34px;
+  padding: 0 8px;
 }
 .web-app .term-title .icon-btn {
   color: var(--muted);
