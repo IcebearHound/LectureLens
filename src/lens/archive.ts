@@ -410,7 +410,7 @@ export async function openPackage(file: Blob) {
     )
     return output.close()
   }
-  async function connect(key?: string): Promise<LensReader> {
+  async function connect(key?: string, published = false): Promise<LensReader> {
     const study: Study = { ...initial, ...(key ? await loadProgress(key) : {}) }
     if (!study.last) {
       const start = book.decks.find((d) => d.lessons?.length)
@@ -420,7 +420,7 @@ export async function openPackage(file: Blob) {
       if (url === root + '/study') {
         if (payload !== undefined) {
           check(!!payload && typeof payload === 'object')
-          if (key) await updateProgress(key, payload as Study)
+          if (key) await updateProgress(key, payload as Study, published)
           Object.assign(study, payload)
         }
         return { ...study }

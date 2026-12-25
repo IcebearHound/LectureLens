@@ -480,11 +480,11 @@ function Reader({ connect }: { connect: () => void }) {
             <a
               className="outline-btn web-open-lens"
               href="?lens"
-              aria-label="打开课程包"
-              title="打开 .lens 课程包"
+              aria-label="公开课程与课程书架"
+              title="浏览全部公开课程或打开 .lens 课程包"
             >
               <FolderOpen size={17} />
-              <span>课程包</span>
+              <span>课程书架</span>
             </a>
             <ServiceButton onClick={hosted ? () => open('about') : undefined} />
           </div>

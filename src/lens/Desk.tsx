@@ -4,6 +4,7 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  Download,
   FolderOpen,
   Layers,
   LibraryBig,
@@ -15,6 +16,7 @@ import { Brand, Modal, Spinner } from '../common'
 import { fileSize, reader, activatePackage, type Summary } from './portable'
 import { openPackage } from './archive'
 import { addFile, catalog, forget, loadFile, type Entry } from './shelf'
+import published from '../../site/published-courses.json'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/noto-sans-sc'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -54,16 +56,20 @@ function Stats({ summary: { course, counts } }: { summary: Summary }) {
 
 type Selection = { file: File; pack: Awaited<ReturnType<typeof openPackage>> }
 const current = new URLSearchParams(location.search).get('lens')
+const publicKey = (slug: string) => 'public-' + slug
+const publicPath = (slug: string) => './courses/' + published.release + '/' + slug + '.lens'
 
 export default function Desk({ local = false }: { local?: boolean }) {
   const [shelf, update] = useState<Entry[]>([])
   const [canSave, setCanSave] = useState(true)
   const [busy, setBusy] = useState(current ? '正在打开课程…' : '')
   const [issue, alert] = useState('')
+  const [publicIssue, alertPublic] = useState('')
   const [selected, preview] = useState<Selection>()
   const [opened, enter] = useState(false)
   const [deleting, confirm] = useState<Entry>()
   const [drag, highlight] = useState(false)
+  const [loadingCourse, setLoadingCourse] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const load = async () => {
     try {
@@ -72,8 +78,12 @@ export default function Desk({ local = false }: { local?: boolean }) {
       setCanSave(false)
     }
   }
-  const start = async (pack: Selection['pack'], key?: string) => {
-    const value = await pack.connect(key)
+  const start = async (pack: Selection['pack'], key?: string, isPublic = false) => {
+    // The public URL remains shareable even if browser storage is unavailable.
+    const value = await pack.connect(key, isPublic).catch((error) => {
+      if (!isPublic) throw error
+      return pack.connect()
+    })
     const route = key === current ? location.hash : ''
     history.replaceState(null, '', location.pathname + '?lens' + (key ? '=' + key : '') + route)
     activatePackage(value)
@@ -93,10 +103,40 @@ export default function Desk({ local = false }: { local?: boolean }) {
       setBusy('')
     }
   }
+  async function readPublished(item: (typeof published.courses)[number]) {
+    setLoadingCourse(item.slug)
+    setBusy('正在下载《' + item.course.name + '》…')
+    alertPublic('')
+    try {
+      const response = await fetch(publicPath(item.slug))
+      if (!response.ok) throw Error('课程文件暂不可用，请稍后重试。')
+      const file = await response.blob()
+      if (file.size !== item.size) throw Error('课程下载不完整，请重试。')
+      setBusy('正在核对课程目录与索引…')
+      const pack = await openPackage(file)
+      if (
+        pack.summary.course.id !== item.course.id ||
+        pack.summary.course.revision !== item.course.revision ||
+        pack.summary.personal
+      )
+        throw Error('课程版本不一致，请稍后重试。')
+      await start(pack, publicKey(item.slug), true)
+    } catch (e) {
+      alertPublic(e instanceof Error ? e.message : '课程下载失败，请重试。')
+      history.replaceState(null, '', location.pathname + '?lens')
+    } finally {
+      setBusy('')
+      setLoadingCourse('')
+    }
+  }
   useEffect(() => {
     document.title = '课程书架 · LectureLens'
     void load()
-    if (current) void reopen(current)
+    if (current) {
+      const item = !local && published.courses.find((entry) => publicKey(entry.slug) === current)
+      if (item) void readPublished(item)
+      else void reopen(current)
+    }
   }, [])
   async function select(files: FileList | null) {
     highlight(false)
@@ -180,9 +220,55 @@ export default function Desk({ local = false }: { local?: boolean }) {
           <h1>课程书架</h1>
           <span>
             <LockKeyhole size={15} />
-            只在浏览器里读取，不上传文件
+            个人课程和学习记录仅保存在此浏览器
           </span>
         </div>
+        {!local && (
+          <section className="lens-list lens-published" aria-label="公开课程">
+            <div className="lens-public-heading">
+              <h2>
+                公开课程 <small>{published.courses.length}</small>
+              </h2>
+              <p className="subtle">无需安装后端，点击即可阅读。首次打开需要下载课程包。</p>
+            </div>
+            {published.courses.map((item) => (
+              <div className="lens-item" key={item.slug}>
+                <button className="lens-reopen" disabled={!!busy} onClick={() => void readPublished(item)}>
+                  <span>
+                    <BookOpen size={22} />
+                  </span>
+                  <div>
+                    <h3>{item.course.name}</h3>
+                    <Stats summary={item} />
+                  </div>
+                  <small>{fileSize(item.size)}</small>
+                  <b>
+                    {loadingCourse === item.slug ? '正在打开…' : '在线阅读'} <ArrowRight size={15} />
+                  </b>
+                </button>
+                <a
+                  className="icon-btn"
+                  aria-label={'下载 ' + item.course.name}
+                  title="下载 .lens 课程包"
+                  href={publicPath(item.slug)}
+                  download={item.course.name + '.lens'}
+                >
+                  <Download size={18} />
+                </a>
+              </div>
+            ))}
+            {loadingCourse && (
+              <p className="lens-public-status">
+                <Spinner>{busy}</Spinner>
+              </p>
+            )}
+            {publicIssue && (
+              <p role="alert" className="lens-error">
+                {publicIssue}
+              </p>
+            )}
+          </section>
+        )}
         <div className="lens-intro">
           <section
             className={'lens-drop' + (drag ? ' over' : '') + (summary ? ' preview' : '')}

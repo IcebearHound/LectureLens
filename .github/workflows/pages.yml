@@ -56,6 +56,14 @@ jobs:
           path: .generated/windows
       - name: Publish the verified Windows install pair
         run: python scripts/windows_release.py publish
+      - name: Stage the approved public course release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=$(python -c 'import json; print(json.load(open("site/published-courses.json"))["release"])')
+          mkdir -p "dist-pages/courses/$release"
+          gh release download "$release" --repo "${{ github.repository }}" --pattern '*.lens' --dir "dist-pages/courses/$release"
+          python scripts/public_courses.py "dist-pages/courses/$release"
       - name: Check release contents
         run: python -m unittest discover -s tests -p test_release.py
       - uses: actions/upload-pages-artifact@v4

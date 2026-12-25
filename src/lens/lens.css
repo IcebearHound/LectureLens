@@ -209,6 +209,23 @@
   font-size: 14px;
   padding-left: 6px;
 }
+.lens-published {
+  margin: 20px 0 34px;
+}
+.lens-public-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  margin-bottom: 13px;
+}
+.lens-public-heading h2 {
+  margin-bottom: 0;
+}
+.lens-public-status {
+  margin-top: 15px;
+}
 .lens-item {
   display: flex;
   align-items: center;

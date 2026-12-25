@@ -59,17 +59,25 @@ export function forget(key: string) {
 
 // Merge independent keys inside the transaction, even across two reader tabs.
 // A record deleted on the shelf must not reappear when a stale tab saves.
-export function updateProgress(key: string, patch: Study) {
+export function updateProgress(key: string, patch: Study, published = false) {
   return change(['catalog', 'progress'], (tx) => {
+    const merge = () => {
+      const store = tx.objectStore('progress')
+      const current = store.get(key)
+      current.onsuccess = () => store.put({ ...current.result, ...patch }, key)
+    }
+    // Published courses have stable keys and no removable local shelf entry.
+    if (published) {
+      merge()
+      return
+    }
     const exists = tx.objectStore('catalog').getKey(key)
     exists.onsuccess = () => {
       if (!exists.result) {
         tx.abort()
         return
       }
-      const store = tx.objectStore('progress')
-      const current = store.get(key)
-      current.onsuccess = () => store.put({ ...current.result, ...patch }, key)
+      merge()
     }
   })
 }

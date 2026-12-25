@@ -91,6 +91,17 @@ class BackendRelease(unittest.TestCase):
             for name in references:
                 self.assertEqual((pages / name).read_bytes(), (ROOT / "public" / name).read_bytes(), name)
             shared -= references
+            catalog = json.loads((ROOT / "site/published-courses.json").read_bytes())
+            published = {name for name in shared if name.startswith("courses/")}
+            if published:  # CI stages the release assets after the backend ZIP is built.
+                expected = {
+                    f"courses/{catalog['release']}/{item['slug']}.lens": item
+                    for item in catalog["courses"]
+                }
+                self.assertEqual(published, set(expected))
+                for name, item in expected.items():
+                    self.assertEqual((pages / name).stat().st_size, item["size"])
+                shared -= published
             if "windows.json" in shared or "LectureLens-Launcher.exe" in shared:
                 info = json.loads((pages / "windows.json").read_bytes())
                 exe = pages / "LectureLens-Launcher.exe"
@@ -104,7 +115,7 @@ class BackendRelease(unittest.TestCase):
             for name in shared:
                 self.assertEqual((pages / name).read_bytes(), archive.read("LectureLens/dist/" + name), name)
             self.assertFalse(any(n.endswith((".gguf", ".spm.model", "model.bin")) for n in files))
-            self.assertFalse(list(pages.rglob("*.lens")))
+            self.assertEqual({p.relative_to(pages).as_posix() for p in pages.rglob("*.lens")}, published)
 
     def test_bridges_need_no_node_modules(self):
         with tempfile.TemporaryDirectory() as folder, ZipFile(ZIP) as archive:

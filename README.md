@@ -1,8 +1,10 @@
 # LectureLens · 把课件变成可以推演的讲义
 
-**[打开学习平台](https://icebearhound.github.io/LectureLens/)** · **[新建课程](https://icebearhound.github.io/LectureLens/?new)** · **[打开 .lens 课程包](https://icebearhound.github.io/LectureLens/?lens)** · [Windows 安装](docs/Windows部署.md) · [手动安装](docs/本机使用.md)
+**[打开学习平台](https://icebearhound.github.io/LectureLens/)** · **[公开课程书架](https://icebearhound.github.io/LectureLens/?lens)** · **[新建课程](https://icebearhound.github.io/LectureLens/?new)** · [Windows 安装](docs/Windows部署.md) · [手动安装](docs/本机使用.md)
 
 从一个看不懂的词，走到一段能自己算完的推导。公开阅读版用编译原理作示例：**92 讲、229 则补讲、315 个中英词条、92 道自测**。可直接打开，不用注册或填写密钥。
+
+[公开课程书架](https://icebearhound.github.io/LectureLens/?lens)还提供编译原理、数据库系统、机器学习与计算机图形学的在线课程包。点击课程即可阅读精讲和原稿，也可下载 .lens 留存。首次打开需下载课程包；学习记录仍只保存在当前浏览器。数据库系统的商业教材原件未收录。
 
 ![公开阅读版：点击术语查看解释、例子和易混点](docs/reader.png)
 
@@ -56,6 +58,7 @@ npm ci
 npm run dev:pages
 # 生成 GitHub Pages 的静态文件
 npm run build:pages
+# 若要在预览中打开公开课程包，按 Pages 工作流下载指定 Release
 npm run preview:pages -- --port 7415
 ```
 
@@ -63,7 +66,9 @@ npm run preview:pages -- --port 7415
 
 [Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新后先编译并测试 Windows 启动器，再由[发布脚本](scripts/package-backend.mjs)打包 Python 服务、同一次构建的前端文件和 MCP 桥。[安装清单](scripts/windows_release.py)将启动器和后端 ZIP 绑定到同一次发布，**仅发布 `dist-pages/`**。普通 `npm run build` 输出给本机 Python 服务使用的 `dist/`，不生成下载包。
 
-公开示例的[课件目录](public/compiler-originals/)仅含获准公开的 8 份编译原理原稿和用于浏览器逐页对照的 PDF，不随 Windows 安装包下载。课件版权归原权利人，不适用本仓库的软件许可证。构建仍不读取本机资料库，也不分发其他课件、教材、作业文件、实验项目、模型权重、密钥或个人资料库。
+公开示例的[课件目录](public/compiler-originals/)含获准公开的 8 份编译原理原稿和用于浏览器逐页对照的 PDF。完整公开课程包由 [课程目录](site/published-courses.json) 指定，从对应 GitHub Release 下载，经校验后加入 Pages，不放入源代码仓库或 Windows 安装包。课件版权归原权利人，不适用本仓库的软件许可证。构建不读取本机资料库，也不分发未获准公开的材料、模型权重、密钥或个人资料库。
+
+更新公开课时，从本机导出不含个人记录的 .lens，核对可公开资料后，仅将批准的课程包放入独立目录；执行 `python scripts/public_courses.py 目录 --create public-courses-版本` 生成目录，使用相同的 Release 标签上传课程包，再提交并推送目录更新。Pages 工作流会下载至 `dist-pages/courses/Release标签/`，检查文件与目录是否一致；本机完整预览时也可以按同样步骤下载。
 
 ### 检查
 

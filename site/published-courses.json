@@ -1,0 +1,113 @@
+{
+  "release": "public-courses-20261225",
+  "courses": [
+    {
+      "slug": "compiler",
+      "size": 109854390,
+      "course": {
+        "id": "compiler",
+        "gid": "default",
+        "name": "编译原理",
+        "archived": 0,
+        "revision": 18,
+        "groupName": "大三上",
+        "decks": 12,
+        "pages": 1043
+      },
+      "createdAt": "2026-12-25T03:08:43.916001+00:00",
+      "personal": false,
+      "counts": {
+        "terms": 315,
+        "guides": 92,
+        "lessons": 112,
+        "lessonSteps": 628,
+        "tables": 32,
+        "cards": 229,
+        "translatedPages": 0,
+        "timelines": 344,
+        "frames": 4675
+      }
+    },
+    {
+      "slug": "computer-graphics",
+      "size": 147877039,
+      "course": {
+        "id": "7b6c3a3ea88a445896fb",
+        "gid": "default",
+        "name": "计算机图形学",
+        "archived": 0,
+        "revision": 2,
+        "groupName": "大三上",
+        "decks": 12,
+        "pages": 751
+      },
+      "createdAt": "2026-12-24T07:47:12.134695+00:00",
+      "personal": false,
+      "counts": {
+        "terms": 728,
+        "guides": 486,
+        "lessons": 12,
+        "lessonSteps": 89,
+        "tables": 15,
+        "cards": 0,
+        "translatedPages": 0,
+        "timelines": 0,
+        "frames": 0
+      }
+    },
+    {
+      "slug": "database",
+      "size": 84622026,
+      "course": {
+        "id": "6b71b2b9aae04bd585d0",
+        "gid": "default",
+        "name": "数据库系统",
+        "archived": 0,
+        "revision": 5,
+        "groupName": "大三上",
+        "decks": 25,
+        "pages": 954
+      },
+      "createdAt": "2026-12-25T03:09:18.652706+00:00",
+      "personal": false,
+      "counts": {
+        "terms": 1136,
+        "guides": 888,
+        "lessons": 5,
+        "lessonSteps": 24,
+        "tables": 0,
+        "cards": 0,
+        "translatedPages": 0,
+        "timelines": 22,
+        "frames": 0
+      }
+    },
+    {
+      "slug": "machine-learning",
+      "size": 22130367,
+      "course": {
+        "id": "a177df17f08945969f43",
+        "gid": "default",
+        "name": "机器学习",
+        "archived": 0,
+        "revision": 4,
+        "groupName": "大三上",
+        "decks": 14,
+        "pages": 566
+      },
+      "createdAt": "2026-12-25T03:14:25.609933+00:00",
+      "personal": false,
+      "counts": {
+        "terms": 373,
+        "guides": 235,
+        "lessons": 6,
+        "lessonSteps": 38,
+        "tables": 5,
+        "cards": 0,
+        "translatedPages": 566,
+        "timelines": 0,
+        "frames": 0
+      }
+    }
+  ]
+}
