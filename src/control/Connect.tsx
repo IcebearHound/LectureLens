@@ -1,3 +1,4 @@
+import { DownloadLink } from '../lens/Download'
 import { useEffect, useState } from 'react'
 import { ArrowRight, Download, ExternalLink, FolderOpen, PlugZap, Server, ShieldCheck } from 'lucide-react'
 import { Modal, Spinner } from '../common'
@@ -133,6 +134,7 @@ export function Gateway({
   const [checking, wait] = useState(true)
   const [attempt, retry] = useState(0)
   const [waitingForInstall, download] = useState(false)
+  const [probing, setProbing] = useState(false)
   useEffect(() => {
     let active = true,
       timer = 0
@@ -142,6 +144,7 @@ export function Gateway({
       const result = await probeLauncher()
       if (!active) return
       if (result) {
+        setProbing(false)
         if (result.installed) preferences.set(remembered, 'yes')
         if (creating && result.installed && !waitingForInstall) {
           // Back must return to the reader, not immediately reopen the launcher.
@@ -160,9 +163,11 @@ export function Gateway({
         location.href = 'lecturelens://open'
       }
       if ((waitingForInstall || recovering) && Date.now() < until) {
+        setProbing(true)
         timer = window.setTimeout(check, waitingForInstall ? 2500 : 850)
         return
       }
+      setProbing(false)
       wait(false)
     }
     void check()
@@ -187,6 +192,7 @@ export function Gateway({
             <>
               <h3>{status.installed ? (status.ready ? '本机服务已启动' : '启动器已就绪') : '继续安装'}</h3>
               <p>在启动器中管理安装位置、登录自启和闲置退出。课程、模型和学习记录都保存在本机。</p>
+              {probing && !status.installed && <Spinner>等待本机安装，详细进度见启动器面板</Spinner>}
               {status.installed && (
                 <>
                   <a className="primary-btn" href={launcherOrigin + (creating ? '/new' : '/open')}>
@@ -216,13 +222,23 @@ export function Gateway({
                 <>
                   {waitingForInstall ? (
                     <p className="gateway-note" role="status">
+                      {probing && <Spinner />}
                       请在下载列表中打开 LectureLens-Launcher.exe，再按系统提示确认。
                     </p>
                   ) : null}
-                  <a className="primary-btn" href={downloadLauncher} download onClick={() => download(true)}>
+                  <DownloadLink
+                    className="primary-btn"
+                    href={downloadLauncher}
+                    download="LectureLens-Launcher.exe"
+                    onSaved={() => {
+                      download(true)
+                      setProbing(true)
+                      retry((n) => n + 1)
+                    }}
+                  >
                     <Download size={16} />
                     {waitingForInstall ? '重新下载启动器' : '下载 Windows 启动器'}
-                  </a>
+                  </DownloadLink>
                   <small>Windows 10 / 11 · x64 · 无需另装 Python</small>
                   <a
                     className="link-btn"
@@ -235,7 +251,7 @@ export function Gateway({
                   >
                     已安装？唤起启动器 <ArrowRight size={15} />
                   </a>
-                  {!!attempt && (
+                  {!!attempt && !probing && (
                     <p className="gateway-note">
                       连接不上？请允许浏览器访问本地网络，或直接
                       <a href={launcherOrigin + '/'}>打开本机面板</a>。
@@ -251,10 +267,10 @@ export function Gateway({
               需要 Python 3.11 或更高版本。解压后，Windows 双击「启动学习平台.cmd」，其他系统运行{' '}
               <code>python3 start.py</code>。
             </p>
-            <a className="outline-btn" href={downloadKit} download>
+            <DownloadLink className="outline-btn" href={downloadKit} download="LectureLens-Backend.zip">
               <Download size={16} />
               下载后端 ZIP
-            </a>
+            </DownloadLink>
           </details>
         </section>
         {hosted ? (

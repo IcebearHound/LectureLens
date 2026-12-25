@@ -1,3 +1,4 @@
+import { DownloadLink, receive } from './Download'
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -70,6 +71,8 @@ export default function Desk({ local = false }: { local?: boolean }) {
   const [deleting, confirm] = useState<Entry>()
   const [drag, highlight] = useState(false)
   const [loadingCourse, setLoadingCourse] = useState('')
+  const [percent, progress] = useState<number>()
+  const [removing, remove] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const load = async () => {
     try {
@@ -105,12 +108,13 @@ export default function Desk({ local = false }: { local?: boolean }) {
   }
   async function readPublished(item: (typeof published.courses)[number]) {
     setLoadingCourse(item.slug)
-    setBusy('正在下载《' + item.course.name + '》…')
+    setBusy('正在下载课程包…')
     alertPublic('')
     try {
       const response = await fetch(publicPath(item.slug))
       if (!response.ok) throw Error('课程文件暂不可用，请稍后重试。')
-      const file = await response.blob()
+      const file = await receive(response, progress, item.size)
+      progress(undefined)
       if (file.size !== item.size) throw Error('课程下载不完整，请重试。')
       setBusy('正在核对课程目录与索引…')
       const pack = await openPackage(file)
@@ -127,6 +131,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
     } finally {
       setBusy('')
       setLoadingCourse('')
+      progress(undefined)
     }
   }
   useEffect(() => {
@@ -233,35 +238,48 @@ export default function Desk({ local = false }: { local?: boolean }) {
             </div>
             {published.courses.map((item) => (
               <div className="lens-item" key={item.slug}>
-                <button className="lens-reopen" disabled={!!busy} onClick={() => void readPublished(item)}>
-                  <span>
-                    <BookOpen size={22} />
-                  </span>
+                <button
+                  className="lens-reopen"
+                  aria-busy={loadingCourse === item.slug}
+                  disabled={!!busy}
+                  onClick={() => void readPublished(item)}
+                >
+                  <span>{loadingCourse === item.slug ? <Spinner /> : <BookOpen size={22} />}</span>
                   <div>
                     <h3>{item.course.name}</h3>
-                    <Stats summary={item} />
+                    {loadingCourse === item.slug ? (
+                      <div className="lens-public-status" role="status">
+                        {busy}
+                        {percent !== undefined && (
+                          <>
+                            <b>{percent}%</b>
+                            <progress aria-label="课程下载进度" max={100} value={percent} />
+                          </>
+                        )}
+                      </div>
+                    ) : (
+                      <Stats summary={item} />
+                    )}
                   </div>
                   <small>{fileSize(item.size)}</small>
-                  <b>
-                    {loadingCourse === item.slug ? '正在打开…' : '在线阅读'} <ArrowRight size={15} />
-                  </b>
+                  {loadingCourse !== item.slug && (
+                    <b>
+                      在线阅读 <ArrowRight size={15} />
+                    </b>
+                  )}
                 </button>
-                <a
+                <DownloadLink
                   className="icon-btn"
                   aria-label={'下载 ' + item.course.name}
                   title="下载 .lens 课程包"
                   href={publicPath(item.slug)}
+                  size={item.size}
                   download={item.course.name + '.lens'}
                 >
                   <Download size={18} />
-                </a>
+                </DownloadLink>
               </div>
             ))}
-            {loadingCourse && (
-              <p className="lens-public-status">
-                <Spinner>{busy}</Spinner>
-              </p>
-            )}
             {publicIssue && (
               <p role="alert" className="lens-error">
                 {publicIssue}
@@ -285,7 +303,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
                 e.target.value = ''
               }}
             />
-            {busy ? (
+            {busy && !loadingCourse ? (
               <Spinner>{busy}</Spinner>
             ) : summary && selected ? (
               <>
@@ -307,13 +325,14 @@ export default function Desk({ local = false }: { local?: boolean }) {
                 <Stats summary={summary} />
                 <div className="lens-buttons">
                   {canSave && (
-                    <button className="primary-btn" onClick={() => void open(true)}>
+                    <button className="primary-btn" disabled={!!busy} onClick={() => void open(true)}>
                       <LibraryBig size={17} />
                       加入书架并阅读
                     </button>
                   )}
                   <button
                     className={canSave ? 'outline-btn' : 'primary-btn'}
+                    disabled={!!busy}
                     onClick={() => void open(false)}
                   >
                     临时阅读
@@ -329,7 +348,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
                 </div>
                 <h2>{drag ? '松开即可读取' : '将 .lens 课程包拖到这里'}</h2>
                 <p>直接阅读精讲、翻看原稿、点开术语，也能做随堂自测。</p>
-                <button className="primary-btn" onClick={() => input.current?.click()}>
+                <button className="primary-btn" disabled={!!busy} onClick={() => input.current?.click()}>
                   <FolderOpen size={18} />
                   选择课程包
                 </button>
@@ -400,27 +419,30 @@ export default function Desk({ local = false }: { local?: boolean }) {
         )}
       </main>
       {deleting && (
-        <Modal title="从书架移除课程？" close={() => confirm(undefined)} className="lens-remove">
+        <Modal title="从书架移除课程？" close={() => !removing && confirm(undefined)} className="lens-remove">
           <div className="modal-content">
             <p>将移除本浏览器中《{deleting.course.name}》的副本和学习记录。电脑里的 .lens 文件会保留。</p>
             <div className="lens-buttons">
-              <button className="outline-btn" onClick={() => confirm(undefined)}>
+              <button className="outline-btn" disabled={removing} onClick={() => confirm(undefined)}>
                 取消
               </button>
               <button
                 className="primary-btn"
+                disabled={removing}
                 onClick={async () => {
+                  remove(true)
                   try {
                     await forget(deleting.key)
                     await load()
                   } catch {
                     alert('移除失败，请重试。')
                   } finally {
+                    remove(false)
                     confirm(undefined)
                   }
                 }}
               >
-                确认移除
+                {removing ? <Spinner>正在移除</Spinner> : '确认移除'}
               </button>
             </div>
           </div>

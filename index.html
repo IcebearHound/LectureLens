@@ -13,7 +13,15 @@
     <title>LectureLens · 课件学习</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div role="status" style="margin: 36vh auto; text-align: center; color: #626b85; font: 15px system-ui">
+        正在打开 LectureLens…
+        <progress
+          aria-label="加载学习界面"
+          style="display: block; margin: 14px auto; accent-color: #6043df"
+        ></progress>
+      </div>
+    </div>
     <noscript>请启用 JavaScript，以使用术语解析与交互推演。</noscript>
     <script type="module" src="/src/entry.tsx"></script>
   </body>

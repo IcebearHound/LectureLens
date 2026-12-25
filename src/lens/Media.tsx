@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { useRoom, type Deck } from '../model'
 import { reader, downloadBlob, imageBlob } from './portable'
-import { linked, serviceFetch } from '../service'
+import { linked } from '../service'
+import { LoaderCircle } from 'lucide-react'
+import { DownloadLink as ServiceDownload } from './Download'
+export { ServiceDownload }
 
 type Props = ComponentProps<'img'> & { src: string }
 export function PageImage(props: Props) {
@@ -94,51 +97,6 @@ function LocalImage({ src, alt, ...rest }: Props) {
   )
 }
 
-export function ServiceDownload({
-  href,
-  download,
-  children,
-  ...props
-}: ComponentProps<'a'> & { href: string; download: string }) {
-  const [busy, wait] = useState(false)
-  const [error, report] = useState('')
-  if (!linked())
-    return (
-      <a {...props} href={href} download={download}>
-        {children}
-      </a>
-    )
-  const save = async () => {
-    if (busy) return
-    report('')
-    wait(true)
-    try {
-      const res = await serviceFetch(href)
-      if (!res.ok) throw Error()
-      downloadBlob(await res.blob(), download)
-    } catch {
-      report('下载失败，请检查本机连接后重试。')
-    } finally {
-      wait(false)
-    }
-  }
-  return (
-    <>
-      <button
-        type="button"
-        disabled={busy}
-        className={props.className}
-        title={props.title}
-        aria-label={props['aria-label']}
-        onClick={save}
-      >
-        {busy ? '正在读取…' : children}
-      </button>
-      {error && <span role="alert">{error}</span>}
-    </>
-  )
-}
-
 export function SourceLink({ deck, children, className, ...props }: ComponentProps<'a'> & { deck: Deck }) {
   const { notice } = useRoom()
   const [busy, wait] = useState(false)
@@ -173,7 +131,7 @@ export function SourceLink({ deck, children, className, ...props }: ComponentPro
       disabled={busy}
       onClick={() => void download()}
     >
-      {busy ? '读取中…' : children}
+      {busy ? <LoaderCircle size={17} className="spin" /> : children}
     </button>
   )
 }

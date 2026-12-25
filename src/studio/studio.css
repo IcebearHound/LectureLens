@@ -1813,7 +1813,21 @@
 .studio-offline > .outline-btn {
   justify-self: start;
 }
+.studio-download {
+  margin-block: 6px;
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.studio-download p {
+  margin: 5px 0 0;
+}
+.studio-download .spinner {
+  vertical-align: middle;
+}
 .studio-download progress {
+  display: block;
+  height: 8px;
   width: 100%;
   accent-color: var(--accent);
 }

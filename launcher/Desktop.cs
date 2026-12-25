@@ -25,7 +25,7 @@ namespace LectureLens
         readonly Label detail = TextLine("", 10, Muted);
         readonly Label feedback = TextLine("", 10, Muted);
         readonly Label address = TextLine("", 9, Muted);
-        readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Height = 6, Visible = false };
+        readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Margin = Padding.Empty, Visible = false };
         readonly Button power = ActionButton("启动服务", true);
         readonly Button course = ActionButton("打开课程", false);
         readonly ToolStripMenuItem summary = new ToolStripMenuItem { Enabled = false };
@@ -140,12 +140,15 @@ namespace LectureLens
         {
             var s = state();
             string status = s.exiting ? "正在退出" : s.operation == "stop" ? "正在停止" :
+                s.operation == "install" ? "正在安装" : s.operation == "update" ? "正在检查或更新" :
+                s.operation == "uninstall" ? "正在卸载" :
                 s.operation == "start" || s.operation == "resume" ? "正在启动" :
                 s.running ? "服务运行中" : !s.installed ? "尚未安装" :
                 s.alive ? "正在停止" : s.paused ? "服务已停止" : "服务待命";
             title.Text = summary.Text = status;
             title.ForeColor = s.running ? Green : Ink;
-            detail.Text = s.busy != "" ? "正在" + s.busy + " · 任务结束后才可停止" :
+            detail.Text = s.operation == "install" ? "安装期间可以在网页中设置 AI 和翻译。" :
+                s.busy != "" ? "正在" + s.busy + " · 任务结束后才可停止" :
                 s.running ? "服务仅供这台电脑使用。" :
                 !s.installed ? "在网页设置中选择安装位置。" :
                 s.paused ? "手动停止后，课程页不会自动唤醒服务。" : "需要处理课程时再启动服务。";
@@ -155,8 +158,10 @@ namespace LectureLens
                     (s.percent > 0 ? " · " + s.percent + "%" : "") :
                 s.notice != "" ? s.notice : "关闭窗口只会收回托盘，不会停止服务。";
             address.Text = s.installed ? s.site + "   ·   版本 " + s.version : "";
-            progress.Visible = !s.exiting && (s.operation == "install" || s.operation == "update" || s.operation == "uninstall");
-            progress.Value = s.percent;
+            bool measured = s.operation != "" && s.percent > 0;
+            progress.Style = measured ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
+            if (measured) progress.Value = s.percent;
+            progress.Visible = !s.exiting && (s.operation != "" || s.busy != "" || (s.alive && !s.running));
             power.Text = trayPower.Text = s.running ? "停止服务" : "启动服务";
             power.Enabled = trayPower.Enabled = CanPower(s);
             course.Enabled = s.running && !s.exiting && s.operation == "";

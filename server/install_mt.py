@@ -236,9 +236,19 @@ def main():
     parser.add_argument("engine", choices=tuple(MODELS), default=DEFAULT, nargs="?")
     args = parser.parse_args()
     model = model_for(args.engine)
-    print(f"准备 {model.label}，首次需要下载 {sum(model.files.values()) / 1024**2:.0f} MiB。", flush=True)
+    total = sum(model.files.values())
+    print(f"准备 {model.label}，首次需要下载 {total / 1024**2:.0f} MiB。", flush=True)
+
+    def progress(done):
+        bar = "#" * (done * 24 // total)
+        print(
+            f"\r[{bar:<24}] {done * 100 // total:3}%  {done / 1024**2:.1f} / {total / 1024**2:.1f} MiB",
+            end="",
+            flush=True,
+        )
+
     try:
-        download(model, lambda n: print(f"\r已下载 {n / 1024**2:.0f} MiB", end="", flush=True), Event())
+        download(model, progress, Event())
     except (ValueError, OSError) as error:
         raise SystemExit(f"\n下载失败：{error}") from error
     print("\n模型文件已就绪。" + model.requirement())

@@ -40,10 +40,10 @@
         <hr />
         <span id="second"><i>2</i>连接 AI</span>
         <hr />
-        <span><i>3</i>翻译</span>
+        <span id="third"><i>3</i>翻译</span>
       </div>
       <article>
-        <section id="loading"><h1>正在打开本机服务…</h1></section>
+        <section id="loading" role="status"><h1>正在打开本机服务…</h1></section>
         <div id="progress" hidden role="status">
           <div><strong id="phase"></strong><b id="percent"></b></div>
           <progress max="100" aria-label="部署进度"></progress>
@@ -102,7 +102,7 @@
             >
           </div>
           <label class="row"
-            ><span><strong>默认推理等级</strong><small>下一步会按模型支持的等级调整。</small></span>
+            ><span><strong>默认推理等级</strong><small>连接时会按模型支持的等级调整。</small></span>
             <select id="effort" aria-label="默认推理等级">
               <option value="low">低 · low</option>
               <option value="medium">中 · medium</option>
@@ -113,12 +113,48 @@
           <div class="actions">
             <button id="skip">暂不连接</button
             ><button id="continue" class="primary">
-              继续连接 <svg><use href="#arrow" /></svg>
+              下一步 <svg><use href="#arrow" /></svg>
             </button>
           </div>
-          <p id="pending" aria-live="polite" hidden>
-            已记下选择，安装完成后将自动继续。<button class="subtle" id="cancel">取消自动继续</button>
-          </p>
+        </section>
+        <section id="translation" hidden>
+          <h1>英文资料怎么读？</h1>
+          <p>可以先选翻译方式，也可以跳过，等打开「全文翻译」时再选。</p>
+          <div class="providers">
+            <label
+              ><input type="radio" name="translation" value="local" checked />
+              <span><b>本机翻译</b><small>用 CPU，原文留在本机</small></span>
+            </label>
+            <label
+              ><input type="radio" name="translation" value="ai" />
+              <span><b>使用 AI</b><small>连接后用所选模型翻译</small></span>
+            </label>
+          </div>
+          <div id="offline">
+            <label class="row">
+              <strong>本机翻译引擎</strong>
+              <select id="engine">
+                <option value="quickmt">QuickMT · 约 413 MB</option>
+                <option value="hy-mt3-1.8b">Hy-MT3-1.8B · 约 1.35 GB</option>
+                <option value="hy-mt3-7b">Hy-MT3-7B · 约 5.15 GB</option>
+              </select>
+            </label>
+            <label><input type="checkbox" id="models" /> 安装后打开模型下载面板</label>
+            <small>只记录偏好，点「下载模型」后才会下载模型和运行组件。</small>
+          </div>
+          <p id="charge" hidden>安装后再确认 AI 连接。开始翻译时，选中的文字会发送给该服务，可能产生费用。</p>
+          <div class="actions">
+            <button id="previous">上一步</button>
+            <button id="later">暂时跳过</button>
+            <button id="finish" class="primary">
+              保存并完成 <svg><use href="#check" /></svg>
+            </button>
+          </div>
+        </section>
+        <section id="pending" hidden>
+          <h1>正在下载并安装本机服务</h1>
+          <p>已记下你的选择。安装完成后会自动继续，请保持此页打开。</p>
+          <button id="cancel">返回修改设置</button>
         </section>
         <section id="manage" hidden>
           <div class="headline">

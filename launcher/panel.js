@@ -13,50 +13,77 @@ let screen = 'loading',
   timer,
   displayedDrives
 let wizard = false,
+  connectAI = false,
   done = false,
   first = true,
   request = 0
 function show(name) {
+  if (name === screen) return
   screen = name
   document.querySelectorAll('article section').forEach((el) => (el.hidden = el.id !== name))
-  id('steps').hidden = !['ai', 'install'].includes(name)
-  id('first').className = name === 'install' ? 'current' : 'complete'
-  id('second').className = name === 'ai' ? 'current' : ''
+  const step = ['install', 'ai', 'translation', 'pending'].indexOf(name)
+  id('steps').hidden = step < 0
+  for (const [index, el] of [...id('steps').querySelectorAll('span')].entries()) {
+    el.className = index === step ? 'current' : index < step ? 'complete' : ''
+    el.querySelector('i').textContent = index < step ? '✓' : index + 1
+    if (index === step) el.setAttribute('aria-current', 'step')
+    else el.removeAttribute('aria-current')
+  }
+  if (step > 0) {
+    const heading = id(name).querySelector('h1')
+    heading.tabIndex = -1
+    heading.focus({ preventScroll: true })
+  }
 }
 function say(name, text) {
-  id(name).textContent = text || ''
+  if (id(name).textContent !== (text || '')) id(name).textContent = text || ''
   id(name).hidden = !text
 }
 function busy(state) {
   const phase = state.operation
-  const downloading = ['install', 'uninstall', 'update'].includes(phase)
-  id('progress').hidden = !phase
-  if (phase) {
-    say('phase', state.label || '正在准备…')
-    say('percent', downloading && state.percent ? state.percent + '%' : '')
-    if (state.percent) progress.value = state.percent
+  const stopping = state.alive && !state.running && !phase
+  id('progress').hidden = !(phase || stopping)
+  if (phase || stopping) {
+    const label = stopping ? '正在停止本机服务' : state.label || '正在准备…'
+    const percent = phase && state.percent
+    say('phase', label)
+    say('percent', percent ? percent + '%' : '')
+    progress.setAttribute('aria-label', label)
+    if (percent) progress.value = percent
     else progress.removeAttribute('value')
   }
   for (const el of document.querySelectorAll(
     '#manage button, #manage input, #manage select, #install button',
   ))
-    el.disabled = !!phase
+    el.disabled = !!phase || !!stopping
 }
-function destination() {
-  const provider = providers.find((el) => el.checked).value
-  return '?setup=ai&new&provider=' + provider + '&effort=' + id('effort').value
+function translation(connect) {
+  connectAI = connect
+  show('translation')
+}
+function finish(skip) {
+  const query = new URLSearchParams()
+  if (connectAI || !skip) query.set('setup', 'ready')
+  if (connectAI) {
+    query.set('provider', providers.find((el) => el.checked).value)
+    query.set('effort', id('effort').value)
+  }
+  if (!skip) {
+    const ai = document.querySelector('input[name=translation]:checked').value === 'ai'
+    query.set('translation', ai ? 'ai' : id('engine').value)
+    if (!ai && id('models').checked) query.set('models', 'show')
+  }
+  redirect = query.toString() ? '?new&' + query : '?new'
+  if (current.operation || !current.installed) show('pending')
+  else enter(redirect)
 }
 function visit(state, query) {
   if (state.site !== 'http://127.0.0.1:' + (Number(location.port) + 2)) throw Error('本机地址无效。')
   done = true
+  show('loading')
+  id('progress').hidden = true
+  say('notice', '')
   location.replace(state.site + '/' + query)
-}
-function queue(key) {
-  redirect = key
-  id('pending').hidden = !key
-  if (current.operation || !current.installed) return
-  if (current.running) visit(current, key === 'skip' ? '?setup=translation&new' : destination())
-  else void send('start')
 }
 function render(s) {
   current = s
@@ -78,7 +105,6 @@ function render(s) {
   busy(s)
   if (s.error) {
     redirect = undefined
-    id('pending').hidden = true
     if (!s.installed) wizard = false
   }
   if (s.operation === 'install' && s.home) wizard = true
@@ -92,13 +118,14 @@ function render(s) {
       return
     }
   }
-  if (s.running && !s.operation && redirect !== undefined && !s.error)
-    return visit(
-      s,
-      redirect === 'skip' ? '?setup=translation&new' : redirect === 'next' ? destination() : redirect,
-    )
+  if (s.installed && !s.operation && redirect !== undefined && !s.error) {
+    if (s.running) return visit(s, redirect)
+    if (!waiting && !s.alive) void send('start')
+    return
+  }
   if (wizard && s.home && (s.installed || s.operation === 'install')) {
-    show('ai')
+    if (screen === 'pending' && s.error) show('translation')
+    else if (!['translation', 'pending'].includes(screen)) show('ai')
     return
   }
   if (s.installed || (s.operation === 'uninstall' && screen === 'manage')) {
@@ -113,8 +140,7 @@ function render(s) {
     )
     say('power', s.running ? '停止服务' : '启动服务')
     say('busy', s.busy ? '正在' + s.busy + '，任务完成后才能停止或更新。' : '')
-    id('power').disabled = !!s.operation || !!s.busy
-    for (const action of ['update', 'remove', 'close']) id(action).disabled = !!s.operation || !!s.busy
+    if (s.busy) for (const action of ['power', 'update', 'remove', 'close']) id(action).disabled = true
     id('startup').checked = s.startup
     if (document.activeElement !== id('idle')) id('idle').value = String(s.idle)
     return
@@ -143,7 +169,10 @@ async function poll() {
     const s = await res.json()
     if (request === epoch) render(s)
   } catch {
-    if (request === epoch) say('error', '无法连接启动器。请检查它是否已退出，然后重新打开。')
+    if (request === epoch) {
+      busy({ operation: 'retry', label: '正在重新连接启动器…' })
+      say('error', '无法连接启动器。正在重试，请检查启动器是否已退出。')
+    }
   } finally {
     if (!done && request === epoch) timer = setTimeout(poll, current?.operation ? 450 : 2000)
   }
@@ -154,6 +183,7 @@ async function send(action, values = {}) {
   ++request
   clearTimeout(timer)
   say('error', '')
+  busy({ operation: action, label: action === 'start' ? '正在启动本机服务' : '正在提交请求…' })
   try {
     const res = await fetch('/control', {
       method: 'POST',
@@ -166,7 +196,8 @@ async function send(action, values = {}) {
     render(state)
   } catch (e) {
     redirect = undefined
-    id('pending').hidden = true
+    if (screen === 'pending') show('translation')
+    id('progress').hidden = true
     say('error', e.message || '未能连接启动器。')
   } finally {
     waiting = false
@@ -188,11 +219,19 @@ function enter(path) {
 id('browse').onclick = () => choose('folder')
 id('local').onclick = () => choose('local')
 id('reuse').onclick = () => choose('reuse')
-id('skip').onclick = () => queue('skip')
-id('continue').onclick = () => queue('next')
+id('skip').onclick = () => translation(false)
+id('continue').onclick = () => translation(true)
+id('previous').onclick = () => show('ai')
+for (const option of document.querySelectorAll('input[name=translation]'))
+  option.onchange = () => {
+    id('offline').hidden = option.value !== 'local'
+    id('charge').hidden = option.value !== 'ai'
+  }
+id('later').onclick = () => finish(true)
+id('finish').onclick = () => finish(false)
 id('cancel').onclick = () => {
   redirect = undefined
-  id('pending').hidden = true
+  show('translation')
 }
 id('open').onclick = () => enter('')
 id('options').onclick = () => enter('?setup=ai')

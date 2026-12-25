@@ -208,7 +208,7 @@ export function NoteEditor({ place, title }: { place: Place; title: string }) {
       )}
       <small>
         {draft && !text ? (
-          '正在保存…'
+          <Spinner>正在保存…</Spinner>
         ) : (
           <>
             <Check size={14} /> {draft ? '已记入本页笔记' : '自动保存到本机'}

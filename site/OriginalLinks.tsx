@@ -1,3 +1,4 @@
+import { DownloadLink } from '../src/lens/Download'
 import { Download, ExternalLink } from 'lucide-react'
 import { hosted } from '../src/service'
 import type { Item } from './catalog'
@@ -19,7 +20,7 @@ export function OriginalLinks({ current: { chapter, guide } }: { current: Item }
         <ExternalLink size={15} aria-hidden="true" />
         原稿对照 <span>第 {range} 页</span>
       </a>
-      <a
+      <DownloadLink
         className="link-quiet"
         href={sourceBase + encodeURIComponent(original.file)}
         download={original.file}
@@ -27,7 +28,7 @@ export function OriginalLinks({ current: { chapter, guide } }: { current: Item }
       >
         <Download size={15} aria-hidden="true" />
         {isPpt ? '原始 PPTX' : '原始 PDF'}
-      </a>
+      </DownloadLink>
     </nav>
   )
 }

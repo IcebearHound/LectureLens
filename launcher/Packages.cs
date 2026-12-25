@@ -93,6 +93,7 @@ namespace LectureLens
         void Fetch(string source, Package package, string path, string label, int start, int end)
         {
             package.Validate();
+            progress(start, label);
             if (Verified(path, package)) { progress(end, label); return; }
             string part = path + "." + Guid.NewGuid().ToString("N") + ".part";
             try {
@@ -107,7 +108,8 @@ namespace LectureLens
                         if (received > package.size) throw new InvalidDataException("下载超过预期长度。");
                         output.Write(buffer, 0, read);
                         verifier.TransformBlock(buffer, 0, read, null, 0);
-                        progress(start + (int)((end - start) * received / package.size), label);
+                        progress(start + (int)((end - start) * received / package.size),
+                            String.Format("{0} · {1:F1} / {2:F1} MB", label, received / 1000000.0, package.size / 1000000.0));
                     }
                     verifier.TransformFinalBlock(new byte[0], 0, 0);
                     if (received != package.size || Hex(verifier.Hash) != package.sha256)
@@ -148,6 +150,7 @@ namespace LectureLens
             string version = "?v=" + info.version;
             string bundle = Path.Combine(directory, "app.zip");
             Fetch(Origin + "LectureLens-Backend.zip" + version, info.backend, bundle, "下载学习平台", 3, 11);
+            progress(11, "解压学习平台");
             Unpack(bundle, directory, "LectureLens/");
             File.Delete(bundle);
             string recipe = Path.Combine(directory, "LectureLens", "server", "runtime.lock.json");
@@ -156,6 +159,7 @@ namespace LectureLens
                 throw new InvalidDataException("未识别的 Python 版本，请更新启动器。");
             string interpreter = Path.Combine(packages, Path.GetFileName(py.url));
             Fetch(py.url, py, interpreter, "准备独立 Python 运行环境", 11, 21);
+            progress(21, "解压独立 Python 运行环境");
             string runtime = Path.Combine(directory, "python");
             Unpack(interpreter, runtime, "");
             File.WriteAllText(Path.Combine(runtime, "python314._pth"),

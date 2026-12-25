@@ -715,6 +715,14 @@
   height: 100%;
   background: white;
 }
+.region-paper > .spinner,
+.image-inner > .spinner {
+  position: absolute;
+  inset: 0;
+  justify-content: center;
+  color: var(--accent-ink);
+  pointer-events: none;
+}
 .image-error {
   position: absolute;
   inset: 0;

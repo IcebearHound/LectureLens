@@ -162,7 +162,7 @@ function Preview({
       subtitle={deck.title}
       actions={
         <button className="primary-btn" type="button" disabled={busy || data.stale} onClick={commit}>
-          <Check size={15} />
+          {busy ? <Spinner /> : <Check size={15} />}
           {data.published ? '打开精讲' : '加入课程'}
         </button>
       }

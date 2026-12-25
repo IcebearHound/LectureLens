@@ -55,7 +55,7 @@ import {
   type Answer,
 } from './model'
 import { StudioLesson, NearbyLessons, ParallelView, Prose } from './studio/Reader'
-import { Marked, Modal, Toggle } from './common'
+import { Marked, Modal, Spinner, Toggle } from './common'
 import { OutlineMarks, OutlineRow, outlineMarkKey } from './OutlineMarks'
 import { useSelectionTools } from './SelectionTools'
 import { modelLabel } from './studio/Connection'
@@ -620,6 +620,7 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
                 onError={() => (step ? showOriginal(true) : set(true))}
               />
             )}
+            {!bad && ready !== path && <Spinner>正在加载原页…</Spinner>}
             {!bad && ready === path && (
               <SlideHits did={deck.id} page={page} step={step} current={term?.name} choose={selectTerm} />
             )}

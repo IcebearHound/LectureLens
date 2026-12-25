@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../model'
+import { Spinner } from '../common'
 import { preferences } from '../preferences'
 import { fileSize } from '../lens/portable'
 import { Download, RefreshCw } from 'lucide-react'
@@ -25,6 +26,75 @@ const active = (model: Model) => model.state === 'downloading' || model.state ==
 const size = (bytes: number) =>
   bytes >= 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + ' GiB' : fileSize(bytes)
 
+function useModels(background = false) {
+  const [models, update] = useState<Model[]>([])
+  const [error, report] = useState('')
+  const [busy, wait] = useState(false)
+  const transfer = models.find(active)
+  const downloading = !!transfer
+  useEffect(() => {
+    if (busy || error) return
+    let live = true
+    let timer = 0
+    async function poll() {
+      try {
+        const entries = await api<Model[]>(route + (background || downloading ? '?poll' : ''))
+        if (!live) return
+        update(entries)
+        if (downloading && entries.some(active)) timer = window.setTimeout(poll, 800)
+      } catch (e) {
+        if (live) report(errorText(e))
+      }
+    }
+    if (downloading) timer = window.setTimeout(poll, 800)
+    else if (!models.length) void poll()
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [background, downloading, busy, error, models.length])
+  async function change(action?: 'download' | 'cancel', id?: string) {
+    wait(true)
+    report('')
+    try {
+      update(await api<Model[]>(route, action ? { engine: id, action } : undefined))
+    } catch (e) {
+      report(errorText(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return { models, transfer, busy, change, error }
+}
+
+export function ModelProgress({ transfer }: { transfer: Model }) {
+  return (
+    <div className="studio-download">
+      <progress value={transfer.done || undefined} max={transfer.bytes} aria-label="模型下载进度" />
+      <p role="status">
+        <Spinner>
+          {transfer.state === 'cancelling'
+            ? '正在取消'
+            : transfer.done >= transfer.bytes
+              ? '正在校验模型'
+              : transfer.runtimeBytes && transfer.done <= transfer.runtimeBytes
+                ? '正在准备运行组件'
+                : '正在下载模型'}
+        </Spinner>
+        {' · '}
+        {transfer.label} · {Math.floor((transfer.done * 100) / transfer.bytes)}% ·{' '}
+        {transfer.done ? size(transfer.done) : '0 B'} / {size(transfer.bytes)}
+      </p>
+    </div>
+  )
+}
+
+// Importing a new course can overlap a model download started in setup.
+export function BackgroundDownload() {
+  const { transfer, error } = useModels(true)
+  return transfer && !error ? <ModelProgress transfer={transfer} /> : null
+}
+
 export function OfflineModels({
   engine,
   choose,
@@ -34,42 +104,9 @@ export function OfflineModels({
   choose: (id: string) => void
   availability: (value: boolean) => void
 }) {
-  const [models, update] = useState<Model[]>([])
-  const [error, report] = useState('')
-  const [busy, wait] = useState(false)
+  const { models, transfer, busy, change, error } = useModels()
   const model = models.find((m) => m.id === engine)
-  const downloading = models.some(active)
   useEffect(() => availability(!!model?.ready), [engine, model?.ready, availability])
-  useEffect(() => {
-    let live = true
-    let timer = 0
-    async function poll() {
-      try {
-        const entries = await api<Model[]>(route + (timer ? '?poll' : ''))
-        if (!live) return
-        update(entries)
-        if (entries.some(active)) timer = window.setTimeout(poll, 800)
-      } catch (e) {
-        if (live) report(errorText(e))
-      }
-    }
-    void poll()
-    return () => {
-      live = false
-      clearTimeout(timer)
-    }
-  }, [downloading])
-  async function change(action?: 'download' | 'cancel') {
-    wait(true)
-    report('')
-    try {
-      update(await api<Model[]>(route, action ? { engine, action } : undefined))
-    } catch (e) {
-      report(errorText(e))
-    } finally {
-      wait(false)
-    }
-  }
   return (
     <div className="studio-offline">
       <label>
@@ -89,32 +126,30 @@ export function OfflineModels({
               </option>
             ))
           ) : (
-            <option value={engine}>正在读取引擎…</option>
+            <option value={engine}>{error ? '读取失败' : '正在读取引擎…'}</option>
           )}
         </select>
+        {((!models.length && !error) || busy) && <Spinner />}
       </label>
+      {transfer && !error && (
+        <>
+          <ModelProgress transfer={transfer} />
+          <button
+            className="link-quiet"
+            disabled={busy || transfer.state === 'cancelling'}
+            onClick={() => void change('cancel', transfer.id)}
+          >
+            取消下载
+          </button>
+        </>
+      )}
       {model && (
         <>
           <p className="subtle">
             {model.detail} · 模型文件 {size(model.bytes - (model.runtimeBytes || 0))}
             {!!model.runtimeBytes && '，另需运行组件 ' + size(model.runtimeBytes)}
           </p>
-          {active(model) ? (
-            <div className="studio-download">
-              <progress value={model.done} max={model.bytes} aria-label="模型下载进度" />
-              <p role="status">
-                {model.state === 'cancelling' ? '正在取消' : '正在下载'} ·{' '}
-                {model.done ? size(model.done) : '0 B'} / {size(model.bytes)}
-              </p>
-              <button
-                className="link-quiet"
-                disabled={busy || model.state === 'cancelling'}
-                onClick={() => void change('cancel')}
-              >
-                取消下载
-              </button>
-            </div>
-          ) : model.state === 'downloaded' ? (
+          {active(model) ? null : model.state === 'downloaded' ? (
             <div className="spread">
               <span role="status">
                 {model.ready ? '模型已就绪 · 课程内容留在本机' : '权重已下载 · 还需安装运行依赖'}
@@ -128,17 +163,14 @@ export function OfflineModels({
           ) : (
             <button
               className="outline-btn"
-              disabled={busy || downloading}
-              onClick={() => void change('download')}
+              disabled={busy || !!transfer}
+              onClick={() => void change('download', engine)}
             >
               <Download size={16} /> {model.state === 'failed' ? '重试下载' : '下载模型'}
             </button>
           )}
           {model.requirement && <p className="subtle">{model.requirement}</p>}
           {model.message && <p role={model.state === 'failed' ? 'alert' : 'status'}>{model.message}</p>}
-          {downloading && !active(model) && (
-            <p className="subtle">另一个模型正在下载。可以切回该引擎查看进度或取消。</p>
-          )}
         </>
       )}
       {error && (

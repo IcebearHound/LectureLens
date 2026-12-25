@@ -1,4 +1,5 @@
 import { ServiceDownload } from './lens/Media'
+import { BackgroundDownload } from './studio/OfflineModels'
 import { ImportProgress } from './ImportProgress'
 import { jobPercent } from './importTotals'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
@@ -165,6 +166,7 @@ export function CourseManager({ lib, course, refresh, switchCourse, open, notice
             新建课程
           </button>
         </div>
+        {busy && <Spinner>正在更新课程…</Spinner>}
         {form && (
           <form onSubmit={submit} className="inline-form">
             <h3>
@@ -686,6 +688,7 @@ export function ImportDialog({
           void drop(e.dataTransfer)
         }}
       >
+        {!course && <BackgroundDownload />}
         {!busy && <ImportProgress jobs={records} />}
         <div className="spread form-label">
           <label>导入到</label>

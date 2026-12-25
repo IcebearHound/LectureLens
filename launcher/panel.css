@@ -269,7 +269,6 @@ footer {
 #progress,
 #error,
 #notice,
-#pending,
 #busy {
   background: #f1efff;
   border-radius: 12px;
@@ -283,6 +282,8 @@ footer {
   justify-content: space-between;
 }
 progress {
+  display: block;
+  margin: 10px 0;
   width: 100%;
   height: 8px;
   accent-color: var(--accent);
@@ -290,11 +291,11 @@ progress {
   border-radius: 5px;
   overflow: hidden;
 }
-progress::-webkit-progress-value {
+progress[value]::-webkit-progress-value {
   background: var(--accent);
   border-radius: 5px;
 }
-progress::-webkit-progress-bar {
+progress[value]::-webkit-progress-bar {
   background: #d9d5f8;
 }
 #percent {
@@ -310,13 +311,49 @@ progress::-webkit-progress-bar {
   color: #107256;
   background: #eafaf3;
 }
-#pending {
-  margin: 24px 0 0;
+#loading h1,
+#busy,
+#phase {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-#pending button {
-  display: inline;
-  padding: 3px 6px;
-  background: transparent;
+#loading h1::before,
+#busy::before,
+#phase::before {
+  content: '';
+  width: 1em;
+  height: 1em;
+  flex: none;
+  border: 2px solid #d4cdfc;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: rotate 0.9s linear infinite;
+}
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading h1::before,
+  #busy::before,
+  #phase::before {
+    animation: none;
+  }
+}
+#translation .providers {
+  grid-template-columns: repeat(2, 1fr);
+}
+#previous {
+  margin-right: auto;
+}
+#offline {
+  margin-bottom: 28px;
+  font-size: 14px;
+}
+#offline select {
+  max-width: 100%;
 }
 .providers {
   grid-template-columns: repeat(3, 1fr);
@@ -431,7 +468,8 @@ dialog label {
   main {
     margin-top: 24px;
   }
-  .providers {
+  .providers,
+  #translation .providers {
     grid-template-columns: 1fr;
     gap: 8px;
   }

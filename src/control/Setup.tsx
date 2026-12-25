@@ -11,15 +11,50 @@ import './setup.css'
 
 export function setupRequest() {
   const q = new URLSearchParams(location.search)
-  const provider = q.get('provider')
+  const raw = q.get('provider')
+  const provider: Engine | undefined = raw === 'api' || raw === 'mcp' || raw === 'codex' ? raw : undefined
   const effort = q.get('effort')
+  const step = q.get('setup')
+  const ready = step === 'ready' && q.has('new')
+  const translation = ready ? q.get('translation') : null
+  const engine =
+    translation && ['quickmt', 'hy-mt3-1.8b', 'hy-mt3-7b'].includes(translation) ? translation : undefined
+  const showModels = !!engine && q.get('models') === 'show'
+  // Older launchers and the settings panel still start the full wizard.
+  let setup = step === 'ai' || step === 'translation' ? step : null
+  if (ready && (provider || translation === 'ai')) setup = 'confirm'
+  else if (showModels) setup = 'models'
   return {
-    setup: q.get('setup'),
+    setup,
     newCourse: q.has('new'),
-    provider:
-      provider === 'api' || provider === 'mcp' || provider === 'codex' ? (provider as Engine) : undefined,
+    engine,
+    translateWithAI: translation === 'ai',
+    showModels,
+    provider,
     effort: effort && ['low', 'medium', 'high', 'xhigh'].includes(effort) ? effort : undefined,
   }
+}
+
+function ModelDownload({ initial, finish }: { initial: string; finish: () => void }) {
+  const [engine, choose] = useState(initial)
+  const [ready, availability] = useState(false)
+  return (
+    <Modal title="下载本机翻译模型" className="setup-window" close={finish}>
+      <div className="modal-content">
+        <OfflineModels engine={engine} choose={choose} availability={availability} />
+        {!ready && (
+          <p className="setup-hint">
+            可以先导入资料。下载会在后台继续，进度可在「本机服务 → 本机翻译」查看。
+          </p>
+        )}
+      </div>
+      <footer>
+        <button className="primary-btn" onClick={finish}>
+          导入资料 <ArrowRight size={16} />
+        </button>
+      </footer>
+    </Modal>
+  )
 }
 
 function fresh(config: ModelConfig, provider: Engine = 'codex'): ModelConfig {
@@ -183,11 +218,16 @@ export function Setup({
   finish: () => void
   close: () => void
 }) {
-  const [translation, next] = useState(request.setup === 'translation')
+  const installed = request.setup === 'confirm'
+  const [translation, next] = useState(request.setup === 'translation' || request.setup === 'models')
   const [value, edit] = useState(() => firstModel(config, request))
   const [error, report] = useState('')
   const [saved, status] = useState('')
   const [form, reset] = useState(0)
+  function proceed() {
+    if (!installed || request.showModels) next(true)
+    else finish()
+  }
   function commit(more: boolean) {
     try {
       validateConnection(value)
@@ -201,18 +241,28 @@ export function Setup({
         report('')
       } else {
         apply(choice)
-        next(true)
+        if (request.translateWithAI) saveTranslation(choice)
+        proceed()
       }
     } catch (e) {
       report(errorText(e))
     }
   }
+  if (translation && request.showModels && request.engine)
+    return <ModelDownload initial={request.engine} finish={finish} />
   if (translation)
     return <TranslationSetup config={config} back={() => next(false)} skip={finish} finish={finish} />
   return (
-    <Modal title="精讲和答疑，用哪个 AI？" className="setup-window" close={close}>
+    <Modal
+      title={installed ? '确认 AI 连接' : '精讲和答疑，用哪个 AI？'}
+      className="setup-window"
+      close={installed ? proceed : close}
+    >
       <div className="modal-content">
-        <Steps />
+        {!installed && <Steps />}
+        {request.translateWithAI && (
+          <p className="setup-charge">此连接也将用于翻译。开始翻译时会发送选中的文字，可能产生费用。</p>
+        )}
         <p className="setup-intro">只读课件可以跳过。密钥只留在当前标签页，刷新后需要重新连接。</p>
         <Connection
           key={form}
@@ -239,7 +289,13 @@ export function Setup({
             再连一个
           </button>
         )}
-        <button className="outline-btn" onClick={() => next(true)}>
+        <button
+          className="outline-btn"
+          onClick={() => {
+            if (config.enabled && request.translateWithAI) saveTranslation(config)
+            proceed()
+          }}
+        >
           {config.enabled ? '沿用当前设置' : '暂不连接'}
         </button>
         <button className="primary-btn" disabled={!value.enabled} onClick={() => commit(false)}>

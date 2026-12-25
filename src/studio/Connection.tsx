@@ -344,6 +344,7 @@ export function Connection({ value, change, onCodex }: Props) {
                   onClick={apiModels}
                   disabled={!value.url.trim() || !!busy}
                 >
+                  {busy === 'api' && <LoaderCircle size={15} className="spin" />}
                   {busy === 'api' ? '读取中…' : '读取模型列表'}
                 </button>
                 {models.length > 0 && (

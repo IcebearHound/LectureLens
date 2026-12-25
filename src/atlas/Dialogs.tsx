@@ -139,7 +139,7 @@ export function Correct({ data, d, p, close }: DialogProps) {
             取消
           </button>
           <button className="primary-btn" disabled={busy || !Object.values(value).some((s) => s?.trim())}>
-            <Check size={16} />
+            {busy ? <Spinner /> : <Check size={16} />}
             保存校正
           </button>
         </div>
@@ -316,7 +316,7 @@ export function Inspect({ data, d, p, close }: DialogProps) {
                 返回选页
               </button>
               <button className="primary-btn" disabled={busy || !commit.length} onClick={() => void save()}>
-                采用并标为已确认 · {commit.length} 页
+                {busy && <Spinner />}采用并标为已确认 · {commit.length} 页
               </button>
             </div>
           </>

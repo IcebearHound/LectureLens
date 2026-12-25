@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react'
-import { Modal } from '../common'
+import { Modal, Spinner } from '../common'
 import { PageImage } from '../lens/Media'
 import { imgUrl } from '../model'
 import type { TaskPreview } from './types'
@@ -117,7 +117,7 @@ export function FigureReview({
         <footer className="spread figure-bar">
           <small>{changed ? '已选 ' + count + ' 张 · 还没发送' : '点缩略图查看原页'}</small>
           <button className="primary-btn" disabled={busy || !changed} onClick={() => apply(edits)}>
-            {busy ? '正在更新…' : '更新附图预览'}
+            {busy ? <Spinner>正在更新…</Spinner> : '更新附图预览'}
           </button>
         </footer>
       )}

@@ -2,7 +2,7 @@ import { ModelSwitch } from './studio/Connection'
 import { PageImage } from './lens/Media'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { BookOpen, RotateCcw, ScanText, Sparkles } from 'lucide-react'
-import { Modal } from './common'
+import { Modal, Spinner } from './common'
 import { type Region, imgUrl, refLabel, useRoom } from './model'
 
 type Point = [number, number]
@@ -182,6 +182,7 @@ export function RegionDialog({
               onError={() => showError(true)}
             />
           )}
+          {!ready && !error && <Spinner>正在加载原稿…</Spinner>}
           {box && (
             <div
               className="region-rectangle"
@@ -228,11 +229,13 @@ export function RegionDialog({
         <ModelSwitch disabled={!!pending} />
         <div className="region-submit spread">
           <small>
-            {pending
-              ? '请等当前问题回答完毕。'
-              : vision
-                ? '模型仅收到选区图片和问题，不附原文或历史。'
-                : '在本机提取文字和术语，不调用 AI。'}
+            {pending ? (
+              <Spinner>正在回答当前问题…</Spinner>
+            ) : vision ? (
+              '模型仅收到选区图片和问题，不附原文或历史。'
+            ) : (
+              '在本机提取文字和术语，不调用 AI。'
+            )}
           </small>
           <div className="row">
             <button

@@ -223,8 +223,22 @@
 .lens-public-heading h2 {
   margin-bottom: 0;
 }
+.lens-reopen[aria-busy='true'] {
+  opacity: 1;
+}
 .lens-public-status {
-  margin-top: 15px;
+  margin-top: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--accent-ink);
+}
+.lens-public-status progress {
+  width: 100%;
+  accent-color: var(--accent);
 }
 .lens-item {
   display: flex;

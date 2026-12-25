@@ -54,7 +54,7 @@ import {
 } from './model'
 import { StudioDialog, useStudio } from './studio/Studio'
 import { withReasoning } from './studio/reasoning'
-import { clearConnections, remember } from './studio/profiles'
+import { clearConnections, remember, saveTranslation } from './studio/profiles'
 import { live, lessonTerm, type Topic } from './studio/types'
 import { Blank, Brand, Spinner } from './common'
 import type { CourseExercise } from './practice/courseExamples'
@@ -177,7 +177,7 @@ export default function App() {
   const [modal, setModal] = useState<DialogName>(() => {
     if (reader) return ''
     if (new URLSearchParams(location.search).has('backend')) return 'backend'
-    if (startup.setup === 'ai' || startup.setup === 'translation') return 'setup'
+    if (startup.setup) return 'setup'
     if (startup.newCourse) return 'new'
     if (firstVisit(preferences.get('ll:course') || '')) return 'tour'
     return ''
@@ -185,7 +185,12 @@ export default function App() {
   useEffect(() => {
     if (reader || (!startup.setup && !startup.newCourse)) return
     const url = new URL(location.href)
-    for (const key of ['setup', 'new', 'provider', 'effort']) url.searchParams.delete(key)
+    if (startup.engine) {
+      preferences.set('ll:cpu-engine', startup.engine)
+      saveTranslation()
+    }
+    for (const key of ['setup', 'new', 'provider', 'effort', 'translation', 'models'])
+      url.searchParams.delete(key)
     history.replaceState(null, '', url)
   }, [startup])
   useEffect(() => {
@@ -492,6 +497,7 @@ export default function App() {
     }
   }
   const open = (dialog: DialogName, editTerm?: Term) => {
+    if (dialog === 'setup') resetRequest(setupRequest())
     setEdit(editTerm)
     setExercise(undefined)
     if (
@@ -799,7 +805,13 @@ export default function App() {
             />
           )}
           {(modal === 'regex' || modal === 'll' || modal === 'lr' || modal === 'block') && (
-            <Suspense fallback={<div className="toast">打开本地推演…</div>}>
+            <Suspense
+              fallback={
+                <div className="toast">
+                  <Spinner>打开本地推演…</Spinner>
+                </div>
+              }
+            >
               <Workshop
                 key={modal}
                 kind={modal}

@@ -1,3 +1,4 @@
+import { DownloadLink } from '../lens/Download'
 import { useEffect, useState } from 'react'
 import {
   Activity,
@@ -45,7 +46,7 @@ import { downloadKit, linked, localPanel, probeLauncher, serviceAddress, unlink 
 import { Connection, modelLabel, validateConnection } from '../studio/Connection'
 import { JobLine } from '../studio/Studio'
 import { live, type JobInfo } from '../studio/types'
-import { OfflineModels, defaultOfflineEngine, type Model } from '../studio/OfflineModels'
+import { ModelProgress, OfflineModels, defaultOfflineEngine, type Model } from '../studio/OfflineModels'
 import { preferences } from '../preferences'
 import { PairForm } from './Connect'
 import './control.css'
@@ -200,7 +201,8 @@ function Access({ info, refresh, unsaved }: { info: Overview; refresh: () => voi
   const [pin, show] = useState<{ code: string; until: number }>()
   const [time, tick] = useState(Date.now)
   const [copied, set] = useState(false)
-  const [busy, wait] = useState(false)
+  const [action, wait] = useState('')
+  const busy = !!action
   const [alert, report] = useState('')
   useEffect(() => {
     if (!pin) return
@@ -209,7 +211,7 @@ function Access({ info, refresh, unsaved }: { info: Overview; refresh: () => voi
   }, [pin])
   const ttl = pin ? Math.max(0, Math.ceil((pin.until - time) / 1000)) : 0
   const change = async (action: 'issue' | 'revoke') => {
-    wait(true)
+    wait(action)
     report('')
     set(false)
     try {
@@ -220,7 +222,7 @@ function Access({ info, refresh, unsaved }: { info: Overview; refresh: () => voi
     } catch (e) {
       report(errorText(e))
     } finally {
-      wait(false)
+      wait('')
     }
   }
   return (
@@ -242,12 +244,12 @@ function Access({ info, refresh, unsaved }: { info: Overview; refresh: () => voi
             className="outline-btn"
             disabled={busy || unsaved}
             onClick={async () => {
-              wait(true)
+              wait('unlink')
               await unlink()
               location.replace(location.pathname)
             }}
           >
-            <Unplug size={16} />
+            {busy ? <Spinner /> : <Unplug size={16} />}
             断开并返回公开课
           </button>
           {unsaved && <span>请先重试保存学习记录。</span>}
@@ -289,7 +291,7 @@ function Access({ info, refresh, unsaved }: { info: Overview; refresh: () => voi
               </div>
             )}
             <button className="primary-btn" disabled={busy} onClick={() => void change('issue')}>
-              <KeyRound size={16} />
+              {action === 'issue' ? <Spinner /> : <KeyRound size={16} />}
               {info.pending ? '重新生成' : '生成连接码'}
             </button>
           </div>
@@ -304,7 +306,7 @@ function Access({ info, refresh, unsaved }: { info: Overview; refresh: () => voi
               disabled={busy || (!info.clients && !info.pending)}
               onClick={() => void change('revoke')}
             >
-              撤销全部授权
+              {action === 'revoke' && <Spinner />}撤销全部授权
             </button>
           </div>
         </>
@@ -339,11 +341,14 @@ export default function Control({
   const manager = localPanel(lib?.launcher)
   const [sleeping, sleep] = useState(false)
   const [epoch, reload] = useState(0)
+  const [checking, checkingNow] = useState(false)
   const active = lib?.courses.filter((c) => !c.archived) || []
   const jobs = info?.jobs || []
   const running = jobs.filter(live)
   const importing = lib?.jobs.filter(isBusy) || []
-  const fast = section === 'access' || !!running.length || !!importing.length || section === 'offline'
+  const transfer = info?.engines.find((m) => m.state === 'downloading' || m.state === 'cancelling')
+  const fast =
+    !!transfer || section === 'access' || !!running.length || !!importing.length || section === 'offline'
   useEffect(() => {
     let current = true,
       timer = 0
@@ -365,6 +370,8 @@ export default function Control({
         }
       } catch (e) {
         if (current) report(errorText(e))
+      } finally {
+        if (current) checkingNow(false)
       }
       if (current) timer = window.setTimeout(get, fast ? 2200 : 10000)
     }
@@ -374,7 +381,10 @@ export default function Control({
       clearTimeout(timer)
     }
   }, [epoch, fast, manager])
-  const check = () => reload((x) => x + 1)
+  const check = () => {
+    checkingNow(true)
+    reload((x) => x + 1)
+  }
   const stop = async (j: JobInfo) => {
     try {
       await api('course/' + j.course + '/studio/stop', { id: j.id })
@@ -404,13 +414,14 @@ export default function Control({
         <button
           title="刷新状态"
           aria-label="刷新状态"
+          disabled={checking}
           className="icon-btn"
           onClick={() => {
             check()
             void refresh()
           }}
         >
-          <RefreshCw size={17} />
+          <RefreshCw size={17} className={checking ? 'spin' : undefined} />
         </button>
       }
     >
@@ -456,7 +467,9 @@ export default function Control({
           </div>
         </aside>
         <section className="control-body" key={section}>
-          {sleeping && manager ? (
+          {checking && (sleeping || error) ? (
+            <Spinner>正在重新连接…</Spinner>
+          ) : sleeping && manager ? (
             <div className="control-callout">
               <Power size={23} />
               <div>
@@ -586,6 +599,7 @@ export default function Control({
                     </button>
                   )}
                   <ImportProgress jobs={lib?.jobs || []} />
+                  {transfer && <ModelProgress transfer={transfer} />}
                   {!!running.length && jobsList(running)}
                   {manager && (
                     <a className="active-class" href={manager} target="_blank" rel="noopener">
@@ -634,10 +648,14 @@ export default function Control({
                     </div>
                   </div>
                   <div className="control-bottom">
-                    <a className="link-quiet" href={downloadKit} download>
+                    <DownloadLink
+                      className="link-quiet"
+                      href={downloadKit}
+                      download="LectureLens-Backend.zip"
+                    >
                       <Download size={15} />
                       下载后端
-                    </a>
+                    </DownloadLink>
                     <button className="link-quiet" disabled={!lib} onClick={() => open('settings')}>
                       <Settings2 size={16} />
                       学习设置
