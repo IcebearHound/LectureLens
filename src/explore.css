@@ -1559,7 +1559,7 @@
   border-radius: 9px;
   font-size: 13.5px;
 }
-.jump-list span {
+.jump-list button > span {
   font-size: 12px;
   color: var(--dim);
   min-width: 24px;
@@ -1573,7 +1573,7 @@
   background: var(--wash);
 }
 .jump-list .active strong,
-.jump-list .active span,
+.jump-list .active > span,
 .jump-list .active svg {
   color: var(--accent);
   font-weight: 650;

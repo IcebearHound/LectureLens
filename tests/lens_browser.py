@@ -245,6 +245,7 @@ def check_reader(browser, base, work, library):
         "Reader: generated article, table, PDF, quiz, privacy, translations, progress and portable copies OK"
     )
     if library:
+        titles_by_source = json.loads((ROOT / "src/lessonTitles.json").read_bytes())
         for path in sorted(library.glob("*.lens")):
             with ZipFile(path) as z:
                 meta = json.loads(z.read("manifest.json"))
@@ -253,7 +254,11 @@ def check_reader(browser, base, work, library):
                 select(path)
                 loc(".lens-index-btn").click()
                 expect(loc(".lens-catalog-body section")).to_have_count(course["decks"])
-                expected = [a["title"] for d in book["decks"] for a in d.get("lessons", [])]
+                expected = [
+                    titles_by_source.get(a["title"], a["title"])
+                    for d in book["decks"]
+                    for a in d.get("lessons", [])
+                ]
                 expect(loc(".lens-unit b")).to_have_count(len(expected))
                 # The public reader fetches KaTeX on demand. A Suspense
                 # fallback contains the bare expression, not the final title.

@@ -8,6 +8,7 @@ import {
   type Term,
 } from '../model.ts'
 import type { Article } from '../studio/types.ts'
+import { outlineTitle } from '../outlineTitles.ts'
 import { conclusion } from '../studio/derive.ts'
 import { visualLines } from '../pdfRanges.ts'
 import {
@@ -101,7 +102,7 @@ function group(source: ChapterSource, ids: number[], terms: Map<string, Term>): 
   const initial = rows[0],
     start = initial.start,
     end = rows[rows.length - 1].end
-  const heading = initial.section || initial.title
+  const heading = outlineTitle(initial.section || initial.title)
   const points: Link[] = [],
     goals: Link[] = []
   const focus: Place = { deck: source.id, mode: 'guide', n: ids[0] }

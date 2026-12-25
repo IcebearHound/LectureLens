@@ -555,7 +555,7 @@
   grid-template-columns: 13px minmax(0, 1fr) auto;
   gap: 7px;
 }
-.doc-sections button span {
+.doc-sections button > span {
   white-space: normal;
   overflow-wrap: anywhere;
 }

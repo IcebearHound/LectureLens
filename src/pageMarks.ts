@@ -1,4 +1,5 @@
 import type { Book, Task, Deck } from './model'
+import { withOutlineTitles } from './outlineTitles.ts'
 
 export type PageMark = { kind: Task['kind'] | 'skip'; title: string }
 export type Marks = Record<string, Record<number, PageMark>>
@@ -34,9 +35,14 @@ export function corrected(book: Book, marks?: Marks): Book {
   return { ...book, decks }
 }
 
+export function withReadings(book: Book): Book {
+  // Rank task links against the original text before applying display titles.
+  return withOutlineTitles(linkReadings(book))
+}
+
 /** Match only concepts already indexed on both sides. No model, guessed
  * deadlines or links back to the very question being studied. */
-export function withReadings(book: Book): Book {
+function linkReadings(book: Book): Book {
   if (!book.decks.some((d) => d.tasks.some((t) => !t.lessons.length))) return book
   type Topic = { deck: string; n: number; title: string; first: string }
   const byTerm = new Map<string, Topic[]>()

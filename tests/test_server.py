@@ -2880,6 +2880,16 @@ class StudioFlow(TestCase):
                     db.execute("SELECT 1 FROM answers WHERE course=?", (self.course,)).fetchone()
                 )
 
+    def test_lesson_title_is_not_the_opening_question(self):
+        from server import lessons
+
+        preview = self.plan()
+        packet = self.writer.get(self.course, preview["token"]).packets[preview["tasks"][0]["key"]]
+        for title in ("第二次读取更快吗？", "为什么第二次读取可能更快", "如何判断缓存命中"):
+            with self.assertRaisesRegex(lessons.BadOutput, "目录式"):
+                lessons.validate(json.dumps(dict(self.story, title=title)), packet)
+        self.assertEqual(lessons.validate(json.dumps(self.story), packet)["question"], self.story["question"])
+
     def test_tables_require_complete_rows_and_existing_steps_but_old_writers_still_work(self):
         from server import lessons
 

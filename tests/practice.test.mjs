@@ -177,6 +177,22 @@ test('a concatenation link belongs on strings, not borrowed phrases or connectin
   assert.equal([...inlineTerms(text, terms)][0].at, 0)
 })
 
+test('package and local lessons use outline titles without changing their identity or questions', () => {
+  const original = {
+    id: 'a',
+    title: '把 $i*i+i$ 归约到 E，为什么有时必须先停在 T？',
+    question: '先归约哪一项？',
+  }
+  const older = { id: 'b', title: '怎样识别单词', terms: [{ name: '词法分析' }, { name: '单词识别' }] }
+  const book = { decks: [{ kind: 'lecture', tasks: [], guides: [], lessons: [original, older] }] }
+  const [a, b] = withReadings(book).decks[0].lessons
+  assert.equal(a.title, '表达式 $i*i+i$ 的归约顺序')
+  assert.equal(a.id, original.id)
+  assert.equal(a.question, original.question)
+  assert.equal(b.title, '词法分析与单词识别')
+  assert.match(original.title, /为什么/)
+})
+
 test('slide task corrections are local, reversible and leave the original lesson untouched', () => {
   const deck = {
     id: 'd',

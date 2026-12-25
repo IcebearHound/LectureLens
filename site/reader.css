@@ -187,7 +187,7 @@
 .web-drawer.web-pane > header {
   display: none;
 }
-.web-drawer .sections span {
+.web-drawer .sections button > span {
   white-space: normal;
 }
 .web-extras {

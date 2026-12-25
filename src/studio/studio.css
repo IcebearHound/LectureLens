@@ -736,8 +736,9 @@
 .parallel-tools button:hover {
   color: var(--accent-ink);
 }
-.sections.lesson-list button span {
+.sections.lesson-list button > span {
   white-space: normal;
+  overflow-wrap: anywhere;
   line-height: 1.55;
   display: -webkit-box;
   -webkit-line-clamp: 2;

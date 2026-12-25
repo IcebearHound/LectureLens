@@ -458,7 +458,7 @@
   flex: 1;
   overflow-wrap: anywhere;
 }
-.lens-unit span {
+.lens-unit > span {
   font: 13px var(--code);
   color: var(--accent-ink);
 }

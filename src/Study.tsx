@@ -1,4 +1,5 @@
 import { Inline } from './Prose'
+import { outlineTitle } from './outlineTitles'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader, preload } from './lens/portable'
 import { preferences as settings } from './preferences'
@@ -253,7 +254,7 @@ function Sidebar() {
                         <OutlineRow
                           markKey={outlineMarkKey('toc', d.id, item.n, item.title, item.level)}
                           key={j}
-                          title={item.title + ' · 第 ' + item.n + ' 页'}
+                          title={outlineTitle(item.title) + ' · 第 ' + item.n + ' 页'}
                           className={here ? 'active' : ''}
                           ref={here ? active : null}
                           aria-current={here ? 'location' : undefined}
@@ -261,7 +262,7 @@ function Sidebar() {
                         >
                           <i />
                           <span style={{ paddingLeft: Math.min(3, item.level - 1) * 10 }}>
-                            <Inline text={item.title} />
+                            <Inline text={outlineTitle(item.title)} />
                           </span>
                           <small>{item.n}</small>
                         </OutlineRow>
@@ -286,7 +287,7 @@ function Sidebar() {
                         >
                           {state['done:' + placeKey(p)] ? <CheckCircle2 size={13} className="ok" /> : <i />}
                           <span>
-                            <Prose text={g.title} terms={false} />
+                            <Inline text={g.title} />
                           </span>
                         </OutlineRow>
                       )
@@ -314,11 +315,11 @@ function Sidebar() {
                                 n: place.mode === 'guide' ? indices[0] : start.start,
                               })
                             }}
-                            title={label}
+                            title={outlineTitle(label)}
                           >
                             {complete ? <CheckCircle2 size={13} className="ok" /> : <i />}
                             <span>
-                              <Inline text={label} />
+                              <Inline text={outlineTitle(label)} />
                             </span>
                           </OutlineRow>
                         )

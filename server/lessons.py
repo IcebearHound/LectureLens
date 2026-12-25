@@ -221,12 +221,18 @@ def visuals(raw, count):
     return visuals
 
 
-def validate(answer, packet):
+def validate(answer, packet, *, editorial=False):
     raw = as_object(answer)
     # Existing writer endpoints need not implement tables to remain usable.
     raw.setdefault("tables", [])
     raw.update(visuals(raw, len(raw["steps"]) if isinstance(raw.get("steps"), list) else 0))
     lesson = _read({k: v for k, v in SHAPE.items() if k != "thread" or k in raw}, raw)
+    # Legacy editorial files remain importable; newly generated lessons and
+    # agent drafts have a separate question field for the opening prompt.
+    if not editorial and re.search(
+        r"[？?]$|为什么|怎样|如何|怎么|什么是|能否|是否|吗$", lesson["title"]
+    ):
+        raise BadOutput("精讲标题请用目录式主题短语，例如「表达式的归约顺序」。将导入问题放在 question 中。")
     steps = lesson["steps"]
     if "thread" in lesson:
         thread = lesson["thread"]

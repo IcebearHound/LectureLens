@@ -77,7 +77,7 @@ def _unit(deck, rows):
         doubts=doubts,
         tables=tables,
     )
-    return deck["id"], "editor:" + key, lessons.validate(store.dumps(material), packet)
+    return deck["id"], "editor:" + key, lessons.validate(store.dumps(material), packet, editorial=True)
 
 
 def parse(book, path):

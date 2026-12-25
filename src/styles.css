@@ -691,7 +691,7 @@ pre {
   color: #687086;
   font-weight: 450;
 }
-.sections button span {
+.sections button > span {
   grid-column: 2;
   min-width: 0;
   max-width: 100%;
@@ -719,7 +719,7 @@ pre {
   background: var(--accent);
   box-shadow: 0 0 0 3px #e4dfff;
 }
-.sections button svg {
+.sections button > svg {
   background: #fff;
   border-radius: 50%;
 }
