@@ -89,6 +89,13 @@ def check(base):
                 for index, label in [(0, "对比辨析"), (1, "流程解析"), (5, "循环推演")]:
                     rows.nth(index).click()
                     expect(lesson.locator(".slide-kicker > span")).to_have_text(label)
+                page.locator(".side-nav .chapter-row").filter(has_text="词法分析").click()
+                rows.filter(has_text="DFA 状态设计与余数计算").click()
+                lesson.get_by_role("button", name="第 3 步：逐格填写").click()
+                expect(lesson.locator(".logic-prose")).to_contain_text("如果一个是终态")
+                expect(lesson.get_by_text("两个状态就一定能合并吗？")).to_have_count(1)
+                lesson.locator(".diagram-card").first.click()
+                expect(lesson.locator(".diagram-go")).to_contain_text("看第 2 步")
             if slug == "computer-graphics":
                 lesson = page.locator(".studio-lesson")
                 expect(lesson.locator(".opening-question")).not_to_contain_text("？")

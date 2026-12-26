@@ -85,9 +85,10 @@ await session(['--author', '--images', '--export'], async (names, call) => {
     '如果副本已过期，缓存里的地址就算和请求完全一样，也只能重新读取，不能直接使用。'
   spoken.lesson.steps[1].why = '所以不能。'
   spoken.lesson.thread.joins[0].text = '只要地址相同，就能沿用这份副本吗？'
-  await call('validate_lesson', spoken, true)
-  spoken.lesson.thread.joins[0].text = '地址相同并不能确定副本是否仍然有效。'
   await call('validate_lesson', spoken)
+  const barrage = structuredClone(spoken)
+  barrage.lesson.thread.joins[0].text = '地址相同就能复用吗？副本过期了怎么办？'
+  await call('validate_lesson', barrage, true)
   spoken.lesson.steps[1].body = '看图就知道。'
   await call('validate_lesson', spoken, true)
   spoken.lesson.steps[1].why = '这里的两个条件存在一定的关联。'

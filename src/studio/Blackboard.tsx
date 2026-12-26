@@ -67,17 +67,20 @@ function Diagram({ board, jump }: { board: Board; jump?: (step: number) => void 
           回到起点
         </button>
       )}
-      <div className="diagram-info" aria-live="polite" key={index}>
-        <ChevronRight size={17} />
-        <div>
-          <Prose text={nodes[index].detail} />
-          {jump && index !== board.focus - 1 && (
-            <button className="link-btn diagram-go" onClick={() => jump(board.step - board.focus + index)}>
-              看第 {board.step - board.focus + index + 1} 步 <ArrowRight size={15} />
-            </button>
-          )}
+      {/* The current step's explanation already follows the automatic diagram. */}
+      {(!jump || index !== board.focus - 1) && (
+        <div className="diagram-info" aria-live="polite" key={index}>
+          <ChevronRight size={17} />
+          <div>
+            <Prose text={nodes[index].detail} />
+            {jump && (
+              <button className="link-btn diagram-go" onClick={() => jump(board.step - board.focus + index)}>
+                看第 {board.step - board.focus + index + 1} 步 <ArrowRight size={15} />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

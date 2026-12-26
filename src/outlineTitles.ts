@@ -42,20 +42,11 @@ function readingLesson(article: Article): Article {
   const title = lessonTitle(article)
   if (!article.steps?.length) return title === article.title ? article : { ...article, title }
   const prompts = new Set<string>()
-  function revise(text: string, ...alternatives: (string | undefined)[]) {
-    const edited = prose.get(text)
-    if (edited) return edited
-    if (!asks(text)) return text
-    // Move a standalone lead-in only when it has a complete answer. An
-    // embedded premise, equation or code block must stay with its derivation.
-    const pair =
-      /^(为什么|怎么|怎样|如何|能不能|难道|先猜猜|试问)([^。！？\n$\x60]*？)\s*([^？\n]{6,}[。！])$/u.exec(
-        text,
-      )
-    if (pair && !asks(pair[3])) {
-      prompts.add(pair[1] + pair[2])
-      return pair[3]
-    }
+  // An intentional question and its explanation belong together. Only
+  // replace unedited prompts in labels or generic navigation copy.
+  const revise = (text: string) => prose.get(text) ?? text
+  function heading(text: string, ...alternatives: (string | undefined)[]) {
+    if (prose.has(text) || !asks(text)) return revise(text)
     const replacement = alternatives.find((s) => s && !asks(s))
     if (!replacement) return text
     prompts.add(text)
@@ -64,22 +55,28 @@ function readingLesson(article: Article): Article {
   const { thread, figure } = article
   const steps = article.steps.map((s) => ({
     ...s,
-    title: revise(s.title, s.mark),
-    mark: revise(s.mark, s.title),
+    title: heading(s.title, s.mark),
+    mark: heading(s.mark, s.title),
     body: revise(s.body),
     why: revise(s.why),
   }))
   const caption = <T extends { title: string; step?: number }>(item: T) => ({
     ...item,
-    title: revise(item.title, item.step ? steps[item.step - 1]?.title : title),
+    title: heading(item.title, item.step ? steps[item.step - 1]?.title : title),
   })
-  const cue = (step: number, text: string) => revise(text, steps[step - 2]?.why, steps[step - 1]?.mark)
+  const cue = (step: number, text: string) =>
+    /^(?:接下来|下一步|然后)(?:该|要)?(?:怎么办|怎么做|怎么计算|做什么|呢)[？?]$/.test(text)
+      ? heading(text, steps[step - 2]?.why, steps[step - 1]?.mark)
+      : revise(text)
   const takeaway = revise(article.takeaway)
-  const gist = thread ? revise(thread.gist, takeaway) : undefined
+  const repeatedOpening = thread && /[？?]$/.test(article.question) && /[？?]$/.test(thread.gist)
+  const gist = thread && (repeatedOpening ? heading(thread.gist, takeaway) : revise(thread.gist))
   return {
     ...article,
     title,
-    question: revise(article.question, gist, takeaway, article.bridge, steps[0].body),
+    question: repeatedOpening
+      ? heading(article.question, gist, takeaway, article.bridge, steps[0].body)
+      : revise(article.question),
     bridge: revise(article.bridge),
     takeaway,
     trap: revise(article.trap),
@@ -88,7 +85,7 @@ function readingLesson(article: Article): Article {
     thread: thread && {
       ...thread,
       gist: gist ?? thread.gist,
-      goals: thread.goals.map((g) => ({ ...g, text: revise(g.text, steps[g.step - 1]?.title) })),
+      goals: thread.goals.map((g) => ({ ...g, text: heading(g.text, steps[g.step - 1]?.title) })),
       joins: thread.joins.map((j) => ({ ...j, text: cue(j.step, j.text) })),
     },
     screens: article.screens?.map((s) => ({ ...s, cue: cue(s.step, s.cue) })),

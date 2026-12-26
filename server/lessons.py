@@ -6,7 +6,7 @@ import re
 import unicodedata
 from typing import Any
 
-from .narrative import OUTLINE_TITLES, VOICE, questions
+from .narrative import OUTLINE_TITLES, VOICE, voice_issues
 from .render import normalize
 from .store import dumps
 
@@ -48,7 +48,7 @@ SHAPE = {
         "joins": [{"step": 2, "text": "用上一步刚得到的结果，引出这一步非做不可的理由。"}],
     },
     "title": "概括本讲主题的目录式短标题，不用问句，不附章节号",
-    "question": "用一句陈述句点明具体情境和关键变化，不提问。",
+    "question": "点明具体情境和关键变化，默认直接讲，不必刻意提问。",
     "bridge": "需要时展开的预备知识，解释前提和符号，不写内容提要",
     "takeaway": "说清结论及成立条件",
     "kind": "flow|compare|cycle|trace",
@@ -98,7 +98,7 @@ SYSTEM = (
     VOICE
     + OUTLINE_TITLES
     + """你在为初学者制作一节可点击操作的中文 Web PPT。像老师在黑板上逐步演示，不写报告、课件摘要或阅读指南。
-首屏用 question 写一句陈述式导语，结合第一张图介绍具体情境或现象。每个 step 是一屏，只推进一个判断、状态或等式，title 是动作，mark 是这一屏的关键结果，body 是板书和口头解释，why 讲理由。用一组可跟踪的输入贯穿演示；解释清楚变量、单位和假设。长算式用 $$...$$ 独立成行，行内用 $...$，在 JSON 中反斜杠必须双写。示例分步揭晓，列明每一步的输入和结果。
+首屏的 question 是导语，结合第一张图介绍具体情境或现象。每个 step 是一屏，只推进一个判断、状态或等式，title 是动作，mark 是这一屏的关键结果，body 是板书和口头解释，why 讲理由。用一组可跟踪的输入贯穿演示；解释清楚变量、单位和假设。长算式用 $$...$$ 独立成行，行内用 $...$，在 JSON 中反斜杠必须双写。示例分步揭晓，列明每一步的输入和结果。
 thread.gist 给没上过课的人看，先交代已知条件和目标，再说根据哪一点得到了什么结论，开头不要重复标题。goals 是可以动手检验的学习目标，每个都给实际讲到它的 step。joins 从第 2 步起逐步填写，说明上一步的结果如何引出当前操作，body 展示依据和推导，why 解释结果为何成立，三者分工，不要复读。如换了问题就说清区别，不编造因果。只有相邻标题支持时才呼应上一讲，标题不能当事实。
 为关键步骤设计可操作的 boards 或 plots，至少一幅，优先覆盖第一步和最难的环节；step 是步骤序号（从 1 开始），同一步只放一幅。画面要补充推导，不要复读标题或当作装饰。没有图的步骤自动使用前后步骤联动图。不输出代码或图片链接。
 boards 每幅给 2–5 个可点的 nodes。label 直说对象，value 给具体值、状态或短公式，detail 点开才看见，说明“为什么是这个结果”，focus 是首次高亮的节点序号（从 1 开始）。flow 画有因果的流向，trace 逐次展示同一对象变化，split 将整体拆为并列分支，compare 同一标准下比较，cycle 展示反馈回路。例：访问缓存时画“读取 A → 再读 A”，节点值分别是“未命中、载入 A”“命中、直接返回”，点开解释每次读之前缓存里有什么。不要照搬无关例子。
@@ -223,11 +223,13 @@ def visuals(raw, count):
 
 def check_voice(article, previous=None):
     # Editing one screen must not require rewriting unrelated legacy screens.
-    prior = dict(questions(previous)) if previous else {}
-    fields = [name for name, text in questions(article) if prior.get(name) != text]
+    prior = dict(voice_issues(previous)) if previous else {}
+    fields = [name for name, text in voice_issues(article) if prior.get(name) != text]
     if fields:
         raise BadOutput(
-            "请将 " + "、".join(fields[:6]) + " 改为陈述句，直接说明条件、依据和结果。提问留给练习或自测。"
+            "请修改 "
+            + "、".join(fields[:6])
+            + "：标题用主题短语；正文避免连续追问，必要的反问后紧接依据或反例。"
         )
 
 
@@ -238,11 +240,9 @@ def validate(answer, packet, *, editorial=False, previous=None):
     raw.update(visuals(raw, len(raw["steps"]) if isinstance(raw.get("steps"), list) else 0))
     lesson = _read({k: v for k, v in SHAPE.items() if k != "thread" or k in raw}, raw)
     # Legacy editorial files remain importable. The wire key "question" now
-    # carries a declarative introduction for newly produced lessons.
+    # carries the introduction for newly produced lessons.
     if not editorial and re.search(r"[？?]$|为什么|怎样|如何|怎么|什么是|能否|是否|吗$", lesson["title"]):
-        raise BadOutput(
-            "精讲标题请用目录式主题短语，例如「表达式的归约顺序」。请在 question 中用陈述句概括本讲情境。"
-        )
+        raise BadOutput("精讲标题请用目录式主题短语，例如「表达式的归约顺序」。")
     steps = lesson["steps"]
     if "thread" in lesson:
         thread = lesson["thread"]

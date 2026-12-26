@@ -219,7 +219,7 @@ test('unseen courses use their own explanations and retain the old prompts for p
   const book = { decks: [{ kind: 'lecture', tasks: [], guides: [], lessons: [lesson] }] }
   const [read] = withReadings(book).decks[0].lessons
   assert.equal(read.question, lesson.takeaway)
-  assert.equal(read.steps[0].body, '两种介质的折射率不同。')
+  assert.equal(read.steps[0].body, lesson.steps[0].body)
   assert.equal(read.thread.joins[0].text, lesson.steps[0].why)
   assert.equal(read.boards[0].title, lesson.steps[0].title)
   assert.ok(read.reviewPrompts.includes(lesson.question))
@@ -228,6 +228,14 @@ test('unseen courses use their own explanations and retain the old prompts for p
   assert.deepEqual(read.figure, lesson.figure)
   assert.equal(read.quiz, lesson.quiz)
   assert.equal(lesson.question, '为什么光线会偏折？')
+  lesson.question = '光速变了，光线就一定会偏折吗？'
+  lesson.thread.gist = '光垂直入射时，传播方向不变。'
+  lesson.thread.joins[0].text = '入射角为零，折射角还能大于零吗？'
+  lesson.steps[1].body = '由折射定律可知，此时折射角也为零。'
+  const [contrast] = withReadings(book).decks[0].lessons
+  assert.equal(contrast.question, lesson.question)
+  assert.equal(contrast.thread.joins[0].text, lesson.thread.joins[0].text)
+  assert.ok(!contrast.reviewPrompts.includes(lesson.thread.joins[0].text))
 })
 
 test('slide task corrections are local, reversible and leave the original lesson untouched', () => {
