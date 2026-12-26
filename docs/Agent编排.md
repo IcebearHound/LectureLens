@@ -34,6 +34,8 @@ node scripts/lecture-mcp.mjs --course compiler --port 7315 --author
 5. 用 `check_coverage` 传 `deck` 和选定的 `drafts`，先看 `checkFirst`。页码被包含不等于内容已讲清；对照术语、前提、每个推导和图中变化。`read_lesson` 可取指定 `lesson` 或 `draft`；`list_drafts` 列出待审草稿。
 6. 单屏修改用 `edit_screen`；调整整节、页面范围或步骤顺序用 `revise_draft`，数组需传完整新数组。修改都以 `parent` 指定旧草稿，返回新的 ID，旧版本仍可读取。再次校验并预览新版本。
 
+新讲义会检查导语、正文、过渡、图题和互动提示中的设问。例如，收到 `steps[2].why` 的提示时，把第 2 步的“为什么第二次读取更快？”改成“副本仍然有效，第二次读取就省去了访问磁盘的时间。”保留题干、原文引证和代码里的问号。修改旧草稿的一屏时，其他屏的原文可以保留。
+
 每屏可以选一种互动。`boards` 表达流向或比较，`plots` 展示有依据的数据点，`labs` 让读者选择动作、走到不同状态，`hotspots` 在原稿上指出关键位置，`experiments` 根据公式和当前输入重算。`screens` 单独管版式、颜色与提示。支持 Markdown 和数学公式，不接受脚本或外部图片。
 
 例：已有一节含二次函数的讲义，想把第 2 屏换成能拖动的实验。先核实这道题确实用这个式子，再传给 `edit_screen`：

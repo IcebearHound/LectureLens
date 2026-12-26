@@ -193,6 +193,43 @@ test('package and local lessons use outline titles without changing their identi
   assert.match(original.title, /为什么/)
 })
 
+test('unseen courses use their own explanations and retain the old prompts for practice', () => {
+  const lesson = {
+    title: '光线的折射',
+    question: '为什么光线会偏折？',
+    terms: [],
+    takeaway: '光从空气斜射入水时，折射光线向法线偏折。',
+    bridge: '光在两种介质中的传播速度不同。',
+    trap: '入射角是相对于法线的角度。',
+    figure: { caption: '原图标有“入射角是多少？”' },
+    steps: [
+      {
+        title: '光的传播速度',
+        mark: '速度随介质变化',
+        body: '为什么速度不同？两种介质的折射率不同。',
+        why: '水中的光速低于空气中的光速。',
+        quote: '为什么速度不同？',
+      },
+      { title: '计算角度', mark: '$x=?$', body: '程序使用 `a ? b : c`。', why: '代入折射定律。' },
+    ],
+    thread: { gist: '光线会怎样偏折？', goals: [], joins: [{ step: 2, text: '接下来怎么计算？' }] },
+    boards: [{ step: 1, title: '光速有多大？' }],
+    quiz: { q: '哪条线是法线？' },
+  }
+  const book = { decks: [{ kind: 'lecture', tasks: [], guides: [], lessons: [lesson] }] }
+  const [read] = withReadings(book).decks[0].lessons
+  assert.equal(read.question, lesson.takeaway)
+  assert.equal(read.steps[0].body, '两种介质的折射率不同。')
+  assert.equal(read.thread.joins[0].text, lesson.steps[0].why)
+  assert.equal(read.boards[0].title, lesson.steps[0].title)
+  assert.ok(read.reviewPrompts.includes(lesson.question))
+  assert.equal(read.steps[0].quote, lesson.steps[0].quote)
+  assert.deepEqual(read.steps[1], lesson.steps[1])
+  assert.deepEqual(read.figure, lesson.figure)
+  assert.equal(read.quiz, lesson.quiz)
+  assert.equal(lesson.question, '为什么光线会偏折？')
+})
+
 test('slide task corrections are local, reversible and leave the original lesson untouched', () => {
   const deck = {
     id: 'd',

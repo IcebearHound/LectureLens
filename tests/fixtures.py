@@ -138,7 +138,7 @@ def studio_story():
     """A hand-checkable response for the three storage pages of teaching_pdf()."""
     return dict(
         title="缓存命中与重复读取的耗时",
-        question="同一个页面读两次，第二次一定更快吗？",
+        question="重复读取同一页面时，有效的缓存副本可以缩短第二次访问的耗时。",
         bridge="先想清楚访问的是哪个地址，再看数据是否已经在更近的地方。",
         takeaway="命中取决于所需副本仍然有效，地址存在并不保证命中。",
         kind="trace",

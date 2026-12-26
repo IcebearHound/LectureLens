@@ -79,6 +79,8 @@ export type Article = {
   cited: number[]
   images: number[]
   title: string
+  /** Original prompts moved out of the explanation in the reading copy. */
+  reviewPrompts?: string[]
   question: string
   bridge: string
   takeaway: string

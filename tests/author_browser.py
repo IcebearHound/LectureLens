@@ -124,7 +124,7 @@ def play(p, screens, prefix):
     expect(stage.locator(".lab-state")).to_have_text("未命中")
     capture(p, screens, prefix + "-states")
     button(stage, "下一步").click()
-    expect(stage.locator(".screen-cue")).to_have_text("地址没变，那副本还有效吗？")
+    expect(stage.locator(".screen-cue")).to_have_text("两次读取的地址相同，还需要检查副本是否有效。")
     stage.locator(".hotspot-figure button").nth(1).click()
     expect(stage.locator(".diagram-info")).to_contain_text("副本仍有效")
     # A source-less <img> is already 'complete' while the reader is

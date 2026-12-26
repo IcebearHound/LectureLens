@@ -6,7 +6,7 @@ import re
 import unicodedata
 from typing import Any
 
-from .narrative import OUTLINE_TITLES, VOICE
+from .narrative import OUTLINE_TITLES, VOICE, questions
 from .render import normalize
 from .store import dumps
 
@@ -221,18 +221,28 @@ def visuals(raw, count):
     return visuals
 
 
-def validate(answer, packet, *, editorial=False):
+def check_voice(article, previous=None):
+    # Editing one screen must not require rewriting unrelated legacy screens.
+    prior = dict(questions(previous)) if previous else {}
+    fields = [name for name, text in questions(article) if prior.get(name) != text]
+    if fields:
+        raise BadOutput(
+            "请将 " + "、".join(fields[:6]) + " 改为陈述句，直接说明条件、依据和结果。提问留给练习或自测。"
+        )
+
+
+def validate(answer, packet, *, editorial=False, previous=None):
     raw = as_object(answer)
     # Existing writer endpoints need not implement tables to remain usable.
     raw.setdefault("tables", [])
     raw.update(visuals(raw, len(raw["steps"]) if isinstance(raw.get("steps"), list) else 0))
     lesson = _read({k: v for k, v in SHAPE.items() if k != "thread" or k in raw}, raw)
-    # Legacy editorial files remain importable; newly generated lessons and
-    # agent drafts have a separate question field for the opening prompt.
-    if not editorial and re.search(
-        r"[？?]$|为什么|怎样|如何|怎么|什么是|能否|是否|吗$", lesson["title"]
-    ):
-        raise BadOutput("精讲标题请用目录式主题短语，例如「表达式的归约顺序」。请在 question 中用陈述句概括本讲情境。")
+    # Legacy editorial files remain importable. The wire key "question" now
+    # carries a declarative introduction for newly produced lessons.
+    if not editorial and re.search(r"[？?]$|为什么|怎样|如何|怎么|什么是|能否|是否|吗$", lesson["title"]):
+        raise BadOutput(
+            "精讲标题请用目录式主题短语，例如「表达式的归约顺序」。请在 question 中用陈述句概括本讲情境。"
+        )
     steps = lesson["steps"]
     if "thread" in lesson:
         thread = lesson["thread"]
@@ -352,6 +362,8 @@ def validate(answer, packet, *, editorial=False):
             lesson["doubts"].append(
                 dict(page=n, reason="这页含条件、算法或推导线索，步骤中没有直接引证，请回看是否遗漏分支。")
             )
+    if not editorial:
+        check_voice(lesson, previous)
     return dict(
         lesson,
         start=packet["start"],

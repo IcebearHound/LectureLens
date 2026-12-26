@@ -266,7 +266,7 @@ def _packet(plans, numbers, images):
     )
 
 
-def _extra(raw, article):
+def _extra(raw, article, previous=None):
     extras = lessons._read(EXTRAS, {k: raw.get(k, []) for k in EXTRAS})
     seen = {a["step"] for k in ("boards", "plots") for a in article[k]}
     for collection in ("labs", "hotspots", "experiments", "screens"):
@@ -311,6 +311,7 @@ def _extra(raw, article):
             raise ValueError("演示初值应在可调范围内，最小值须小于最大值。")
         if exp["equation"].count("=") != 1 or len(exp["equation"]) > 840 or "$" in exp["equation"]:
             raise ValueError("实验请给出不带美元符号的单个标量等式。")
+    lessons.check_voice(extras, previous)
     article.update(extras)
 
 
@@ -455,8 +456,9 @@ def dispatch(cid, action, body):
         raise ValueError("缺少完整精讲。")
     if set(raw) - set((*lessons.SHAPE, *EXTRAS)):
         raise ValueError("含未识别的字段，请对照 author_guide。")
-    article = lessons.validate(store.dumps(raw), packet)
-    _extra(raw, article)
+    previous = a if action in ("edit", "revise") else None
+    article = lessons.validate(store.dumps(raw), packet, previous=previous)
+    _extra(raw, article, previous)
     result = dict(deck=did, review=_review(article))
     if action == "validate":
         return result

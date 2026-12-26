@@ -479,6 +479,18 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
           </span>
         </p>
       </section>
+      {!!unit.reviewPrompts?.length && (
+        <details className="words-in-context">
+          <summary>
+            原讲义思考题 · {unit.reviewPrompts.length} 题 <ArrowDown size={14} />
+          </summary>
+          {unit.reviewPrompts.map((text) => (
+            <div key={text}>
+              <Prose text={text} />
+            </div>
+          ))}
+        </details>
+      )}
       <details className="words-in-context">
         <summary>
           本讲词表 · {unit.terms.length} 个概念 <ArrowDown size={14} />

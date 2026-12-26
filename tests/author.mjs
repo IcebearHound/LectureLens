@@ -55,7 +55,7 @@ await session(['--author', '--images', '--export'], async (names, call) => {
     {
       step: 2,
       page: 3,
-      title: '哪一行提到副本？',
+      title: '原图中的数据副本',
       marks: [
         { box: [550, 2800, 8850, 3750], label: '缓存', reason: '这里存的是数据副本。' },
         { box: [550, 4150, 4650, 4880], label: '命中', reason: '副本仍有效才能复用。' },
@@ -63,14 +63,14 @@ await session(['--author', '--images', '--export'], async (names, call) => {
     },
   ]
   lesson.thread = {
-    gist: '**高速缓存**里有副本，这次请求就一定命中吗？还得确认地址和有效性。',
+    gist: '**高速缓存**里有副本时，还得确认地址和有效性。两者都满足才能直接复用。',
     goals: [
-      { step: 1, text: '地址有没有变？' },
+      { step: 1, text: '判断两次读取的地址是否相同。' },
       { step: 3, text: '算出两次读取的耗时差。' },
     ],
     joins: [
-      { step: 2, text: '地址没变，那副本还有效吗？' },
-      { step: 3, text: '这次命中了，省下多少时间？' },
+      { step: 2, text: '两次读取的地址相同，还需要检查副本是否有效。' },
+      { step: 3, text: '命中后可以直接使用副本，省去访问下一层存储的时间。' },
     ],
   }
   const bad = structuredClone(input)
@@ -85,6 +85,8 @@ await session(['--author', '--images', '--export'], async (names, call) => {
     '如果副本已过期，缓存里的地址就算和请求完全一样，也只能重新读取，不能直接使用。'
   spoken.lesson.steps[1].why = '所以不能。'
   spoken.lesson.thread.joins[0].text = '只要地址相同，就能沿用这份副本吗？'
+  await call('validate_lesson', spoken, true)
+  spoken.lesson.thread.joins[0].text = '地址相同并不能确定副本是否仍然有效。'
   await call('validate_lesson', spoken)
   spoken.lesson.steps[1].body = '看图就知道。'
   await call('validate_lesson', spoken, true)
@@ -98,7 +100,7 @@ await session(['--author', '--images', '--export'], async (names, call) => {
   const visual = {
     type: 'experiments',
     data: {
-      title: '命中率翻倍，平均耗时会减半吗？',
+      title: '命中率对平均耗时的影响',
       equation: 't=h a+(1-h)b',
       axis: 'h',
       controls: [
@@ -116,7 +118,7 @@ await session(['--author', '--images', '--export'], async (names, call) => {
   const v2 = await call('edit_screen', {
     ...args,
     visual,
-    screen: { layout: 'stage', tone: 'teal', cue: '这次命中了，省下多少时间？' },
+    screen: { layout: 'stage', tone: 'teal', cue: '比较不同命中率下的平均耗时。' },
     content: {
       mark: '$t=h a+(1-h)b$',
       body: '设 $h$ 为命中率。命中和未命中的总耗时分别为 $a$ 和 $b$，两种情况按概率加权。',

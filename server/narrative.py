@@ -12,6 +12,58 @@ VOICE = """用自然、准确的中文直接讲解。导语陈述具体条件和
 """
 
 
+# Explicitly select teaching prose, never quiz prompts, evidence, formulas,
+# data cells or code. A question mark in a literal is not a writing error.
+_LITERAL = re.compile(
+    r'~~~.*?~~~|```.*?```|\x60[^\x60\n]*\x60|\$\$.*?\$\$|\$[^$\n]*\$|“[^”]*”|「[^」]*」|"[^"\n]*"|https?://\S+',
+    re.S,
+)
+_QUESTION = re.compile(
+    r"(?<!\s)？|(?<=[一-龥])\?|(?<!\s)\?\s*$"
+    r"|(?:^|[。！\n])\s*(?:难道|为什么|怎么才能|能不能|你猜|先猜猜|试问|不妨问)"
+    r"|[吗呢](?:[。！]|$)"
+)
+
+
+def questions(value, path=""):
+    """Locate questions in a validated lesson or interactive extension."""
+    if isinstance(value, list):
+        for i, item in enumerate(value, 1):
+            yield from questions(item, f"{path}[{i}]")
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if key in ("quiz", "example", "doubts"):
+                continue
+            name = f"{path}.{key}" if path else key
+            if isinstance(item, (list, dict)):
+                yield from questions(item, name)
+            elif (
+                key
+                in {
+                    "question",
+                    "bridge",
+                    "takeaway",
+                    "trap",
+                    "gist",
+                    "text",
+                    "title",
+                    "body",
+                    "mark",
+                    "why",
+                    "caption",
+                    "detail",
+                    "insight",
+                    "cue",
+                    "note",
+                    "reason",
+                    "meaning",
+                }
+                and isinstance(item, str)
+                and _QUESTION.search(_LITERAL.sub("…", item))
+            ):
+                yield name, item
+
+
 def advice(article):
     """Give the writer precise places to improve without paying for a second pass."""
     thread = article.get("thread", {})

@@ -2890,6 +2890,61 @@ class StudioFlow(TestCase):
                 lessons.validate(json.dumps(dict(self.story, title=title)), packet)
         self.assertEqual(lessons.validate(json.dumps(self.story), packet)["question"], self.story["question"])
 
+    def test_declarative_voice_checks_new_prose_not_exercises_or_evidence(self):
+        from server import lessons
+
+        preview = self.plan()
+        packet = self.writer.get(self.course, preview["token"]).packets[preview["tasks"][0]["key"]]
+        for field, change in [
+            ("question", dict(question="同一个页面读两次，第二次一定更快吗？")),
+            (
+                "steps[1].body",
+                dict(
+                    steps=[
+                        dict(
+                            self.story["steps"][0],
+                            body="为什么要先确认地址？" + self.story["steps"][0]["body"],
+                        ),
+                        *self.story["steps"][1:],
+                    ]
+                ),
+            ),
+            (
+                "steps[2].why",
+                dict(
+                    steps=[
+                        self.story["steps"][0],
+                        dict(self.story["steps"][1], why="难道存在副本就一定会命中吗"),
+                        self.story["steps"][2],
+                    ]
+                ),
+            ),
+        ]:
+            with self.subTest(field=field), self.assertRaises(lessons.BadOutput) as caught:
+                lessons.validate(json.dumps(dict(self.story, **change)), packet)
+            self.assertIn(field, str(caught.exception))
+        legacy = dict(self.story, question="能命中吗？")
+        old = lessons.validate(json.dumps(legacy), packet, editorial=True)
+        updated = lessons.validate(
+            json.dumps(dict(legacy, bridge="依据已有的地址来检查副本。")), packet, previous=old
+        )
+        self.assertEqual(updated["question"], old["question"])
+        lessons.check_voice(
+            dict(
+                steps=[dict(quote="这是什么？", body="执行 `a ? b : c`，公式为 $x = ?$。原文写作“命中吗？”")],
+                quiz=dict(q="命中几次？"),
+                example=dict(given="需要多少时间？"),
+                mark="c DWORD ?",
+            )
+        )
+        for item in [
+            dict(boards=[dict(title="如何判断命中？")]),
+            dict(screens=[dict(cue="你猜结果是多少？")]),
+            dict(thread=dict(joins=[dict(text="接下来怎么办？")])),
+        ]:
+            with self.assertRaisesRegex(lessons.BadOutput, "陈述句"):
+                lessons.check_voice(item)
+
     def test_tables_require_complete_rows_and_existing_steps_but_old_writers_still_work(self):
         from server import lessons
 
