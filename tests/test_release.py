@@ -92,16 +92,50 @@ class BackendRelease(unittest.TestCase):
                 self.assertEqual((pages / name).read_bytes(), (ROOT / "public" / name).read_bytes(), name)
             shared -= references
             catalog = json.loads((ROOT / "site/published-courses.json").read_bytes())
-            published = {name for name in shared if name.startswith("courses/")}
-            if published:  # CI stages the release assets after the backend ZIP is built.
+            staged = {name for name in shared if name.startswith("courses/")}
+            published = {name for name in staged if name.endswith(".lens")}
+            if staged:  # CI stages the release assets after the backend ZIP is built.
                 expected = {
                     f"courses/{catalog['release']}/{item['slug']}.lens": item
                     for item in catalog["courses"]
                 }
                 self.assertEqual(published, set(expected))
+                inventory = set(expected)
                 for name, item in expected.items():
                     self.assertEqual((pages / name).stat().st_size, item["size"])
-                shared -= published
+                    base = name.removesuffix(".lens") + "/"
+                    inventory.add(base + "core.zip")
+                    with ZipFile(pages / name) as full, ZipFile(pages / (base + "core.zip")) as core:
+                        shared_json = {"manifest.json", "book.json", "atlas.json", "study.json"}
+                        self.assertEqual(set(core.namelist()), shared_json | {"resources.json"})
+                        for key in shared_json:
+                            self.assertEqual(core.read(key), full.read(key), key)
+                        resources = json.loads(core.read("resources.json"))
+                        doc_files = {
+                            key for key in full.namelist()
+                            if re.fullmatch(r"docs/[a-z0-9-]+/(?:source\.[a-z]+|document\.pdf|frames\.pdf|steps\.json|translation\.json)", key)
+                        }
+                        self.assertEqual(set(resources["files"]), doc_files)
+                        for key, size in resources["files"].items():
+                            target = base + re.sub(r"/source\.[a-z]+$", "/source.bin", key)
+                            inventory.add(target)
+                            self.assertEqual(size, full.getinfo(key).file_size)
+                            self.assertEqual((pages / target).read_bytes(), full.read(key), key)
+                        previews = set()
+                        for deck in json.loads(core.read("book.json"))["decks"]:
+                            numbers = {1}
+                            for lesson in deck.get("lessons", []):
+                                numbers.add(lesson["figure"]["page"])
+                                numbers.update(s["page"] for s in lesson["steps"])
+                            previews.update(f"docs/{deck['id']}/{n}.jpg" for n in numbers)
+                        self.assertEqual(set(resources["previews"]), previews)
+                        for key, size in resources["previews"].items():
+                            inventory.add(base + key)
+                            image = (pages / (base + key)).read_bytes()
+                            self.assertEqual(len(image), size)
+                            self.assertTrue(image.startswith(b"\xff\xd8"))
+                self.assertEqual(staged, inventory)
+                shared -= staged
             if "windows.json" in shared or "LectureLens-Launcher.exe" in shared:
                 info = json.loads((pages / "windows.json").read_bytes())
                 exe = pages / "LectureLens-Launcher.exe"

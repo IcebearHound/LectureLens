@@ -524,7 +524,7 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
   const { data } = useAtlas()
   const d = data?.decks.find((d) => d.id === deck.id)
   const p = d?.pages[page.n - 1]
-  const [original, showOriginal] = useState(false)
+  const [original, showOriginal] = useState(!!reader?.online)
   const preview = p && previewStep(p)
   const step = (!original && preview) || 0
   const [zoom, change] = useState(1)

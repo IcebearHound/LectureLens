@@ -153,7 +153,7 @@ function ChapterStrip({ data, d, p, jump, s }: Selected & { jump: Jump; s: Segme
 
 function SourcePreview({ d, p, raw }: Selected & { raw: Page }) {
   const { go, course, showPanel } = useRoom()
-  const step = previewStep(p)
+  const step = reader?.online ? 0 : previewStep(p)
   const [missing, setMissing] = useState(false)
   const shown = missing ? 0 : step
   const url = shown ? frameSrc(course.id, d.id, p.n, shown, p.frames!) : imgUrl(d.id, p.n)

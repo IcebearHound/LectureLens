@@ -63,7 +63,7 @@ function SourceImage({ n, caption }: { n: number; caption?: string }) {
     <figure className="article-source">
       <button onClick={() => open(true)} title="放大查看原稿" aria-label={'放大第 ' + n + ' 页'}>
         <PageImage
-          src={imgUrl(deck.id, n)}
+          src={imgUrl(deck.id, n, reader?.online)}
           alt={'第 ' + n + ' 页原稿'}
           style={{ aspectRatio: deck.pages[n - 1].ratio }}
         />

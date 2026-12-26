@@ -82,7 +82,11 @@ async function contents(file: Blob) {
       throw Error('课程包校验失败：' + name + '。请重新导出。')
     }
   }
-  async function json<T>(name: string, max = 192 * 1024 * 1024): Promise<T> {
+  return { entries, read }
+}
+
+function jsonReader(read: (name: string, max: number) => Promise<Blob>) {
+  return async function json<T>(name: string, max = 192 * 1024 * 1024): Promise<T> {
     const blob = await read(name + '.json', max)
     try {
       return JSON.parse(await blob.text())
@@ -90,7 +94,6 @@ async function contents(file: Blob) {
       throw Error(invalid)
     }
   }
-  return { entries, read, json }
 }
 
 function checkRanges(count: number, ranges?: MathBlock[], runs?: MathRun[]) {
@@ -192,7 +195,7 @@ function checkLesson(a: Article, length: number) {
     }
   }
 }
-function verify(m: Manifest, book: Book, atlas: Atlas, entries: Map<string, FileEntry>) {
+function verify(m: Manifest, book: Book, atlas: Atlas, entries: Set<string>, online: boolean) {
   const c = m.course,
     counts = m.counts
   check(goodId(c.id) && c.id === book.id && c.id === atlas.course && atlas.revision === c.revision)
@@ -216,7 +219,13 @@ function verify(m: Manifest, book: Book, atlas: Atlas, entries: Map<string, File
       book.terms.every((t) => text(t.name) && text(t.meaning) && Array.isArray(t.aliases)),
   )
   check(Array.isArray(atlas.decks) && atlas.stats.cards === counts.cards && Array.isArray(atlas.plan))
-  const expected = new Set(['manifest.json', 'book.json', 'study.json', 'atlas.json', 'indexes.json'])
+  const expected = new Set([
+    'manifest.json',
+    'book.json',
+    'study.json',
+    'atlas.json',
+    online ? 'resources.json' : 'indexes.json',
+  ])
   const found = new Set<string>()
   let pages = 0,
     guides = 0,
@@ -294,8 +303,11 @@ function verify(m: Manifest, book: Book, atlas: Atlas, entries: Map<string, File
     }
     translatedPages += d.translation?.total || 0
     check(!!d.translation === info.translation)
-    const files = [info.source, 'document.pdf', 'raw.json.gz']
-    if (info.scan) files.push('scan.json.gz')
+    const files = [info.source, 'document.pdf']
+    if (!online) {
+      files.push('raw.json.gz')
+      if (info.scan) files.push('scan.json.gz')
+    }
     if (info.translation) files.push('translation.json')
     if (info.timelines) files.push('steps.json')
     if (info.frames) files.push('frames.pdf')
@@ -330,8 +342,44 @@ function verify(m: Manifest, book: Book, atlas: Atlas, entries: Map<string, File
   check(atlas.decks.every((d) => found.has(d.id)))
 }
 
-export async function openPackage(file: Blob) {
-  const { entries, json, read } = await contents(file)
+type Online = { base: string; size: number }
+type Resources = { files: Record<string, number>; previews: Record<string, number> }
+
+async function fetchFile(url: string, size?: number, signal?: AbortSignal) {
+  const response = await fetch(url, { signal })
+  if (!response.ok) throw Error('课程资源暂不可用，请稍后重试。')
+  const blob = await response.blob()
+  if (size !== undefined && blob.size !== size) throw Error('课程资源下载不完整，请重试。')
+  return blob
+}
+
+// Local files never control a network location. Only the built-in shelf can
+// opt in to fetching resources from its release directory.
+export function openPackage(file: Blob) {
+  return openArchive(file)
+}
+export async function openPublished(base: string, size: number) {
+  return openArchive(await fetchFile(base + '/core.zip'), { base, size })
+}
+
+async function openArchive(file: Blob, online?: Online) {
+  const { entries, read: local } = await contents(file)
+  const resources = online ? await jsonReader(local)<Resources>('resources', 4 * 1024 * 1024) : undefined
+  const names = new Set(entries.keys())
+  if (resources) {
+    check(entries.size === 5 && resources.files && resources.previews)
+    for (const [name, length] of Object.entries(resources.files)) {
+      check(name.startsWith('docs/') && Number.isSafeInteger(length) && length > 0)
+      names.add(name)
+    }
+  }
+  async function read(name: string, max = Number.MAX_SAFE_INTEGER) {
+    if (!online || !resources || !name.startsWith('docs/')) return local(name, max)
+    const size = resources.files[name]
+    check(size && size <= max)
+    return fetchFile(online.base + '/' + name.replace(/\/source\.[a-z]+$/, '/source.bin'), size)
+  }
+  const json = jsonReader(read)
   const meta = await json<Manifest>('manifest', 4 * 1024 * 1024)
   check(meta?.format === 'LectureLens', '不是 LectureLens 课程包。')
   check(meta.version === 1, '这个 .lens 版本尚不支持，请更新阅读器或用新版后端重新导出。')
@@ -341,7 +389,7 @@ export async function openPackage(file: Blob) {
     json<Study>('study'),
   ])
   try {
-    verify(meta, book, atlas, entries)
+    verify(meta, book, atlas, names, !!online)
     check(initial && typeof initial === 'object' && !Array.isArray(initial))
   } catch {
     throw Error(invalid)
@@ -353,7 +401,14 @@ export async function openPackage(file: Blob) {
   const steps = new Map<string, Promise<Record<string, Playback>>>()
   async function timeline(did: string, n: string) {
     check(docs.get(did)?.timelines)
-    if (!steps.has(did)) steps.set(did, json(prefix(did) + 'steps'))
+    if (!steps.has(did))
+      steps.set(
+        did,
+        json<Record<string, Playback>>(prefix(did) + 'steps').catch((error) => {
+          steps.delete(did)
+          throw error
+        }),
+      )
     const data = (await steps.get(did)!)[n]
     check(data && Array.isArray(data.frames) && Array.isArray(data.cues))
     return data
@@ -381,11 +436,14 @@ export async function openPackage(file: Blob) {
     if (original && docs.has(original[1])) {
       file = prefix(original[1]) + 'document.pdf'
       n = Number(original[2])
+      const preview = prefix(original[1]) + n + '.jpg'
+      if (online && original[3] === 'webp' && resources?.previews[preview])
+        return fetchFile(online.base + '/' + preview, resources.previews[preview], signal)
     } else if (build && build[1] === course.id) {
       file = prefix(build[2]) + 'frames.pdf'
       n = (await frame(build[2], build[3], Number(build[4]))).n
     } else throw Error(invalid)
-    renderer ??= import('./pdf').then((m) => m.renderer(read))
+    renderer ??= import('./pdf').then((m) => m.renderer(read, online?.base))
     return (await renderer)(file, n, original?.[3] === 'webp', signal)
   }
   async function original(did: string) {
@@ -394,6 +452,17 @@ export async function openPackage(file: Blob) {
     return read(prefix(did) + info.source)
   }
   async function copy(study: Study, personal: boolean) {
+    if (online) {
+      const full = await fetchFile(online.base + '.lens', online.size)
+      const pack = await openPackage(full)
+      check(
+        !pack.summary.personal &&
+          pack.summary.createdAt === createdAt &&
+          pack.summary.course.id === course.id,
+      )
+      if (!personal) return full
+      return (await pack.connect()).copy(study, true)
+    }
     const output = new ZipWriter(new BlobWriter('application/octet-stream'), { useWebWorkers: false })
     // Filter during the copy, rather than merely removing the central directory
     // entry. The old private records must not survive in the file's bytes.
@@ -462,7 +531,7 @@ export async function openPackage(file: Blob) {
       if (hit) return { hits: (await frame(hit[1], hit[2], Number(hit[3]))).hits, revision: course.revision }
       throw Error('此操作需要本机版。')
     }
-    return { summary, request, image, original, copy, persistent: !!key }
+    return { summary, request, image, original, copy, persistent: !!key, online: !!online }
   }
   return { summary, connect }
 }

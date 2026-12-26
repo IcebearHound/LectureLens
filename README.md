@@ -4,7 +4,7 @@
 
 从一个看不懂的词，走到一段能自己算完的推导。公开阅读版用编译原理作示例：**92 讲、229 则补讲、315 个中英词条、92 道自测**。可直接打开，不用注册或填写密钥。
 
-[公开课程书架](https://icebearhound.github.io/LectureLens/?lens)还提供编译原理、数据库系统、机器学习与计算机图形学的在线课程包。点击课程即可阅读精讲和原稿，也可下载 .lens 留存。首次打开需下载课程包；学习记录仍只保存在当前浏览器。数据库系统的商业教材原件未收录。
+[公开课程书架](https://icebearhound.github.io/LectureLens/?lens)还提供编译原理、数据库系统、机器学习与计算机图形学。点击课程先读讲义、术语和知识地图，原稿、分步演示和译文按需加载。点「离线下载」可保存完整的 .lens 课程包。学习记录只保存在当前浏览器。数据库系统的商业教材原件未收录。
 
 ![公开阅读版：点击术语查看解释、例子和易混点](docs/reader.png)
 
@@ -58,7 +58,9 @@ npm ci
 npm run dev:pages
 # 生成 GitHub Pages 的静态文件
 npm run build:pages
-# 若要在预览中打开公开课程包，按 Pages 工作流下载指定 Release
+# 将指定 Release 中的 .lens 下载到 dist-pages/courses/<发布标签>/，再按 Pages 工作流生成在线资源
+python -m pip install PyMuPDF==1.26.5
+python scripts/public_courses.py dist-pages/courses/public-courses-20261225 --stage
 npm run preview:pages -- --port 7415
 ```
 

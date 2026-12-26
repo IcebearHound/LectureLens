@@ -1,4 +1,4 @@
-import { DownloadLink, receive } from './Download'
+import { DownloadLink } from './Download'
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { Brand, Modal, Spinner } from '../common'
 import { fileSize, reader, activatePackage, type Summary } from './portable'
-import { openPackage } from './archive'
+import { openPackage, openPublished } from './archive'
 import { addFile, catalog, forget, loadFile, type Entry } from './shelf'
 import published from '../../site/published-courses.json'
 import '@fontsource-variable/manrope'
@@ -58,7 +58,7 @@ function Stats({ summary: { course, counts } }: { summary: Summary }) {
 type Selection = { file: File; pack: Awaited<ReturnType<typeof openPackage>> }
 const current = new URLSearchParams(location.search).get('lens')
 const publicKey = (slug: string) => 'public-' + slug
-const publicPath = (slug: string) => './courses/' + published.release + '/' + slug + '.lens'
+const publicPath = (slug: string) => './courses/' + published.release + '/' + slug
 
 export default function Desk({ local = false }: { local?: boolean }) {
   const [shelf, update] = useState<Entry[]>([])
@@ -71,7 +71,6 @@ export default function Desk({ local = false }: { local?: boolean }) {
   const [deleting, confirm] = useState<Entry>()
   const [drag, highlight] = useState(false)
   const [loadingCourse, setLoadingCourse] = useState('')
-  const [percent, progress] = useState<number>()
   const [removing, remove] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const load = async () => {
@@ -108,19 +107,14 @@ export default function Desk({ local = false }: { local?: boolean }) {
   }
   async function readPublished(item: (typeof published.courses)[number]) {
     setLoadingCourse(item.slug)
-    setBusy('正在下载课程包…')
+    setBusy('正在加载讲义与知识地图…')
     alertPublic('')
     try {
-      const response = await fetch(publicPath(item.slug))
-      if (!response.ok) throw Error('课程文件暂不可用，请稍后重试。')
-      const file = await receive(response, progress, item.size)
-      progress(undefined)
-      if (file.size !== item.size) throw Error('课程下载不完整，请重试。')
-      setBusy('正在核对课程目录与索引…')
-      const pack = await openPackage(file)
+      const pack = await openPublished(publicPath(item.slug), item.size)
       if (
         pack.summary.course.id !== item.course.id ||
         pack.summary.course.revision !== item.course.revision ||
+        pack.summary.createdAt !== item.createdAt ||
         pack.summary.personal
       )
         throw Error('课程版本不一致，请稍后重试。')
@@ -131,7 +125,6 @@ export default function Desk({ local = false }: { local?: boolean }) {
     } finally {
       setBusy('')
       setLoadingCourse('')
-      progress(undefined)
     }
   }
   useEffect(() => {
@@ -234,7 +227,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
               <h2>
                 公开课程 <small>{published.courses.length}</small>
               </h2>
-              <p className="subtle">无需安装后端，点击即可阅读。首次打开需要下载课程包。</p>
+              <p className="subtle">原稿和分步演示按需加载，离线下载保留完整课程。</p>
             </div>
             {published.courses.map((item) => (
               <div className="lens-item" key={item.slug}>
@@ -250,18 +243,11 @@ export default function Desk({ local = false }: { local?: boolean }) {
                     {loadingCourse === item.slug ? (
                       <div className="lens-public-status" role="status">
                         {busy}
-                        {percent !== undefined && (
-                          <>
-                            <b>{percent}%</b>
-                            <progress aria-label="课程下载进度" max={100} value={percent} />
-                          </>
-                        )}
                       </div>
                     ) : (
                       <Stats summary={item} />
                     )}
                   </div>
-                  <small>{fileSize(item.size)}</small>
                   {loadingCourse !== item.slug && (
                     <b>
                       在线阅读 <ArrowRight size={15} />
@@ -269,14 +255,17 @@ export default function Desk({ local = false }: { local?: boolean }) {
                   )}
                 </button>
                 <DownloadLink
-                  className="icon-btn"
+                  className="lens-offline"
                   aria-label={'下载 ' + item.course.name}
-                  title="下载 .lens 课程包"
-                  href={publicPath(item.slug)}
+                  title={'下载完整 .lens 课程包 · ' + fileSize(item.size)}
+                  href={publicPath(item.slug) + '.lens'}
                   size={item.size}
                   download={item.course.name + '.lens'}
                 >
                   <Download size={18} />
+                  <span>
+                    离线下载<small>{fileSize(item.size)}</small>
+                  </span>
                 </DownloadLink>
               </div>
             ))}

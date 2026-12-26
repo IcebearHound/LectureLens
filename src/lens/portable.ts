@@ -19,6 +19,7 @@ export type Summary = {
 }
 export type LensReader = {
   summary: Summary
+  online: boolean
   persistent: boolean
   request: (url: string, payload?: unknown) => Promise<unknown>
   image: (path: string, signal: AbortSignal) => Promise<Blob>
@@ -49,7 +50,7 @@ export async function imageBlob(path: string, signal: AbortSignal) {
 }
 
 export function preload(path: string) {
-  if (linked()) return
+  if (linked() || reader?.online) return
   if (!reader) {
     const img = new Image()
     img.src = path

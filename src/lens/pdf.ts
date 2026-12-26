@@ -47,7 +47,7 @@ function asBlob(canvas: HTMLCanvasElement, small: boolean) {
 
 // One worker per open book. Only decompress the current document and its
 // immediate neighbour; big textbooks are read from the Blob in ranges.
-export function renderer(read: (path: string) => Promise<Blob>) {
+export function renderer(read: (path: string) => Promise<Blob>, onlineBase?: string) {
   const worker = new PDFWorker()
   const documents = new Map<string, { task: Promise<PDFDocumentLoadingTask>; uses: number }>()
   const images = new Map<string, Blob>()
@@ -55,17 +55,26 @@ export function renderer(read: (path: string) => Promise<Blob>) {
   let busy = 0,
     bytes = 0
 
-  async function load(path: string) {
+  async function sourceFor(path: string) {
+    if (onlineBase)
+      return {
+        url: new URL(onlineBase + '/' + path, location.href).href,
+        rangeChunkSize: 256 * 1024,
+        disableStream: true,
+        disableAutoFetch: true,
+      }
     const blob = await read(path)
-    const source =
-      blob.size > 8 * 1024 * 1024
-        ? {
-            range: new LocalRange(blob),
-            rangeChunkSize: 512 * 1024,
-            disableStream: true,
-            disableAutoFetch: true,
-          }
-        : { data: new Uint8Array(await blob.arrayBuffer()) }
+    return blob.size > 8 * 1024 * 1024
+      ? {
+          range: new LocalRange(blob),
+          rangeChunkSize: 512 * 1024,
+          disableStream: true,
+          disableAutoFetch: true,
+        }
+      : { data: new Uint8Array(await blob.arrayBuffer()) }
+  }
+  async function load(path: string) {
+    const source = await sourceFor(path)
     const task = getDocument({
       ...source,
       worker,
@@ -107,8 +116,12 @@ export function renderer(read: (path: string) => Promise<Blob>) {
       documents.set(path, current)
       prune()
       try {
-        const task = await current.task
-        const doc = await task.promise
+        const doc = await current.task
+          .then((task) => task.promise)
+          .catch((error) => {
+            if (documents.get(path) === current) documents.delete(path)
+            throw error
+          })
         signal.throwIfAborted()
         const page = await doc.getPage(n)
         signal.throwIfAborted()

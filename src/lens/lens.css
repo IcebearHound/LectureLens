@@ -236,9 +236,25 @@
   font-size: 13px;
   color: var(--accent-ink);
 }
-.lens-public-status progress {
-  width: 100%;
-  accent-color: var(--accent);
+.lens-offline {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-left: 1px solid var(--line);
+  min-width: 128px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 14px;
+}
+.lens-offline:hover {
+  color: var(--accent-ink);
+}
+.lens-offline small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--dim);
 }
 .lens-item {
   display: flex;
@@ -524,6 +540,18 @@
   }
 }
 @media (max-width: 550px) {
+  .lens-published .lens-stats {
+    text-wrap: balance;
+    word-break: keep-all;
+  }
+  .lens-offline {
+    min-width: 84px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .lens-offline svg {
+    width: 15px;
+  }
   .lens-heading {
     align-items: start;
     flex-direction: column;

@@ -18,11 +18,14 @@ def check(base):
         page = browser.new_page(viewport={"width": 1400, "height": 950}, service_workers="block")
         page.set_default_timeout(90000)
         problems = []
+        resources = []
         page.on("pageerror", lambda error: problems.append(str(error)))
 
         def guard(route):
             request = route.request
             url = urlsplit(request.url)
+            if "/courses/" in url.path:
+                resources.append(url.path.split("/courses/", 1)[1])
             if request.method == "GET" and url.netloc == origin.netloc and url.scheme == origin.scheme:
                 route.continue_()
             else:
@@ -37,6 +40,7 @@ def check(base):
             slug, course = item["slug"], item["course"]
             url = base + "?lens=public-" + slug
             card = public.locator(".lens-item").filter(has_text=course["name"])
+            resources.clear()
             expect(card.get_by_role("link", name="下载 " + course["name"])).to_have_attribute(
                 "href", f"./courses/{CATALOG['release']}/{slug}.lens")
             card.get_by_role("button").click()
@@ -49,6 +53,15 @@ def check(base):
                 assert not re.search(r"[？?]|为什么|怎样|如何|怎么|什么是", title), title
             page.keyboard.press("Escape")
             expect(page.locator(".reading img").first).to_have_attribute("src", re.compile("^blob:"), timeout=90000)
+            prefix = f"{CATALOG['release']}/{slug}/"
+            assert resources.count(prefix + "core.zip") == 1, resources
+            assert all(path.startswith(prefix) and path.endswith(("core.zip", ".jpg")) for path in resources), resources
+            print("Initial course requests:", resources, flush=True)
+            page.locator(".article-source button").first.click()
+            expect(page.locator(".article-zoom img")).to_have_attribute("src", re.compile("^blob:"), timeout=90000)
+            assert any(path.endswith("/document.pdf") for path in resources), resources
+            assert not any(path.endswith((".lens", "frames.pdf", "steps.json", ".bin")) for path in resources)
+            page.keyboard.press("Escape")
             if slug == "compiler":
                 lesson = page.locator(".studio-lesson")
                 page.locator(".side-nav .lesson-list").get_by_text("作用域与变量的存储位置", exact=True).click()
@@ -92,9 +105,28 @@ def check(base):
                 page.goto(saved_url, wait_until="domcontentloaded")
                 page.get_by_role("button", name="笔记", exact=True).click()
                 expect(page.get_by_label("本页笔记")).to_have_value("公开课的本地学习笔记", timeout=90000)
+                page.locator(".study-modes").get_by_role("button", name="双语", exact=True).click()
+                expect(page.locator(".parallel-content")).to_be_visible(timeout=90000)
+                assert any(path.endswith("/translation.json") for path in resources)
+            if slug == "compiler":
+                page.goto(url + "#/compiler/study/compiler-03/page/77")
+                expect(page.locator(".original img").first).to_have_attribute("src", re.compile("^blob:"), timeout=90000)
+                assert not any(path.endswith(("frames.pdf", "steps.json")) for path in resources)
+                page.locator(".stage-ribbon .atlas-step-btn").click()
+                expect(page.locator(".staged-tools b")).to_have_text("1 / 16", timeout=90000)
+                page.locator(".staged-tools").get_by_role("button", name="下一步").click()
+                expect(page.locator(".staged-tools b")).to_have_text("2 / 16")
+                expect(page.locator(".staged-image img")).to_be_visible(timeout=90000)
+                assert prefix + "docs/compiler-03/frames.pdf" in resources, resources
+                page.keyboard.press("Escape")
+            assert not any(path.endswith(".lens") for path in resources)
             print("Public course verified:", slug, course["decks"], "documents", flush=True)
             page.get_by_role("link", name="课程书架").click()
             expect(public).to_be_visible()
+            with page.expect_download(timeout=120000) as download:
+                card.get_by_role("link", name="下载 " + course["name"]).click()
+            assert download.value.path().stat().st_size == item["size"]
+            assert resources[-1] == prefix[:-1] + ".lens", resources[-1]
         assert not problems, problems
         browser.close()
 
