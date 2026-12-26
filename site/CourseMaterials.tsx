@@ -1,4 +1,15 @@
-import { ExternalLink, FileText } from 'lucide-react'
+import {
+  ExternalLink,
+  FileText,
+  FlaskConical,
+  ListChecks,
+  History,
+  NotebookPen,
+  LibraryBig,
+} from 'lucide-react'
+import { useContext } from 'react'
+import { RoomContext } from '../src/model'
+import { visit } from './visit'
 import { Modal } from '../src/common'
 
 const source = 'https://github.com/visee-sdu/CompilerCourse'
@@ -10,14 +21,33 @@ const files = [
 ]
 
 export function CourseMaterials({ close }: { close: () => void }) {
+  const room = useContext(RoomContext)
   return (
-    <Modal
-      title="课程资料"
-      subtitle="山东大学计算机科学与技术学院"
-      className="web-materials"
-      close={close}
-    >
+    <Modal title="课程资料" subtitle="山东大学计算机科学与技术学院" className="web-materials" close={close}>
       <div className="modal-content">
+        <div className="web-material-actions">
+          <button onClick={() => visit(room, { stage: 'materials', term: 'lab' })}>
+            <FlaskConical size={16} />
+            实验
+          </button>
+          <button onClick={() => visit(room, { stage: 'materials', term: 'homework' })}>
+            <ListChecks size={16} />
+            作业
+          </button>
+          <button onClick={() => visit(room, { stage: 'materials', term: 'lecture' })}>
+            <LibraryBig size={16} />
+            课件库
+          </button>
+          <button onClick={() => visit(room, { stage: 'review' })}>
+            <History size={16} />
+            复习室
+          </button>
+          <button onClick={() => visit(room, { stage: 'notes' })}>
+            <NotebookPen size={16} />
+            收藏与笔记
+          </button>
+        </div>
+        <h3>题库与教材</h3>
         <ul>
           {files.map(({ title, file }) => (
             <li key={file}>

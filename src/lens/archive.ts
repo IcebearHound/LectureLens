@@ -15,6 +15,7 @@ import { isBox } from '../pdfRanges'
 import type { MathBlock, MathRun } from '../model'
 import type { LensReader, Summary } from './portable'
 import { loadProgress, updateProgress } from './shelf'
+import { compilerEdition, guideRecords, publicStudy } from './compiler'
 
 type Doc = {
   id: string
@@ -396,6 +397,7 @@ async function openArchive(file: Blob, online?: Online) {
   }
   const { course, counts, createdAt, personal } = meta
   const summary: Summary = { course, counts, createdAt, personal }
+  const compiler = compilerEdition(book)
   const docs = new Map(meta.documents.map((d) => [d.id, d]))
   const root = 'course/' + course.id
   const steps = new Map<string, Promise<Record<string, Playback>>>()
@@ -480,8 +482,40 @@ async function openArchive(file: Blob, online?: Online) {
     return output.close()
   }
   async function connect(key?: string, published = false): Promise<LensReader> {
-    const study: Study = { ...initial, ...(key ? await loadProgress(key) : {}) }
-    if (!study.last) {
+    const previous = online && compiler ? publicStudy() : {}
+    const imported = guideRecords(previous, true)
+    const study: Study = {
+      ...initial,
+      ...imported,
+      ...(key ? await loadProgress(key) : {}),
+    }
+    // Both views existed before the merge. Keep both texts when a learner
+    // wrote different notes at the same address in the two readers.
+    for (const [id, original] of Object.entries(imported)) {
+      const saved = study[id]
+      if (
+        id.startsWith('note:') &&
+        typeof original === 'string' &&
+        original &&
+        typeof saved === 'string' &&
+        !saved.includes(original)
+      )
+        study[id] = original.includes(saved) ? original : original + '\n\n' + saved
+      if (id.startsWith('selection:') && Array.isArray(original) && Array.isArray(saved)) {
+        const existing = new Set(saved.map((v) => JSON.stringify(v)))
+        study[id] = [...saved, ...original.filter((v) => !existing.has(JSON.stringify(v)))]
+      }
+    }
+    if (compiler && (!study.last || (online && !location.hash))) {
+      if (study.last?.mode === 'lesson') study.lastDeep = study.last
+      const [code, n] = String(previous.position || '').split('/')
+      const start = book.decks.find((d) => d.code && d.code === code && d.guides[Number(n) - 1])
+      study.last = start
+        ? { deck: start.id, mode: 'guide', n: Number(n) }
+        : study.last?.mode === 'guide'
+          ? study.last
+          : { deck: 'compiler-01', mode: 'guide', n: 1 }
+    } else if (!study.last) {
       const start = book.decks.find((d) => d.lessons?.length)
       if (start) study.last = lessonPlace(start, 1)
     }
@@ -531,7 +565,7 @@ async function openArchive(file: Blob, online?: Online) {
       if (hit) return { hits: (await frame(hit[1], hit[2], Number(hit[3]))).hits, revision: course.revision }
       throw Error('此操作需要本机版。')
     }
-    return { summary, request, image, original, copy, persistent: !!key, online: !!online }
+    return { summary, request, image, original, copy, persistent: !!key, online: !!online, compiler }
   }
   return { summary, connect }
 }

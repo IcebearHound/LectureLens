@@ -20,6 +20,7 @@ export type Summary = {
 export type LensReader = {
   summary: Summary
   online: boolean
+  compiler: boolean
   persistent: boolean
   request: (url: string, payload?: unknown) => Promise<unknown>
   image: (path: string, signal: AbortSignal) => Promise<Blob>

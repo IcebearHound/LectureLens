@@ -425,7 +425,7 @@ export function AtlasIndex({
             set('notes')
           }}
         >
-          <b>{data.stats.cards}</b>原稿补讲
+          <b>{data.stats.cards}</b>补讲
         </button>
         <button
           aria-label="查看图文核读"

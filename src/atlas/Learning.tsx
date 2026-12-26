@@ -97,7 +97,7 @@ export function Supplement({ d, card, choose }: { d: AtlasDeck; card: Note; choo
         <>
           <span className="atlas-kicker">
             <BookOpenCheck size={16} />
-            原稿补讲 · {span(card)}
+            {card.standalone ? '独立例题' : '原稿补讲'} · {span(card)}
           </span>
           <h3>
             <Inline text={card.title} />
@@ -243,9 +243,9 @@ export function StudyAtlas() {
           <ChevronDown size={16} />
         </summary>
         {cards.map((card, i) => (
-          <details className="more-insight inline-supplement" key={card.start} open={i === 0}>
+          <details className="more-insight inline-supplement" key={supplementId(d.id, card)} open={i === 0}>
             <summary>
-              <span>{span(card)}</span>
+              <span>{card.standalone ? '独立例题' : span(card)}</span>
               <Inline text={card.title} />
               <ChevronDown size={16} />
             </summary>
@@ -278,7 +278,7 @@ export function StudyAtlas() {
       )}
       {own && <Recall d={d} card={own} />}
       {cards.map((card) => (
-        <details key={card.start} className="more-insight">
+        <details key={supplementId(d.id, card)} className="more-insight">
           <summary>
             <BookOpenCheck size={16} />
             补讲 · <Inline text={card.title} /> <ChevronDown size={15} />

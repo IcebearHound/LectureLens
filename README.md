@@ -2,7 +2,7 @@
 
 **[打开学习平台](https://icebearhound.github.io/LectureLens/)** · **[公开课程书架](https://icebearhound.github.io/LectureLens/?lens)** · **[新建课程](https://icebearhound.github.io/LectureLens/?new)** · [Windows 安装](docs/Windows部署.md) · [手动安装](docs/本机使用.md)
 
-从一个看不懂的词，走到一段能自己算完的推导。公开阅读版用编译原理作示例：**92 讲、229 则补讲、315 个中英词条、92 道自测**。可直接打开，不用注册或填写密钥。
+从一个看不懂的词，走到一段能自己算完的推导。[编译原理](https://icebearhound.github.io/LectureLens/?lens=public-compiler)以 **92 讲**为主线，配有 **112 篇深入讲、251 则补讲、315 个中英词条和 204 道自测**。可直接打开，不用注册或填写密钥。
 
 [公开课程书架](https://icebearhound.github.io/LectureLens/?lens)还提供编译原理、数据库系统、机器学习与计算机图形学。点击课程先读讲义、术语和知识地图，原稿、分步演示和译文按需加载。点「离线下载」可保存完整的 .lens 课程包。学习记录只保存在当前浏览器。数据库系统的商业教材原件未收录。
 
@@ -12,6 +12,7 @@
 
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。
 - 从[第一讲](https://icebearhound.github.io/LectureLens/#/01/1)点「源程序」，再沿着释义里的链接查下一个词。用 `Ctrl+K` 搜中文名、别名、英文或讲解内容。
+- 点「深入讲」优先看与当前页码相关的推导，也可按章选择。点「精讲」回到主线。比如在 [DFA 最小化](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-03/guide/7/note/71)中，可以先看四状态例题，再展开标有「原题」的八状态例题，对照第 71 页课件。「课程资料」里还有实验、作业、复习室和题库。
 - 点每讲上方的「原稿对照」，在新标签页跳到这讲对应的课件页；点「原始 PPTX」可下载整份课件。第 11 章的原件是 PDF。
 - 点讲义上方的「课程资料」，可打开[山东大学编译原理与技术课程仓库](https://github.com/visee-sdu/CompilerCourse)里的中英文 501 题题库、优选习题答案和教材目录。PDF 由源仓库提供。
 - 想知道这章要解决什么，点「本章总结」。点目标或讲解回到对应位置，点术语直接看解释。「本节总结」把每一步用到的条件、结论和出处放在一起。

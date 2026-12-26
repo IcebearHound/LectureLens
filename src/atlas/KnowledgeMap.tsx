@@ -40,6 +40,7 @@ import { type Deck, type Page, type Guide, errorText, imgUrl, useRoom } from '..
 import {
   useAtlas,
   pathTo,
+  supplementId,
   previewStep,
   frameSrc,
   span,
@@ -407,7 +408,7 @@ function ReadAlong({
       <TablePractice page={raw} did={d.id} />
       {own && <Supplement d={d} card={own} choose={choose} />}
       {cards.map((card) => (
-        <Supplement key={card.start + ':' + card.end} d={d} card={card} choose={choose} />
+        <Supplement key={supplementId(d.id, card)} d={d} card={card} choose={choose} />
       ))}
       {!cards.length && guided && (
         <div className="atlas-guide">

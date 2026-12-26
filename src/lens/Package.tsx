@@ -308,7 +308,8 @@ export function Contents({ close }: { close: () => void }) {
       <div className="lens-catalog-head">
         <div className="spread">
           <span>
-            {course.decks} 份资料 · {course.pages.toLocaleString()} 页 · {counts.lessons} 篇精讲
+            {course.decks} 份资料 · {course.pages.toLocaleString()} 页 · {counts.lessons} 篇
+            {reader?.compiler ? '深入讲' : '精讲'}
           </span>
           <div className="row">
             <button className="link-btn" onClick={() => showCopy(true)}>

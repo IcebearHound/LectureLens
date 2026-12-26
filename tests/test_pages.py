@@ -38,13 +38,20 @@ class PublicEdition(unittest.TestCase):
         lessons = [g for c in course["chapters"] for g in c["guides"]]
         self.assertEqual([len(c["guides"]) for c in course["chapters"]], [10, 9, 11, 18, 17, 15, 8, 4])
         self.assertEqual(len(course["terms"]), 315)
-        self.assertEqual(sum(len(g["extras"]) for g in lessons), 229)
+        extras = [note for g in lessons for note in g["extras"]]
+        self.assertEqual(len(extras), 251)
+        self.assertEqual(sum("sourcePage" in note for note in extras), 22)
         for guide in lessons:
             self.assertNotRegex(guide["section"], r"[?？]")
             self.assertNotRegex(guide["title"], r"[?？]")
             anchors = [note["anchor"] for note in guide["extras"]]
             self.assertEqual(len(anchors), len(set(anchors)))
-            self.assertTrue(all(n.isdecimal() for n in anchors))
+            for note in guide["extras"]:
+                if "sourcePage" in note:
+                    self.assertIn(str(note["sourcePage"]), anchors)
+                    self.assertEqual(note["anchor"], "p" + str(note["sourcePage"]))
+                else:
+                    self.assertTrue(note["anchor"].isdecimal())
             quiz = guide["quiz"]
             self.assertEqual(len(set(quiz["options"])), 3)
             self.assertIn(quiz["answer"], range(3))
@@ -52,12 +59,14 @@ class PublicEdition(unittest.TestCase):
         for guide in lessons[:-4]:
             self.assertTrue(guide["extras"], guide["title"])
         body = json.dumps(course, ensure_ascii=False)
-        self.assertNotRegex(
-            body,
-            r"(?i)(?:\.(?:docx?|pptx?|pdf|sqlite)\b|[A-Z]:[\\/]|@[a-z0-9.-]+\.[a-z]{2,}|/api/|(?:原稿|原页|第\s*\d+\s*页|必考))",
-        )
+        self.assertNotRegex(body, r"(?i)(?:\.(?:docx?|pptx?|pdf|sqlite)\b|[A-Z]:[\\/]|@[a-z0-9.-]+\.[a-z]{2,}|/api/|必考)")
         self.assertNotIn("作业", body)
         self.assertNotIn("provider", body)
+        # The 229 standalone examples must still work without the slides.
+        for guide in lessons:
+            guide["extras"] = [n for n in guide["extras"] if "sourcePage" not in n]
+        body = json.dumps(course, ensure_ascii=False)
+        self.assertNotRegex(body, r"原稿|原页|第\s*\d+\s*页")
 
     def test_compiler_reference_files_and_page_ranges(self):
         folder = ROOT / "public/compiler-originals"

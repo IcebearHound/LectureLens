@@ -80,6 +80,7 @@ import './atlas/atlas.css'
 import './studio/studio.css'
 
 const Workshop = lazy(() => import('./practice/Workshop'))
+const CompilerReader = lazy(() => import('../site/main'))
 const KnowledgeMap = lazy(() => import('./atlas/KnowledgeMap'))
 const Control = lazy(() => import('./control/Control'))
 
@@ -319,6 +320,8 @@ export default function App() {
   const here = activeBook?.decks.length
     ? resolvePlace(activeBook, (route.cid === cid ? route.place : undefined) || state.last)
     : undefined
+  const classic =
+    reader?.compiler && route.stage === 'study' && here?.place.mode === 'guide' && !!here.deck.code
   const terms = useMemo(() => {
     const base = new Map(activeBook?.terms.map((t) => [t.name, t]) || [])
     if (here?.place.summary) {
@@ -404,6 +407,7 @@ export default function App() {
       )
         save({
           last: here.place,
+          ...(reader?.compiler && here.article ? { lastDeep: here.place } : {}),
           ['read:' + here.deck.id]: here.place,
           ...(here.deck.kind === 'lecture' ? { lastLecture: here.place } : {}),
         })
@@ -641,6 +645,7 @@ export default function App() {
     }
   }
   useEffect(() => {
+    if (classic) return
     const keys = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || modal || document.querySelector('dialog[open]')) return
       const tag = (e.target as HTMLElement).tagName
@@ -761,7 +766,11 @@ export default function App() {
     content = (
       <RoomContext.Provider value={room}>
         <AtlasProvider key={cid} epoch={markEpoch[cid] || 0} refresh={refresh}>
-          {route.stage === 'study' ? (
+          {classic ? (
+            <Suspense fallback={<Spinner>打开编译原理讲义…</Spinner>}>
+              <CompilerReader />
+            </Suspense>
+          ) : route.stage === 'study' ? (
             <StudyView key={cid} />
           ) : route.stage === 'map' ? (
             <Suspense
@@ -860,7 +869,7 @@ export default function App() {
   }
   return (
     <div className={'app' + (immersive ? ' immersive' : '')}>
-      {!immersive && (
+      {!immersive && !classic && (
         <header className="topbar">
           <button
             aria-label={reader ? '查看课程包目录' : '切换课程'}

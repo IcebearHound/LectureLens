@@ -160,6 +160,7 @@ export type Place = {
   article?: string
   step?: number
   summary?: SummaryLevel
+  note?: string
 }
 export type Stage = 'study' | 'materials' | 'terms' | 'review' | 'notes' | 'map'
 export type Route = { cid: string; stage: Stage; place?: Place; term?: string }
@@ -211,7 +212,12 @@ export type ModelConfig = {
 }
 export type Review = { due: number; level: number; count: number; at: number }
 export type Grade = { choice: number; ok: boolean; at: number }
-export type Study = Record<string, unknown> & { last?: Place; lastLecture?: Place; pageMarks?: Marks }
+export type Study = Record<string, unknown> & {
+  last?: Place
+  lastLecture?: Place
+  lastDeep?: Place
+  pageMarks?: Marks
+}
 export type Ref = { deck: string; page: number; title: string; step?: number }
 export type Precedence = {
   source: number
@@ -455,6 +461,7 @@ export function resolvePlace(book: Book, place?: Place) {
       })
   const rendered = mode === 'page' || guide.kind === 'extract'
   const actual: Place = article ? lessonPlace(deck, n) : { deck: deck.id, mode, n }
+  if (mode === 'guide' && place?.note) actual.note = place.note
   if (
     deck.kind === 'lecture' &&
     place?.deck === deck.id &&
@@ -498,7 +505,8 @@ export function readRoute(): Route {
       } else
         base.place = { deck: a, mode: mode === 'page' || mode === 'parallel' ? mode : 'guide', n: Number(c) }
       if (summary === 'section' || summary === 'chapter') base.place.summary = summary
-      base.term = t ? decodeURIComponent(t) : undefined
+      if (mode === 'guide' && t === 'note' && /^p?\d+$/.test(via || '')) base.place.note = via
+      else base.term = t ? decodeURIComponent(t) : undefined
     } else if (stage === 'map' && a && b && /^[\w-]+$/.test(a) && /^\d+$/.test(b)) {
       base.term = a + '/' + b
       if (c === 'graph' || c === 'flow') base.term += '/' + c
@@ -529,6 +537,7 @@ export function routeHash(r: Route) {
       (r.place.summary ? r.place.summary + '-' : '') + mode,
       article ? article + (step && step > 1 ? '~' + step : '') : String(n),
     )
+    if (mode === 'guide' && r.place.note && !r.term) segments.push('note', r.place.note)
   }
   if (r.term)
     segments.push(

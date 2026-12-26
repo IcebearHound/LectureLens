@@ -52,6 +52,15 @@ def check(base):
             for title in page.locator(".lens-unit b").all_text_contents():
                 assert not re.search(r"[？?]|为什么|怎样|如何|怎么|什么是", title), title
             page.keyboard.press("Escape")
+            if slug == "compiler":
+                expect(page.locator(".web-app .lesson h1")).to_have_text("编译器的定义与输入输出")
+                expect(page.locator(".side-nav .course-choice")).to_contain_text("92 讲")
+                assert all(path.endswith("/core.zip") for path in resources), resources
+                page.locator(".web-deep").click()
+                dialog = page.locator(".web-deep-dialog")
+                expect(dialog).to_contain_text("112 篇")
+                expect(dialog.locator("section button")).to_have_count(17)
+                dialog.locator("section button").first.click()
             expect(page.locator(".reading img").first).to_have_attribute("src", re.compile("^blob:"), timeout=90000)
             prefix = f"{CATALOG['release']}/{slug}/"
             assert resources.count(prefix + "core.zip") == 1, resources
@@ -116,6 +125,17 @@ def check(base):
                 expect(page.locator(".parallel-content")).to_be_visible(timeout=90000)
                 assert any(path.endswith("/translation.json") for path in resources)
             if slug == "compiler":
+                page.goto(url + "#/compiler/study/compiler-03/guide/7/note/71")
+                expect(page.locator("#note-71[open]")).to_contain_text("一轮分组为什么不够")
+                expect(page.locator("#note-p71")).to_contain_text("给八个状态分组")
+                page.locator(".web-deep").click()
+                dialog.get_by_text("最小 DFA 的状态数验证").click()
+                expect(page.locator(".studio-lesson h1")).to_contain_text("最小 DFA")
+                page.locator(".study-modes").get_by_role("button", name="精讲", exact=True).click()
+                expect(page.locator(".web-app .lesson h1")).to_contain_text("DFA 最小化")
+                page.locator("#note-p71 summary").first.click()
+                page.locator("#note-p71 .web-example-link").click()
+                expect(page).to_have_url(url + "#/compiler/study/compiler-03/page/71")
                 page.goto(url + "#/compiler/study/compiler-03/page/77")
                 expect(page.locator(".original img").first).to_have_attribute("src", re.compile("^blob:"), timeout=90000)
                 assert not any(path.endswith(("frames.pdf", "steps.json")) for path in resources)
@@ -125,6 +145,14 @@ def check(base):
                 expect(page.locator(".staged-tools b")).to_have_text("2 / 16")
                 expect(page.locator(".staged-image img")).to_be_visible(timeout=90000)
                 assert prefix + "docs/compiler-03/frames.pdf" in resources, resources
+                page.keyboard.press("Escape")
+                page.goto(url + "#/compiler/map/compiler-03/71")
+                expect(page.get_by_role("button", name="查看补讲")).to_contain_text("251")
+                expect(page.locator(".atlas-copy")).to_contain_text("一轮分组为什么不够")
+                expect(page.locator(".atlas-copy")).to_contain_text("给八个状态分组")
+                page.goto(url + "#/compiler/study/compiler-03/guide/7")
+                page.locator(".web-deep").click()
+                expect(page.locator(".web-resume")).to_contain_text("最小 DFA 的状态数验证")
                 page.keyboard.press("Escape")
             assert not any(path.endswith(".lens") for path in resources)
             print("Public course verified:", slug, course["decks"], "documents", flush=True)

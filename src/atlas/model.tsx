@@ -1,5 +1,6 @@
 import { createContext, useState, useCallback, useContext, useEffect, type ReactNode } from 'react'
 import { api, errorText, useRoom, type Deck, type Review, schedule, reviewTime } from '../model'
+import { compilerEdition, withStandaloneExamples } from '../lens/compiler'
 
 export type Priority = 'key' | 'normal' | 'extra' | 'meta'
 export type Edit = {
@@ -95,6 +96,7 @@ export type Assessment = {
   }[]
 }
 export type Note = {
+  standalone?: boolean
   start: number
   end: number
   guide: number
@@ -223,6 +225,7 @@ export function AtlasProvider({
   const cid = course.id
   const retry = useCallback(() => again((i) => i + 1), [])
   const ready = book.decks.some((d) => d.kind === 'lecture' && !d.sourceCode)
+  const compiler = compilerEdition(book)
   useEffect(() => {
     let disposed = false
     fail('')
@@ -231,6 +234,7 @@ export function AtlasProvider({
       return
     }
     api<Atlas>(apiRoot(cid))
+      .then((value) => (compiler ? withStandaloneExamples(value) : value))
       .then((value) => {
         if (disposed) return
         if (value.revision !== course.revision) {
@@ -245,12 +249,12 @@ export function AtlasProvider({
     return () => {
       disposed = true
     }
-  }, [cid, course.revision, epoch, attempt, ready, refresh])
+  }, [cid, course.revision, epoch, attempt, ready, refresh, compiler])
   const current = ready && data?.course === cid && data.revision === course.revision ? data : undefined
   const edit = async (deck: string, changes: Change[]) => {
     if (!current) throw Error('请等待本机分析完成。')
     const fresh = await api<Atlas>(apiRoot(cid) + '/edit', { deck, changes, stamp: current.stamp })
-    set(fresh)
+    set(compiler ? await withStandaloneExamples(fresh) : fresh)
   }
   return (
     <Context.Provider value={{ data: current, error, retry, edit, refresh }}>{children}</Context.Provider>
@@ -264,7 +268,9 @@ export function useAtlas() {
 }
 
 export function supplementId(did: string, card: Note) {
-  return (card.personal ? 'u:' : 'a:') + did + ':' + card.start + ':' + card.end
+  return (
+    (card.personal ? 'u:' : card.standalone ? 'example:' : 'a:') + did + ':' + card.start + ':' + card.end
+  )
 }
 export function personalNote(p: AtlasPage): Note | undefined {
   const value = p.edit

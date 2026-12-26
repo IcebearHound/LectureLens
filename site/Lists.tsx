@@ -392,7 +392,12 @@ export function Finder({
             <button key={address(t)} onClick={() => jump(t.item, undefined, t.extra)}>
               <span>
                 <small>
-                  {chapterLabel(t.item.chapter)} · {t.extra ? '补讲' : t.item.chapter.title}
+                  {chapterLabel(t.item.chapter)} ·{' '}
+                  {t.extra?.sourcePage
+                    ? '原题补讲 · 第 ' + t.extra.sourcePage + ' 页'
+                    : t.extra
+                      ? '补讲'
+                      : t.item.chapter.title}
                 </small>
                 <b>
                   <Inline text={t.title} />

@@ -49,7 +49,9 @@ class BookBoundary extends Component<{ children: ReactNode }> {
 
 function Stats({ summary: { course, counts } }: { summary: Summary }) {
   const parts = [course.decks + ' 份资料', course.pages.toLocaleString() + ' 页']
-  if (counts.lessons) parts.push(counts.lessons + ' 篇精讲')
+  if (course.id === 'compiler' && counts.guides) {
+    parts.splice(0, 2, counts.guides + ' 讲', counts.lessons + ' 篇深入讲')
+  } else if (counts.lessons) parts.push(counts.lessons + ' 篇精讲')
   if (counts.terms) parts.push(counts.terms.toLocaleString() + ' 个术语')
   if (counts.translatedPages) parts.push(counts.translatedPages + ' 页译文')
   return <p className="lens-stats">{parts.join(' · ')}</p>

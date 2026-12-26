@@ -1,10 +1,17 @@
 import { createContext, useContext } from 'react'
 import data from 'virtual:teaching-texts'
-import { placeKey, type Guide, type Term, type Place, type SummaryLevel } from '../src/model'
+import { placeKey, routeHash, type Guide, type Term, type Place, type SummaryLevel } from '../src/model'
 import { norm } from '../src/termTokens'
 
 export const repo = 'https://github.com/IcebearHound/LectureLens'
-export type Extra = { anchor: string; title: string; body: string; question: string; answer: string }
+export type Extra = {
+  anchor: string
+  sourcePage?: number
+  title: string
+  body: string
+  question: string
+  answer: string
+}
 export type LessonGuide = Guide & { extras: Extra[] }
 export type Chapter = { code: string; title: string; guides: LessonGuide[] }
 export type Course = { id: string; name: string; chapters: Chapter[]; terms: Term[] }
@@ -20,7 +27,9 @@ export type Item = {
 export type Reading = { item: Item; extra?: Extra; summary?: SummaryLevel }
 export type Jump = (item: Item, highlight?: string, extra?: Extra) => void
 export const address = ({ item, extra, summary }: Reading) =>
-  '#/' + item.path + (summary ? '/' + summary : extra ? '/note/' + extra.anchor : '')
+  item.place.deck === item.chapter.code
+    ? '#/' + item.path + (summary ? '/' + summary : extra ? '/note/' + extra.anchor : '')
+    : routeHash({ cid: 'compiler', stage: 'study', place: { ...item.place, summary, note: extra?.anchor } })
 export function resolveReading(paths: Map<string, Item>, path: string, fallback: Item): Reading {
   const [base, anchor] = path.split('/note/')
   const [key, summary] = base.split(/\/(?=chapter$|section$)/)
@@ -40,7 +49,7 @@ export function searchPassages(passages: Passage[], query: string) {
   return passages.filter((p) => p.search.includes(query)).sort((a, b) => rank(a) - rank(b))
 }
 export const builtIn: Course = { ...data, id: 'compiler', name: '编译原理' }
-export function catalog(course: Course) {
+export function catalog(course: Course, packaged = false) {
   const terms = new Map(course.terms.map((t) => [t.name, t]))
   const groups = new Map<string, Item[]>()
   const items: Item[] = []
@@ -50,7 +59,7 @@ export function catalog(course: Course) {
     const { code, guides } = chapter
     const group: Item[] = []
     for (const [i, guide] of guides.entries()) {
-      const place: Place = { deck: code, mode: 'guide', n: i + 1 }
+      const place: Place = { deck: packaged ? 'compiler-' + code : code, mode: 'guide', n: i + 1 }
       const content = [
         guide.title,
         guide.section,
@@ -107,9 +116,9 @@ export function useCatalog() {
   return value
 }
 
-export function chapterLabel(chapter: Chapter) {
+export function chapterLabel(chapter: Pick<Chapter, 'code'>) {
   return chapter.code === 'exam' ? '复习' : '第 ' + Number(chapter.code) + ' 章'
 }
 export const noteKey = (item: Item) => 'note:' + item.id
 export const starKey = (name: string) => 'star:' + name
-export const pinKey = (item: Item) => 'pin:' + item.id
+export const pinKey = (item: Item) => (item.place.deck === item.chapter.code ? 'pin:' : 'bookmark:') + item.id

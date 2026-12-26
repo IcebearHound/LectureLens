@@ -1,6 +1,123 @@
 .web-app .course-choice {
   align-items: center;
 }
+.web-app .top-actions .lens-index-btn svg {
+  display: block;
+}
+.web-app .web-deep {
+  background: var(--light);
+  color: var(--accent-ink);
+  border-radius: 9px;
+  font-weight: 600;
+  padding: 7px 11px;
+  white-space: nowrap;
+}
+.web-deep:hover,
+.web-material-actions button:hover {
+  background: var(--accent);
+  color: white;
+}
+.web-source-label {
+  display: inline-block;
+  color: var(--mint);
+  margin-right: 8px;
+  font-weight: 600;
+}
+.web-example-link {
+  margin: 0 0 12px 25px;
+}
+.web-material-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.web-material-actions button {
+  gap: 6px;
+  padding: 9px 12px;
+  background: var(--light);
+  color: var(--accent-ink);
+  border-radius: 9px;
+  font-size: 14px;
+}
+.modal.web-deep-dialog {
+  width: min(600px, 94vw);
+}
+.web-deep-select {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--dim);
+  font-size: 14px;
+  margin: 16px 22px 0;
+}
+.web-deep-select select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: white;
+  color: var(--heading);
+  border-radius: 9px;
+}
+.web-deep-dialog section + section {
+  margin-top: 22px;
+}
+.web-deep-dialog .web-resume {
+  padding: 0 0 16px;
+  text-align: left;
+  display: block;
+  white-space: normal;
+}
+.web-deep-dialog h3 {
+  font-size: 14px;
+  color: var(--accent-ink);
+  margin-bottom: 6px;
+}
+.web-deep-dialog section button {
+  display: flex;
+  width: 100%;
+  text-align: left;
+  padding: 13px 4px;
+  gap: 10px;
+  color: var(--heading);
+  border-bottom: 1px solid var(--line);
+  line-height: 1.6;
+  font-size: 15px;
+}
+.web-deep-dialog section button:hover {
+  color: var(--accent-ink);
+  background: var(--wash);
+}
+.web-deep-dialog section button > span {
+  flex: 1;
+  min-width: 0;
+}
+.web-deep-dialog section small {
+  color: var(--dim);
+  white-space: nowrap;
+}
+@media (max-width: 550px) {
+  .web-app .web-originals span,
+  .web-app .web-resource-bar .link-quiet svg {
+    display: none;
+  }
+  .web-app .web-resource-bar .link-quiet {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .web-app .web-deep {
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  .web-app .web-deep svg {
+    display: none;
+  }
+  .web-resource-bar {
+    column-gap: 10px;
+  }
+}
 @media (max-width: 1270px) {
   .web-app .search-btn {
     width: 34px;

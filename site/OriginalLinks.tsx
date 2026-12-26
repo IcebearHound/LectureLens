@@ -1,4 +1,7 @@
 import { DownloadLink } from '../src/lens/Download'
+import { useContext } from 'react'
+import { RoomContext } from '../src/model'
+import { SourceLink } from '../src/lens/Media'
 import { Download, ExternalLink } from 'lucide-react'
 import { hosted } from '../src/service'
 import type { Item } from './catalog'
@@ -8,11 +11,28 @@ const sourceBase =
   (hosted ? import.meta.env.BASE_URL : 'https://icebearhound.github.io/LectureLens/') + 'compiler-originals/'
 
 export function OriginalLinks({ current: { chapter, guide } }: { current: Item }) {
+  const room = useContext(RoomContext)
   const original = originals[chapter.code as keyof typeof originals]
   if (!original) return null
   const isPpt = original.file.endsWith('.pptx')
   const pdf = sourceBase + encodeURIComponent(original.file.replace(/\.pptx$/, '.pdf'))
   const range = guide.start === guide.end ? guide.start : `${guide.start}–${guide.end}`
+  if (room)
+    return (
+      <nav className="web-originals" aria-label="本讲原课件">
+        <button
+          className="link-quiet"
+          onClick={() => room.go({ deck: room.deck.id, mode: 'page', n: guide.anchor })}
+        >
+          <ExternalLink size={15} />
+          原稿对照 <span>第 {range} 页</span>
+        </button>
+        <SourceLink className="link-quiet" deck={room.deck} aria-label={isPpt ? '原始 PPTX' : '原始 PDF'}>
+          <Download size={15} />
+          {isPpt ? '原始 PPTX' : '原始 PDF'}
+        </SourceLink>
+      </nav>
+    )
 
   return (
     <nav className="web-originals" aria-label="本讲原课件">

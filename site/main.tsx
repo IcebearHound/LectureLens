@@ -1,5 +1,5 @@
 import { Inline } from '../src/Prose'
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   BookA,
   Bookmark,
@@ -10,6 +10,9 @@ import {
   CircleHelp,
   ChevronsUpDown,
   FlaskConical,
+  FileArchive,
+  BookOpenText,
+  Map as MapIcon,
   FolderOpen,
   History,
   Layers,
@@ -28,7 +31,10 @@ import { useSelectionTools } from '../src/SelectionTools'
 import { preferences } from '../src/preferences'
 import { hosted } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
-import { TeachingContext, pad, useTeaching, type Activity, type Study } from '../src/model'
+import { RoomContext, TeachingContext, pad, useTeaching, type Activity, type Study } from '../src/model'
+import { reader } from '../src/lens/portable'
+import { compilerStorage, guideRecords, publicStudy } from '../src/lens/compiler'
+import { visit } from './visit'
 import { Checkpoint, LessonSurface } from '../src/Teaching'
 import { Handoff, Recap, RecapBar } from '../src/summary/Recap'
 import { linkGuide, turnRecap } from '../src/summary/outline'
@@ -58,6 +64,7 @@ import '../src/practice/workshop.css'
 import './reader.css'
 
 const Workshop = lazy(() => import('../src/practice/Workshop'))
+const DeepLessons = lazy(() => import('./DeepLessons'))
 const tabs = [
   { id: 'study', name: '课程学习', icon: BookOpen },
   { id: 'terms', name: '术语库', icon: BookA },
@@ -68,6 +75,7 @@ type Sheet =
   | 'study'
   | 'terms'
   | 'practice'
+  | 'deep'
   | 'materials'
   | 'records'
   | 'notes'
@@ -81,17 +89,8 @@ type Sheet =
   | Activity
 const mobileQuery = matchMedia('(max-width:980px)')
 
-function initial(key: string): Study {
-  try {
-    const data = JSON.parse(localStorage.getItem(key) || '{}')
-    if (data && typeof data === 'object' && !Array.isArray(data)) return data
-  } catch {
-    /* A blocked or cleared storage area must not prevent reading. */
-  }
-  return {}
-}
-
 function Extras({ current }: { current: Item }) {
+  const room = useContext(RoomContext)
   const extras = current.guide.extras
   const { notice } = useTeaching()
   if (!extras.length) return null
@@ -106,6 +105,7 @@ function Extras({ current }: { current: Item }) {
           <summary>
             <ChevronRight size={16} />
             <span>
+              {e.sourcePage && <small className="web-source-label">原题</small>}
               <Inline text={e.title} />
             </span>
             <a
@@ -132,6 +132,19 @@ function Extras({ current }: { current: Item }) {
           <p>
             <Marked text={e.body} />
           </p>
+          {e.sourcePage && (
+            <button
+              className="link-btn web-example-link"
+              onClick={() =>
+                visit(room, {
+                  stage: 'study',
+                  place: { deck: 'compiler-' + current.chapter.code, mode: 'page', n: e.sourcePage! },
+                })
+              }
+            >
+              对照课件第 {e.sourcePage} 页 <ChevronRight size={15} />
+            </button>
+          )}
           <div className="think">
             <strong>
               <Inline text={e.question} />
@@ -213,16 +226,28 @@ function Controls({
   )
 }
 
-function Reader({ connect }: { connect: () => void }) {
+function Reader({ connect }: { connect?: () => void }) {
   const { course, items, paths, terms } = useCatalog()
-  const storage = 'lecturelens:pages:' + course.id + ':v1'
-  const [state, update] = useState(() => initial(storage))
+  const room = useContext(RoomContext)
+  const storage = compilerStorage
+  const [local, update] = useState<Study>(() => (room ? {} : publicStudy()))
+  const state = room?.state ?? local
   const [stored, ok] = useState(true)
   const find = () =>
     resolveReading(paths, location.hash ? location.hash.slice(2) : String(state.position || ''), items[0])
-  const [reading, move] = useState(find)
+  const [standalone, move] = useState(find)
+  const code = room?.deck.code
+  const n = room?.place.n
+  const summary = room?.place.summary
+  const note = room?.place.note
+  const reading = useMemo(() => {
+    if (!code) return standalone
+    const item = paths.get(code + '/' + n)!
+    return { item, summary, extra: item.guide.extras.find((e) => e.anchor === note) }
+  }, [code, n, summary, note, paths, standalone])
   const { item: current, extra } = reading
   const [sheet, open] = useState<Sheet>(() => {
+    if (room) return 'study'
     const query = new URLSearchParams(location.search)
     if (query.has('backend')) return 'about'
     if (query.has('new')) return 'new'
@@ -232,12 +257,23 @@ function Reader({ connect }: { connect: () => void }) {
   const [left, outline] = useState(true)
   const [right, pane] = useState(true)
   const [tab, choose] = useState<'terms' | 'notes'>('terms')
-  const [trail, setTrail] = useState<string[]>([])
+  const [trail, setTrail] = useState<string[]>(() =>
+    room?.route.term && terms.has(room.route.term) ? [room.route.term] : [],
+  )
   const [message, show] = useState('')
   const timer = useRef(0)
   const main = useRef<HTMLElement>(null)
   const materialsTrigger = useRef<HTMLButtonElement>(null)
-  const save = (patch: Study) => update((old) => ({ ...old, ...patch }))
+  const save = (patch: Study) => {
+    if (room) room.save(patch)
+    else {
+      update((old) => ({ ...old, ...patch }))
+      if (hosted)
+        void import('../src/lens/shelf')
+          .then(({ updateProgress }) => updateProgress('public-compiler', guideRecords(patch, true), true))
+          .catch(() => {})
+    }
+  }
   const notice = (s: string) => {
     clearTimeout(timer.current)
     show(s)
@@ -251,14 +287,20 @@ function Reader({ connect }: { connect: () => void }) {
     save,
     notice,
     definition: (quote) => terms.get(quote)?.meaning,
-    connect: () => open('about'),
+    connect: connect ? () => open('about') : undefined,
     unavailable: '公开阅读版不调用 AI。请在本机服务打开对应课程并连接模型；这里仍可写评论、引用课内释义。',
   })
   const visiblePlace = { ...place, summary: reading.summary }
   const go = (to: typeof place) => {
-    const item = paths.get(to.deck + '/' + to.n)
+    const item = paths.get(to.deck.replace(/^compiler-/, '') + '/' + to.n)
     if (!item) return
     if (!to.summary) return jump(item)
+    if (room) {
+      room.go({ ...item.place, summary: to.summary })
+      setTrail([])
+      close()
+      return
+    }
     const dest = { item, summary: to.summary }
     const hash = address(dest)
     if (location.hash !== hash) history.pushState(null, '', hash)
@@ -268,14 +310,18 @@ function Reader({ connect }: { connect: () => void }) {
   }
   const close = () => open('study')
   const create = () => {
+    if (room) return location.assign('?new')
     if (hosted) open('new')
     else location.assign('?new')
   }
   const jump: Jump = (item, highlight, extra) => {
     if (!item) return
-    const hash = address({ item, extra })
-    if (hash !== location.hash) window.history.pushState(null, '', hash)
-    move({ item, extra })
+    if (room) room.go({ ...item.place, note: extra?.anchor })
+    else {
+      const hash = address({ item, extra })
+      if (hash !== location.hash) window.history.pushState(null, '', hash)
+      move({ item, extra })
+    }
     setTrail(highlight ? [highlight] : [])
     close()
     if (highlight) choose('terms')
@@ -301,8 +347,10 @@ function Reader({ connect }: { connect: () => void }) {
     side('terms')
   }
   useEffect(() => {
+    if (room && !reader?.online) return
     try {
-      localStorage.setItem(storage, JSON.stringify({ ...state, position: current.path }))
+      const progress = room ? { ...publicStudy(), ...guideRecords(state, false) } : state
+      localStorage.setItem(storage, JSON.stringify({ ...progress, position: current.path }))
       ok(true)
     } catch {
       ok(false)
@@ -327,7 +375,7 @@ function Reader({ connect }: { connect: () => void }) {
       course.name +
       ' | LectureLens'
     const hash = address(reading)
-    if (location.hash !== hash) window.history.replaceState(null, '', hash)
+    if (!room && location.hash !== hash) window.history.replaceState(null, '', hash)
     if (extra) {
       const section = document.getElementById('note-' + extra.anchor)
       if (section instanceof HTMLDetailsElement) {
@@ -390,7 +438,7 @@ function Reader({ connect }: { connect: () => void }) {
           break
       }
     }
-    window.addEventListener('hashchange', follow)
+    if (!room) window.addEventListener('hashchange', follow)
     window.addEventListener('keydown', key)
     return () => {
       window.removeEventListener('hashchange', follow)
@@ -468,25 +516,36 @@ function Reader({ connect }: { connect: () => void }) {
               <span>搜索课程内容</span>
               <kbd>Ctrl K</kbd>
             </button>
-            <button
-              className="primary-btn web-create"
-              aria-label="新建课程"
-              title="新建课程"
-              onClick={create}
-            >
-              <Plus size={17} />
-              <span>新建课程</span>
-            </button>
+            {room ? (
+              <button
+                className="primary-btn lens-index-btn web-create"
+                aria-label="课程包目录"
+                onClick={() => room.open('package')}
+              >
+                <FileArchive size={17} />
+                <span>课程包目录</span>
+              </button>
+            ) : (
+              <button
+                className="primary-btn web-create"
+                aria-label="新建课程"
+                title="新建课程"
+                onClick={create}
+              >
+                <Plus size={17} />
+                <span>新建课程</span>
+              </button>
+            )}
             <a
               className="outline-btn web-open-lens"
               href="?lens"
-              aria-label="公开课程与课程书架"
+              aria-label={room ? '课程书架' : '公开课程与课程书架'}
               title="浏览全部公开课程或打开 .lens 课程包"
             >
               <FolderOpen size={17} />
               <span>课程书架</span>
             </a>
-            <ServiceButton onClick={hosted ? () => open('about') : undefined} />
+            {!room && <ServiceButton onClick={hosted ? () => open('about') : undefined} />}
           </div>
         </header>
         {!stored && (
@@ -521,6 +580,10 @@ function Reader({ connect }: { connect: () => void }) {
                 </div>
                 <div className="row">
                   {selection.button}
+                  <button className="link-btn web-deep" onClick={() => open('deep')}>
+                    <BookOpenText size={16} />
+                    深入讲
+                  </button>
                   {!reading.summary && guide.extras.length > 0 && (
                     <button
                       className="link-quiet web-more"
@@ -545,6 +608,15 @@ function Reader({ connect }: { connect: () => void }) {
               <RecapBar place={visiblePlace} go={go} />
               <div className="web-resource-bar">
                 {!reading.summary && <OriginalLinks current={current} />}
+                <button
+                  className="link-quiet"
+                  onClick={() =>
+                    visit(room, { stage: 'map', term: 'compiler-' + chapter.code + '/' + guide.anchor })
+                  }
+                >
+                  <MapIcon size={15} />
+                  知识地图
+                </button>
                 <button
                   ref={materialsTrigger}
                   className="link-quiet web-materials-trigger"
@@ -633,6 +705,17 @@ function Reader({ connect }: { connect: () => void }) {
             select={selectTerm}
           />
         )}
+        {sheet === 'deep' && (
+          <Suspense
+            fallback={
+              <div className="toast">
+                <Spinner>读取深入讲目录…</Spinner>
+              </div>
+            }
+          >
+            <DeepLessons current={current} close={close} />
+          </Suspense>
+        )}
         {sheet === 'materials' && (
           <CourseMaterials
             close={() => {
@@ -654,7 +737,7 @@ function Reader({ connect }: { connect: () => void }) {
           </Suspense>
         )}
         {sheet === 'tour' && <Tour close={close} create={create} />}
-        {(sheet === 'about' || sheet === 'new') && (
+        {connect && (sheet === 'about' || sheet === 'new') && (
           <Gateway
             creating={sheet === 'new'}
             connect={connect}
@@ -669,8 +752,8 @@ function Reader({ connect }: { connect: () => void }) {
     </TeachingContext.Provider>
   )
 }
-export default function App({ connect }: { connect: () => void }) {
-  const current = useMemo(() => catalog(builtIn), [])
+export default function App({ connect }: { connect?: () => void }) {
+  const current = useMemo(() => catalog(builtIn, !!reader), [])
   return (
     <CatalogContext.Provider value={current}>
       <Reader connect={connect} />
