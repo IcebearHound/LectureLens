@@ -1212,6 +1212,11 @@
 .ask-article {
   margin-top: 10px;
 }
+.lesson-origin {
+  margin-top: 12px;
+  color: var(--dim);
+  font-size: 14px;
+}
 .lesson-quote {
   margin: 7px 0;
   padding-left: 11px;

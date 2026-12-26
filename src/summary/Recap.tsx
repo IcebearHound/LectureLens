@@ -186,7 +186,7 @@ export function Recap({ source, place, go }: { source: Source; place: Place; go:
         <div className="recap-goals">
           <h2>
             <Target size={19} />
-            学完能做什么？
+            学习目标
           </h2>
           {goals.map((item, i) => (
             <Passage key={i} item={item} go={go} number={i + 1} />
@@ -197,7 +197,7 @@ export function Recap({ source, place, go }: { source: Source; place: Place; go:
       <div className="recap-focus">
         <h2>
           <ListTree size={20} />
-          {chapter ? '这一章怎么读' : focus.raw ? '对照原页' : '把过程串起来'}
+          {chapter ? '章节脉络' : focus.raw ? '对照原页' : '推导过程'}
         </h2>
         {chapter ? (
           sections.map((s, i) => (

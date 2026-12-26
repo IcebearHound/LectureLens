@@ -20,15 +20,8 @@ import {
   fromStep,
   stepText,
 } from '../src/studio/derive.ts'
-import { boardText, graph } from '../src/studio/visuals.ts'
-import {
-  joinStep,
-  matchingLine,
-  sentence,
-  nextQuestion,
-  sourceParagraphs,
-  sourceSentence,
-} from '../src/summary/story.ts'
+import { boardText, graph, stepBoard } from '../src/studio/visuals.ts'
+import { joinStep, matchingLine, sentence, sourceParagraphs, sourceSentence } from '../src/summary/story.ts'
 
 test('new connections prefer high without overriding an explicit setting or unsupported schema', () => {
   const effort = (config) => withReasoning(config).reasoningEffort
@@ -263,23 +256,21 @@ test('binary coefficients are only switches; no inferred continuous graph for a 
 })
 test('search reaches the actual worked step or an authored replacement', () => {
   const unit = model(2)
-  const question = constraint(unit, 2, lessonNumbers(unit)).question
+  const { lead } = constraint(unit, 2, lessonNumbers(unit))
+  assert.match(lead, /不能独立调整。$/)
   assert.equal(
-    stepText(unit).findIndex((lines) => lines.some((s) => s.includes(question))),
+    stepText(unit).findIndex((lines) => lines.some((s) => s.includes(lead))),
     2,
   )
   unit.hotspots = [{ step: 3, title: '位置', marks: [{ label: '左侧', reason: '看刻度线' }] }]
   const lines = stepText(unit)[2]
   assert.ok(lines.includes('看刻度线'))
-  assert.ok(!lines.some((s) => s.includes(question)))
+  assert.ok(!lines.some((s) => s.includes(lead)))
 })
 test('sentence links preserve formulas and stop when a topic changes', () => {
   const a = model(2)
   assert.equal(joinStep(a, 1), a.steps[0].why)
-  a.steps[2].title = '利用总量求出剩余长度'
-  assert.equal(nextQuestion(a, 2), '能不能用总量求出剩余长度？')
-  a.steps[2].title = '选择地址还是内容'
-  assert.equal(nextQuestion(a, 2), '选择地址还是内容')
+  assert.equal(stepBoard({ ...a, kind: 'trace' }, 1).title, '状态变化')
   assert.equal(matchingLine('已经知道波长。', '线性分类器'), '')
   assert.equal(sentence('当 $a=3.14$ 时，$f(a)$ 不是整数。为什么？'), '当 $a=3.14$ 时，$f(a)$ 不是整数。')
   a.thread = { joins: [{ step: 2, text: '知道了系数，代回去会怎样？' }] }

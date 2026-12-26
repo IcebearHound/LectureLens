@@ -45,7 +45,7 @@ export function Balance({ relation: r }: { relation: Constraint }) {
     <div className="diagram balance">
       <div className="diagram-title">
         <strong>
-          <Prose text={r.question} />
+          <Prose text={r.lead} />
         </strong>
         <Reset
           onClick={() => {
@@ -275,8 +275,7 @@ export function Curve({
   // at their current settings. No trend claim based on interpolated samples.
   const x0 = initial.values.get(axis)!
   const y0 = point(x0)
-  const title =
-    auto && axis !== initial.axis ? '只改 ' + math(axis) + '，' + math(fn.output) + ' 会怎么变？' : e.title
+  const title = auto && axis !== initial.axis ? math(fn.output) + ' 随 ' + math(axis) + ' 的变化' : e.title
   const changeText =
     auto && valid && Number.isFinite(y0) && fmt(x0) !== fmt(x)
       ? '把 ' +

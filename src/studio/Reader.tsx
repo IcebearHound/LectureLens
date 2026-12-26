@@ -33,7 +33,7 @@ import { origin, span, type Article, type Citation, type Translation } from './t
 import { Prose, Inline } from '../Prose'
 import { Blackboard } from './Blackboard'
 import { boardText } from './visuals'
-import { joinStep, nextQuestion } from '../summary/story'
+import { joinStep } from '../summary/story'
 import { conclusion, constraint, lessonNumbers } from './derive'
 import { ModelSwitch } from './Connection'
 export { Prose }
@@ -235,7 +235,7 @@ function Reasoning({ unit }: { unit: Article }) {
                     )}
                     {pair && (
                       <div className="screen-cue">
-                        <Prose text={pair.question + pair.reason} />
+                        <Prose text={pair.lead + pair.reason} />
                       </div>
                     )}
                     <p>
@@ -354,7 +354,7 @@ function Reasoning({ unit }: { unit: Article }) {
                 )}
                 {at + 1 < steps.length ? (
                   <button className="link-btn" onClick={() => focus(at + 1)}>
-                    <Prose text={nextQuestion(unit, at + 1)} terms={false} /> <ArrowRight size={15} />
+                    <Prose text={steps[at + 1].title} terms={false} /> <ArrowRight size={15} />
                   </button>
                 ) : (
                   <button
@@ -430,6 +430,13 @@ function Reasoning({ unit }: { unit: Article }) {
   )
 }
 
+const lessonKindNames = {
+  trace: '状态推演',
+  compare: '对比辨析',
+  flow: '流程解析',
+  cycle: '循环推演',
+} satisfies Record<Article['kind'], string>
+
 export function StudioLesson({ unit, preview = false }: { unit: Article; preview?: boolean }) {
   const { deck, go, selectTerm, ask, config, terms } = useRoom()
   const uncited = unit.pages.filter((p) => !unit.cited.includes(p))
@@ -438,7 +445,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
       <div className="spread slide-kicker">
         <span>
           <i />
-          {origin(unit.provider)}
+          {lessonKindNames[unit.kind]}
         </span>
         <button className="slide-source" onClick={() => go({ deck: deck.id, mode: 'page', n: unit.start })}>
           <FileText size={14} />
@@ -461,7 +468,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
         ))}
       </div>
       <section className="lesson-moral">
-        <h2>回到开头的问题</h2>
+        <h2>本讲结论</h2>
         <p>
           <Prose text={conclusion(unit)} />
         </p>
@@ -539,6 +546,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
           {config.enabled && <ModelSwitch />}
         </div>
       )}
+      <footer className="lesson-origin">讲解来源：{origin(unit.provider)}</footer>
     </article>
   )
 }

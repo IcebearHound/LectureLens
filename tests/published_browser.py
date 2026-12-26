@@ -50,6 +50,16 @@ def check(base):
             page.keyboard.press("Escape")
             expect(page.locator(".reading img").first).to_have_attribute("src", re.compile("^blob:"), timeout=90000)
             if slug == "compiler":
+                lesson = page.locator(".studio-lesson")
+                page.locator(".side-nav .lesson-list").get_by_text("作用域与变量的存储位置", exact=True).click()
+                expect(lesson.locator(".slide-kicker > span")).to_have_text("状态推演")
+                expect(lesson.locator(".opening-question")).to_contain_text("外层的 x 保持不变")
+                expect(lesson.locator(".diagram-title strong")).to_have_text("状态变化")
+                expect(lesson.locator("footer")).to_have_text("讲解来源：核读补讲")
+                lesson.get_by_role("button", name="下一步", exact=True).click()
+                expect(lesson.locator(".key-state")).to_contain_text("内层 x ↦ 乙")
+                lesson.get_by_role("button", name="连起来读").click()
+                expect(lesson.locator(".read-all")).not_to_contain_text("？")
                 page.locator(".side-nav .chapter-row").filter(has_text="文法与语言设计").click()
                 rows = page.locator(".side-nav .lesson-list .outline-row > button:first-child")
                 expect(rows.first).to_have_text("空串、空集与闭包运算")
@@ -63,6 +73,15 @@ def check(base):
                 ys = symbols.evaluate_all("nodes => nodes.map(n => n.getBoundingClientRect().top)")
                 assert max(ys) - min(ys) < 5, ys
                 assert example.bounding_box()["height"] < 65
+                for index, label in [(0, "对比辨析"), (1, "流程解析"), (5, "循环推演")]:
+                    rows.nth(index).click()
+                    expect(lesson.locator(".slide-kicker > span")).to_have_text(label)
+            if slug == "computer-graphics":
+                lesson = page.locator(".studio-lesson")
+                expect(lesson.locator(".opening-question")).not_to_contain_text("？")
+                expect(lesson.locator(".diagram-title strong")).to_have_text("红线的连续高度与绿点的离散行号")
+                lesson.get_by_role("button", name="下一步", exact=True).click()
+                expect(lesson.locator(".screen-cue")).to_contain_text("每个绿点的列号和行号")
             if slug == "machine-learning":
                 page.get_by_role("button", name="笔记", exact=True).click()
                 note = page.get_by_label("本页笔记")

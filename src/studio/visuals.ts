@@ -15,10 +15,10 @@ export function stepBoard(unit: Article, at: number): Board {
     focus: at - start + 1,
     nodes,
     title: {
-      flow: '这一步承接了什么？',
-      compare: '分别适用于什么情况？',
-      cycle: '这一轮怎样进入下一轮？',
-      trace: '此刻的状态是怎样得到的？',
+      flow: '处理流程',
+      compare: '条件与结果对照',
+      cycle: '循环与迭代',
+      trace: '状态变化',
     }[unit.kind],
   }
 }

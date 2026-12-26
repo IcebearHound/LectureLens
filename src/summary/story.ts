@@ -105,7 +105,7 @@ export function joinStep(a: Article, i: number) {
   const reason = previous.why.length < 9 ? sentence(previous.body, true) + previous.why : previous.why
   const last = sentence(reason, true)
   const topic = next.title + ' ' + next.mark + ' ' + first
-  const forward = /接下来|下一步|还得|还需要|代入|怎么|怎样|[？?]$/
+  const forward = /接下来|下一步|还得|还需要|代入/
   let linked = forward.test(last) ? last : matchingLine(reason, topic)
   // "It", "this comparison", etc. don't make sense on a new screen
   // without their referent. Keep the premises with the consequence.
@@ -120,36 +120,16 @@ export function joinStep(a: Article, i: number) {
     (relevance(previous.mark)(topic) > 0 || relevance(previous.body)(next.body) >= 3)
   )
     linked = reason
-  if (!linked || linked === first || linked === next.why || linked === next.title || linked.length > 170)
+  if (
+    !linked ||
+    /[？?]$/.test(linked) ||
+    linked === first ||
+    linked === next.why ||
+    linked === next.title ||
+    linked.length > 170
+  )
     return ''
   return linked
-}
-
-// Reuse the next step's question. Only convert a heading when its grammar
-// already names the operation and its operands, never infer a causal link.
-export function nextQuestion(a: Article, i: number) {
-  const explicit = a.thread?.joins.find((j) => j.step === i + 1)?.text
-  if (explicit) return explicit
-  const s = a.steps[i]
-  if (!s) return ''
-  const title = s.title.trim()
-  if (/[?？]$/.test(title)) return title
-  if (/^(?:为什么|如何|怎样|能不能|能否|哪一|何时|怎么)/.test(title)) return title + '？'
-  if (/^[^。，；：？$]{2,32}$/.test(title)) {
-    const m = /^(用|利用|根据)(.{2,11}?)(消去|判断|确定|求出|算出|得到|恢复|检查|算|替换)(.{2,15})$/.exec(
-      title,
-    )
-    if (m)
-      return m[1] === '根据'
-        ? '根据' + m[2] + '，怎么' + m[3] + m[4] + '？'
-        : '能不能用' + m[2] + m[3] + m[4] + '？'
-    if (
-      /^(?:确定|找出|计算|比较|恢复|构造|写出|判断|求出|选择)/.test(title) &&
-      !/怎么|怎样|还是|是否|但|能否|如何|为什么/.test(title)
-    )
-      return '怎么' + title + '？'
-  }
-  return title
 }
 
 export function shortReason(step: Article['steps'][number]) {

@@ -93,7 +93,8 @@ function binaryIndex(lesson: string, name: string) {
 
 export type Constraint = {
   statement: string
-  question: string
+  lead: string
+  pairName?: string
   reason: string
   held: string
   constant: number
@@ -159,9 +160,9 @@ export function constraint(unit: Article, at: number, facts: Map<string, number>
     )?.[1]
     const known = /(?:固定|保持|恒定|不变|常数|定值)/.test(current.body + current.why)
     if (!known && held) continue
-    const question = pairName
-      ? '已固定其他' + pairName + '，那剩下两个能不能各调各的？'
-      : '如果等式右边不变，$' + first + '$ 和 $' + second + '$ 能不能各调各的？'
+    const lead = pairName
+      ? '固定其他' + pairName + '后，剩下两个' + pairName + '不能独立调整。'
+      : '等式右边固定时，$' + first + '$ 和 $' + second + '$ 不能独立调整。'
     const referents = wordsForSigns(all)
     let implication: string
     if (binary && referents && pairName) {
@@ -189,9 +190,10 @@ export function constraint(unit: Article, at: number, facts: Map<string, number>
       (known ? '右边已经固定' : '把右边固定下来') +
       '，所以' +
       implication +
-      '；因此不能各调各的。'
+      '。'
     return {
-      question,
+      lead,
+      pairName,
       reason,
       statement,
       first,
@@ -231,11 +233,11 @@ export function conclusion(unit: Article) {
     const pair = constraint(unit, i, facts)
     if (!pair?.classes || unit.takeaway.includes(pair.statement)) continue
     const first = unit.takeaway.split('。')[0]
-    const subject = pair.question.match(/^已固定其他(.+?)，/)?.[1]
+    const subject = pair.pairName
     const rest =
       /^固定(?:了)?(?:其余|其他)[^$。]{1,8}后，[^$。，]{1,38}(?:关系|关联)，(?:因此|所以)(.+)$/.exec(first)
     if (subject && first.includes(subject) && rest)
-      return pair.question + pair.reason + '这样' + rest[1] + unit.takeaway.slice(first.length)
+      return pair.lead + pair.reason + '这样' + rest[1] + unit.takeaway.slice(first.length)
   }
   return unit.takeaway
 }
@@ -278,7 +280,7 @@ export function stepText(unit: Article) {
   for (const [i, row] of rows.entries()) {
     if (designed.has(i + 1)) continue
     const pair = constraint(unit, i, facts)
-    if (pair) row.push(pair.question + pair.reason)
+    if (pair) row.push(pair.lead + pair.reason)
   }
   return rows
 }
@@ -342,7 +344,7 @@ export function experiment(unit: Article, at: number, facts: Map<string, number>
     const assumed = f.variables.filter((v) => !facts.has(v))
     const e: Illustration = {
       step: at + 1,
-      title: '只改 $' + axis + '$，$' + f.output + '$ 会怎么变？',
+      title: '$' + f.output + '$ 随 $' + axis + '$ 的变化',
       equation: f.source,
       axis,
       controls: items,
