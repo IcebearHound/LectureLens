@@ -17,6 +17,8 @@ import { Brand, Modal, Spinner } from '../common'
 import { fileSize, reader, activatePackage, type Summary } from './portable'
 import { openPackage, openPublished } from './archive'
 import { addFile, catalog, forget, loadFile, type Entry } from './shelf'
+import { storageKey } from '../sync/session'
+import { preferences } from '../preferences'
 import published from '../../site/published-courses.json'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/noto-sans-sc'
@@ -220,7 +222,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
           <h1>课程书架</h1>
           <span>
             <LockKeyhole size={15} />
-            个人课程和学习记录仅保存在此浏览器
+            课程包留在此浏览器，学习记录可按课程开启云同步
           </span>
         </div>
         {!local && (
@@ -404,7 +406,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
               </div>
             ))}
             <p className="subtle">
-              书架仅限当前浏览器。清理网站数据会移除课程和学习记录，请另外保管原始 .lens 文件。
+              清理网站数据会移除书架、学习记录和同步码。请另外保管原始 .lens 文件和同步码。
             </p>
           </section>
         )}
@@ -412,7 +414,10 @@ export default function Desk({ local = false }: { local?: boolean }) {
       {deleting && (
         <Modal title="从书架移除课程？" close={() => !removing && confirm(undefined)} className="lens-remove">
           <div className="modal-content">
-            <p>将移除本浏览器中《{deleting.course.name}》的副本和学习记录。电脑里的 .lens 文件会保留。</p>
+            <p>
+              将移除本浏览器中《{deleting.course.name}》的副本、学习记录和同步码。电脑里的 .lens
+              文件和云端记录会保留。
+            </p>
             <div className="lens-buttons">
               <button className="outline-btn" disabled={removing} onClick={() => confirm(undefined)}>
                 取消
@@ -424,6 +429,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
                   remove(true)
                   try {
                     await forget(deleting.key)
+                    preferences.set(storageKey('shelf:' + deleting.key), null)
                     await load()
                   } catch {
                     alert('移除失败，请重试。')

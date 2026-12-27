@@ -62,7 +62,7 @@ export function guideRecords(state: Study, toBook: boolean): Study {
   const records: Study = {}
   for (const [key, value] of Object.entries(state)) {
     const match =
-      /^(note|wrong|done|quiz|selection|pin|bookmark|due:q):(compiler-)?(\d\d|exam):guide:(\d+)$/.exec(key)
+      /^(note|time:note|wrong|done|quiz|selection|pin|bookmark|due:q):(compiler-)?(\d\d|exam):guide:(\d+)$/.exec(key)
     if (match && !!match[2] !== toBook) {
       const kind =
         toBook && match[1] === 'pin' ? 'bookmark' : !toBook && match[1] === 'bookmark' ? 'pin' : match[1]

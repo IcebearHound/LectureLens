@@ -565,7 +565,17 @@ async function openArchive(file: Blob, online?: Online) {
       if (hit) return { hits: (await frame(hit[1], hit[2], Number(hit[3]))).hits, revision: course.revision }
       throw Error('此操作需要本机版。')
     }
-    return { summary, request, image, original, copy, persistent: !!key, online: !!online, compiler }
+    return {
+      summary,
+      request,
+      image,
+      original,
+      copy,
+      persistent: !!key,
+      shelfKey: key,
+      online: !!online,
+      compiler,
+    }
   }
   return { summary, connect }
 }

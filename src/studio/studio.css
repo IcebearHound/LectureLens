@@ -12,7 +12,7 @@
 .studio-entry:hover {
   background: var(--light);
 }
-@media (min-width: 981px) and (max-width: 1720px) {
+@media (min-width: 981px) and (max-width: 1900px) {
   .topbar .top-actions {
     gap: 8px;
   }

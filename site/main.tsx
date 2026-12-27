@@ -1,5 +1,15 @@
 import { Inline } from '../src/Prose'
-import { lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import {
   BookA,
   Bookmark,
@@ -34,6 +44,8 @@ import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
 import { RoomContext, TeachingContext, pad, useTeaching, type Activity, type Study } from '../src/model'
 import { reader } from '../src/lens/portable'
 import { compilerStorage, guideRecords, publicStudy } from '../src/lens/compiler'
+import { useCloud } from '../src/sync/Cloud'
+import { compilerRecords, guidePosition } from '../src/sync/records'
 import { visit } from './visit'
 import { Checkpoint, LessonSurface } from '../src/Teaching'
 import { Handoff, Recap, RecapBar } from '../src/summary/Recap'
@@ -226,7 +238,8 @@ function Controls({
   )
 }
 
-function Reader({ connect }: { connect?: () => void }) {
+type ReaderProps = { connect?: () => void; cloudButton?: ReactNode }
+function Reader({ connect, cloudButton }: ReaderProps) {
   const { course, items, paths, terms } = useCatalog()
   const room = useContext(RoomContext)
   const storage = compilerStorage
@@ -264,16 +277,48 @@ function Reader({ connect }: { connect?: () => void }) {
   const timer = useRef(0)
   const main = useRef<HTMLElement>(null)
   const materialsTrigger = useRef<HTMLButtonElement>(null)
-  const save = (patch: Study) => {
-    if (room) room.save(patch)
-    else {
-      update((old) => ({ ...old, ...patch }))
-      if (hosted)
-        void import('../src/lens/shelf')
-          .then(({ updateProgress }) => updateProgress('public-compiler', guideRecords(patch, true), true))
-          .catch(() => {})
-    }
+  const persist = (patch: Study) => {
+    update((old) => ({ ...old, ...patch }))
+    if (hosted)
+      void import('../src/lens/shelf')
+        .then(({ updateProgress }) => updateProgress('public-compiler', guideRecords(patch, true), true))
+        .catch(() => {})
   }
+  const cloud = useCloud({
+    scope: !room ? 'public:compiler' : undefined,
+    course: course.id,
+    name: course.name,
+    initial: hosted
+      ? async () => {
+          const { loadProgress } = await import('../src/lens/shelf')
+          return (await loadProgress('public-compiler')) || {}
+        }
+      : undefined,
+    current: () => compilerRecords({ ...local, position: current.path }),
+    apply: (patch) => {
+      const guides = guideRecords(patch, false)
+      if (Object.keys(guides).length) persist(guides)
+    },
+    resume: (place) => {
+      const item = paths.get(guidePosition(place) || '')
+      if (item && item !== current) return { title: item.guide.title, go: () => jump(item) }
+      if (!item && hosted && place.mode !== 'guide')
+        return {
+          title: place.mode === 'lesson' ? '深入讲 · 第 ' + place.n + ' 讲' : '原稿 · 第 ' + place.n + ' 页',
+          go: () => visit(null, { stage: 'study', place }),
+        }
+    },
+  })
+  const save = (patch: Study) => {
+    if (room) return room.save(patch)
+    cloud.record(guideRecords(patch, true))
+    persist(patch)
+  }
+  const previous = useRef(current.path)
+  useEffect(() => {
+    if (!room && previous.current !== current.path) cloud.record(compilerRecords({ position: current.path }))
+    previous.current = current.path
+  }, [current.path])
   const notice = (s: string) => {
     clearTimeout(timer.current)
     show(s)
@@ -503,6 +548,7 @@ function Reader({ connect }: { connect?: () => void }) {
             ))}
           </nav>
           <div className="top-actions">
+            {room ? cloudButton : cloud.button}
             <button
               className="icon-btn web-tour"
               title="使用导览"
@@ -752,11 +798,11 @@ function Reader({ connect }: { connect?: () => void }) {
     </TeachingContext.Provider>
   )
 }
-export default function App({ connect }: { connect?: () => void }) {
+export default function App(props: ReaderProps) {
   const current = useMemo(() => catalog(builtIn, !!reader), [])
   return (
     <CatalogContext.Provider value={current}>
-      <Reader connect={connect} />
+      <Reader {...props} />
     </CatalogContext.Provider>
   )
 }

@@ -22,6 +22,9 @@ from .importer import ImportQueue, ingest
 from .kinds import preference, folder_hint, recognize
 from .documents import project_archive
 
+# Only the reader document may contact the encrypted record endpoint.
+SYNC_ENDPOINT = "https://lecturelens-sync.campuslink-pairing.workers.dev/v1/course"
+
 
 @asynccontextmanager
 async def lifespan(app):
@@ -90,6 +93,11 @@ class LocalOnly:
 
         async def reply(message):
             if message["type"] == "http.response.start":
+                connect = "connect-src 'self'"
+                if activity:
+                    connect += f" http://127.0.0.1:{activity.launcher}"
+                if request.url.path in ("/", "/index.html"):
+                    connect += " " + SYNC_ENDPOINT
                 headers = message["headers"]
                 headers.extend((k.lower().encode(), v.encode()) for k, v in cors.items())
                 headers.extend(
@@ -102,12 +110,8 @@ class LocalOnly:
                             b"default-src 'self'; object-src 'none'; img-src 'self' data: blob:; "
                             b"font-src 'self' data:; style-src 'self' 'unsafe-inline'; "
                             b"script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; "
-                            b"frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
-                            + (
-                                f"; connect-src 'self' http://127.0.0.1:{activity.launcher}".encode()
-                                if activity
-                                else b""
-                            ),
+                            b"frame-ancestors 'none'; base-uri 'none'; form-action 'self'; "
+                            + connect.encode(),
                         ),
                     ]
                 )

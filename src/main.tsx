@@ -3,7 +3,8 @@ import { importTotals } from './importTotals'
 import { Gateway, ServiceButton } from './control/Connect'
 import { firstVisit, Tour } from './control/Tour'
 import { Setup, setupRequest } from './control/Setup'
-import { enableWake, linked } from './service'
+import { enableWake, linked, serviceAddress } from './service'
+import { useCloud } from './sync/Cloud'
 import { Contents, ExportDialog } from './lens/Package'
 import { preferences } from './preferences'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -280,12 +281,6 @@ export default function App() {
     )
   }
   const state = records[cid] || {}
-  const save = useCallback(
-    (patch: Study) => {
-      if (cid) write(cid, patch)
-    },
-    [write, cid],
-  )
   const notice = useCallback((text: string) => {
     clearTimeout(timer.current)
     say(text)
@@ -353,6 +348,40 @@ export default function App() {
     return { done, total }
   }, [state, activeBook])
   const key = here ? placeKey(here.place) : ''
+  const cloud = useCloud({
+    scope:
+      !here || !records[cid]
+        ? undefined
+        : !reader
+          ? 'local:' + serviceAddress() + ':' + cid
+          : reader.online
+            ? 'public:' + cid
+            : reader.shelfKey
+              ? 'shelf:' + reader.shelfKey
+              : undefined,
+    course: cid,
+    name: course?.name || '',
+    current: () => state,
+    apply: (patch) => write(cid, patch),
+    resume: (place) => {
+      const deck = activeBook?.decks.find((d) => d.id === place.deck)
+      if (!deck || (key === placeKey(place) && here?.place.step === place.step && route.stage === 'study'))
+        return
+      const title =
+        place.mode === 'lesson'
+          ? deck.lessons?.find((a) => a.id === place.article)?.title
+          : place.mode === 'guide'
+            ? deck.guides[place.n - 1]?.title
+            : deck.title + ' · 第 ' + place.n + ' 页'
+      if (title) return { title, go: () => go(place) }
+    },
+  })
+  const save = (patch: Study) => {
+    if (!cid) return
+    cloud.record(patch)
+    write(cid, patch)
+  }
+  const openedCourse = useRef('')
   const sendRoute = useCallback((next: Route, replace = false) => {
     const url = routeHash(next)
     if (url !== location.hash) {
@@ -379,6 +408,8 @@ export default function App() {
   }, [])
   useEffect(() => {
     if (!here || !cid) return
+    const opening = openedCourse.current !== cid
+    openedCourse.current = cid
     if (draftId) {
       const clean = new URL(location.href)
       clean.searchParams.delete('draft')
@@ -404,13 +435,18 @@ export default function App() {
           placeKey(state.last) !== key ||
           state.last.step !== here.place.step ||
           !state['read:' + here.deck.id])
-      )
-        save({
+      ) {
+        const patch: Study = {
           last: here.place,
           ...(reader?.compiler && here.article ? { lastDeep: here.place } : {}),
           ['read:' + here.deck.id]: here.place,
           ...(here.deck.kind === 'lecture' ? { lastLecture: here.place } : {}),
-        })
+        }
+        // Opening a stale tab must not bump its position ahead of the
+        // newer one on another device before the first pull.
+        if (opening) write(cid, patch)
+        else save(patch)
+      }
       const tab = route.term
       select(tab || '')
       if (tab) {
@@ -768,7 +804,7 @@ export default function App() {
         <AtlasProvider key={cid} epoch={markEpoch[cid] || 0} refresh={refresh}>
           {classic ? (
             <Suspense fallback={<Spinner>打开编译原理讲义…</Spinner>}>
-              <CompilerReader />
+              <CompilerReader cloudButton={cloud.button} />
             </Suspense>
           ) : route.stage === 'study' ? (
             <StudyView key={cid} />
@@ -913,6 +949,7 @@ export default function App() {
             ))}
           </nav>
           <div className="top-actions">
+            {cloud.button}
             <button
               className="search-btn"
               aria-label="搜索课程内容"

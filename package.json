@@ -11,7 +11,7 @@
     "preview:pages": "vite preview --config vite.pages.config.ts --host 127.0.0.1",
     "check": "tsc --noEmit",
     "format": "prettier --write src site scripts tests/practice.test.mjs vite*.ts index.html package.json tsconfig.json",
-    "test": "node --test tests/practice.test.mjs tests/teaching.test.mjs",
+    "test": "node --test tests/practice.test.mjs tests/teaching.test.mjs tests/sync.test.mjs",
     "start": "node scripts/run.mjs"
   },
   "dependencies": {

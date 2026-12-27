@@ -1,0 +1,15 @@
+{
+  "name": "lecturelens-sync",
+  "main": "worker.js",
+  "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "COURSES", "class_name": "CourseVault" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CourseVault"] }],
+  "ratelimits": [
+    { "name": "REQUESTS", "namespace_id": "731501", "simple": { "limit": 120, "period": 60 } },
+    { "name": "CREATIONS", "namespace_id": "731502", "simple": { "limit": 6, "period": 60 } },
+  ],
+}

@@ -162,6 +162,13 @@ export function NoteEditor({ place, title }: { place: Place; title: string }) {
   const [preview, setPreview] = useState(false)
   const [draft, setDraft] = useState((state[key] as string) || '')
   const prev = useRef(draft)
+  useEffect(() => {
+    // A cloud pull may change the open note. Never replace an unsaved draft.
+    if (draft !== prev.current) return
+    const saved = (state[key] as string) || ''
+    prev.current = saved
+    setDraft(saved)
+  }, [state[key]])
   const persist = () => {
     if (prev.current !== draft) {
       prev.current = draft

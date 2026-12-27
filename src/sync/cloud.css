@@ -1,0 +1,107 @@
+.cloud-trigger[data-status='已同步'] {
+  color: var(--mint);
+}
+.cloud-trigger[data-status='同步未完成'],
+.cloud-trigger[data-status='等待同步'] {
+  color: var(--orange);
+}
+.modal.cloud-dialog {
+  width: min(460px, 94vw);
+}
+.cloud-dialog h3 {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.cloud-intro,
+.cloud-privacy,
+.cloud-state,
+.cloud-options,
+.cloud-code,
+.cloud-resume {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.cloud-intro,
+.cloud-privacy {
+  align-items: flex-start;
+  color: var(--accent-ink);
+}
+.cloud-intro svg,
+.cloud-privacy svg {
+  margin-top: 3px;
+}
+.cloud-privacy,
+.cloud-resume {
+  margin: 16px 0 20px;
+  background: var(--wash);
+  padding: 12px 14px;
+  border-radius: 10px;
+}
+.cloud-privacy p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.cloud-options {
+  flex-wrap: wrap;
+}
+.cloud-options button {
+  flex: auto;
+  min-height: 41px;
+}
+.cloud-dialog form input {
+  width: 100%;
+  margin-bottom: 9px;
+}
+.cloud-state,
+.cloud-resume {
+  justify-content: space-between;
+  margin: 0 0 20px;
+}
+.cloud-resume {
+  width: 100%;
+  color: var(--accent-ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.cloud-code {
+  gap: 4px;
+  margin: 12px 0;
+  padding: 5px 12px 5px 4px;
+  background: var(--paper);
+  border-radius: 10px;
+}
+.cloud-code input {
+  width: 0;
+  flex: 1;
+  border: none;
+  font: 13px var(--code);
+  background: none;
+}
+.cloud-code .link-btn {
+  padding: 6px;
+}
+.cloud-dialog .cloud-danger {
+  color: #a04538;
+}
+.cloud-error {
+  padding: 10px 12px;
+  border-radius: 9px;
+  margin-top: 15px;
+  font-size: 13px;
+  background: #fff3eb;
+  color: #93411d;
+}
+@media (max-width: 480px) {
+  .app .topbar:has(.cloud-trigger) .brand span {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 980px), (min-width: 1111px) and (max-width: 1250px) {
+  .app:not(.web-app) .topbar:has(.cloud-trigger) .main-tabs button span:not(.short-tab) {
+    display: none;
+  }
+  .app:not(.web-app) .topbar:has(.cloud-trigger) .main-tabs button .short-tab {
+    display: inline;
+  }
+}

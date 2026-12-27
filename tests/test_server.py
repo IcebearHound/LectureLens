@@ -1386,6 +1386,8 @@ class Library(TestCase):
         good = request("/api/library")
         self.assertTrue(good.is_success)
         self.assertIn("font-src", good.headers["content-security-policy"])
+        self.assertNotIn(api.SYNC_ENDPOINT, good.headers["content-security-policy"])
+        self.assertIn("connect-src 'self' " + api.SYNC_ENDPOINT, request("/").headers["content-security-policy"])
         self.assertEqual(request("/api/library", headers={"Host": "example.org"}).status_code, 400)
         self.assertEqual(request("/api/library", headers={"Origin": "https://example.org"}).status_code, 403)
         self.assertEqual(request("/api/manage/group", json={"name": "test"}).status_code, 403)

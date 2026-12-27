@@ -263,7 +263,7 @@ export function Notes({ current, history, stored }: { history: () => void; curre
           onChange={(e) => save({ [key]: e.target.value })}
         />
       )}
-      <small>{stored ? '仅保存在当前浏览器，可在学习记录中导出。' : '暂未保存，请在关闭页面前导出。'}</small>
+      <small>{stored ? '已保存到本机，可在学习记录中导出。' : '暂未保存，请在关闭页面前导出。'}</small>
       <button className="outline-btn" onClick={history}>
         <NotebookPen size={16} />
         全部笔记

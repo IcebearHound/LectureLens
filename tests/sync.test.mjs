@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { compilerRecords, guidePosition, mergeRecords, studyRecords } from '../src/sync/records.ts'
+import { guideRecords } from '../src/lens/compiler.ts'
+import { newCode, openVault } from '../src/sync/vault.ts'
+
+const a = { quote: '输入', kind: 'comment', body: '先读这里' }
+const b = {
+  quote: '输入',
+  kind: 'highlight',
+  body: '',
+  anchor: { text: '输入', start: 8, before: '', after: '' },
+}
+const selection = 'selection:compiler-01:guide:2'
+const note = 'note:compiler-01:guide:2'
+const empty = { before: {}, after: {} }
+
+test('only validated study fields and anchor details leave the reader', () => {
+  const place = { deck: 'compiler-01', n: 2, mode: 'guide' }
+  const quiz = { choice: 0, ok: true, at: 42 }
+  assert.deepEqual(
+    studyRecords({
+      last: { ...place, prompt: 'private' },
+      lastDeep: { deck: '../a', mode: 'lesson', n: -1 },
+      pageMarks: { private: 'file' },
+      work: 'code',
+      model: 'secret',
+      noMarks: true,
+      'note:bad': { token: 'private' },
+      [selection]: [{ ...b, anchor: { ...b.anchor, token: 'private' }, private: true }],
+      'quiz:key': { ...quiz, url: 'private' },
+      'wrong:key': null,
+      'done:key': 40,
+    }),
+    { last: place, [selection]: [b], 'quiz:key': quiz, 'wrong:key': null, 'done:key': 40 },
+  )
+})
+
+test('public and full compiler readers use the same cloud addresses', () => {
+  const local = { 'selection:01:guide:2': [a], 'pin:01:guide:2': 5, 'time:note:01:guide:2': 14 }
+  const full = compilerRecords({ ...local, position: '01/2' })
+  assert.deepEqual(full[selection], [a])
+  assert.equal(full['bookmark:compiler-01:guide:2'], 5)
+  assert.equal(guidePosition(full.last), '01/2')
+  assert.deepEqual(guideRecords(full, false), local)
+})
+
+test('concurrent highlights and edits survive a same-page deletion, without resurrecting untouched entries', () => {
+  const c = { ...b, anchor: { ...b.anchor, start: 17 } }
+  const merged = mergeRecords(
+    { [selection]: [a, b], 'done:elsewhere': 12 },
+    { before: { [selection]: [a] }, after: { [selection]: [c] } },
+  )
+  assert.deepEqual(merged, { [selection]: [b, c], 'done:elsewhere': 12 })
+  const edit = { ...a, body: '修改' }
+  const result = mergeRecords(
+    { [selection]: [a] },
+    { before: { [selection]: [a, b] }, after: { [selection]: [edit, b] } },
+  )
+  assert.deepEqual(result[selection], [edit])
+  assert.equal(mergeRecords(result, { before: result, after: { [selection]: null } })[selection], null)
+})
+
+test('pairing preserves separate records, conflicting text and explicit cloud deletions', () => {
+  const remote = { [note]: '设备 A', [selection]: [a], 'done:1': null, 'star:x': 1 }
+  const after = { [note]: '设备 B', [selection]: [{ ...a, body: '批注 B' }], 'done:1': 2, 'done:2': 2 }
+  const result = mergeRecords(remote, { before: {}, after }, true)
+  assert.equal(result[note], '设备 A\n\n设备 B')
+  assert.equal(result[selection][0].body, '先读这里\n\n批注 B')
+  assert.equal(result['done:1'], null)
+  assert.equal(result['done:2'], 2)
+  assert.equal(result['star:x'], 1)
+  assert.deepEqual(mergeRecords(result, { before: {}, after }, true), result)
+})
+
+test('encrypted snapshots isolate courses, retry a stale write and reject damaged data', async (t) => {
+  const code = newCode()
+  const other = newCode()
+  const data = new Map()
+  let conflict = true
+  let writes = 0
+  t.mock.method(globalThis, 'fetch', async (url, { method, headers, body, credentials, redirect }) => {
+    assert.ok(!url.includes(code))
+    assert.equal(credentials, 'omit')
+    assert.equal(redirect, 'error')
+    const token = headers.get('Authorization')
+    assert.ok(token.startsWith('Bearer ') && !token.includes(code))
+    const current = data.get(token)
+    if (method === 'GET')
+      return current
+        ? new Response(current, { headers: { ETag: '"1"' } })
+        : new Response(null, { status: 404 })
+    if (method === 'PUT') {
+      assert.equal(headers.get('If-Match'), '"1"')
+      if (conflict) {
+        conflict = false
+        return new Response(null, { status: 412 })
+      }
+    }
+    writes++
+    const bytes = new Uint8Array(await body.arrayBuffer())
+    assert.ok(!Buffer.from(bytes).includes('秘密笔记'))
+    data.set(token, bytes)
+    return new Response(null, { headers: { ETag: '"1"' } })
+  })
+  const connect = (key, cid) => openVault(key, cid, new AbortController().signal)
+  const vault = await connect(code, 'compiler')
+  await vault.create({ [note]: '秘密笔记', [selection]: [a] })
+  await assert.rejects((await connect(code, 'another')).sync(empty), /找不到/)
+  await assert.rejects((await connect(other, 'compiler')).sync(empty), /找不到/)
+  const device = await connect(code, 'compiler')
+  const next = await device.sync({ before: {}, after: { 'done:2': 5 } })
+  assert.equal(next.records[note], '秘密笔记')
+  assert.equal((await vault.sync(empty)).records['done:2'], 5)
+  assert.equal(writes, 2)
+  data.values().next().value[15] ^= 1
+  await assert.rejects(device.sync({ before: {}, after: { [note]: '新笔记' } }), /无法解密/)
+  await assert.rejects(vault.create({ [note]: 'x'.repeat(1024 * 1024) }), /1 MiB/)
+  assert.equal(writes, 2)
+})

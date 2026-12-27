@@ -22,6 +22,7 @@ export type LensReader = {
   online: boolean
   compiler: boolean
   persistent: boolean
+  shelfKey?: string
   request: (url: string, payload?: unknown) => Promise<unknown>
   image: (path: string, signal: AbortSignal) => Promise<Blob>
   original: (id: string) => Promise<Blob>
