@@ -28,18 +28,20 @@ namespace LectureLens
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Margin = Padding.Empty, Visible = false };
         readonly Button power = ActionButton("启动服务", true);
         readonly Button course = ActionButton("打开课程", false);
+        readonly Button update = ActionButton("检查更新", false);
         readonly ToolStripMenuItem summary = new ToolStripMenuItem { Enabled = false };
-        readonly ToolStripMenuItem trayPower, trayQuit;
+        readonly ToolStripMenuItem trayPower, trayUpdate, trayQuit;
 
         public Desktop(Func<PanelState> read, Func<Command, bool> send, string panel, string site)
         {
             state = read;
             begin = send;
             trayPower = new ToolStripMenuItem("启动服务", null, (s, e) => Power());
+            trayUpdate = new ToolStripMenuItem("检查更新", null, (s, e) => { ShowPanel(false); Update(); });
             trayQuit = new ToolStripMenuItem("退出启动器", null, (s, e) => Run("exit"));
             menu.Items.AddRange(new ToolStripItem[] {
                 summary, new ToolStripMenuItem("打开控制窗口", null, (s, e) => ShowPanel()),
-                new ToolStripSeparator(), trayPower,
+                new ToolStripSeparator(), trayPower, trayUpdate,
                 new ToolStripMenuItem("网页设置", null, (s, e) => Host.Browse(panel)),
                 new ToolStripSeparator(), trayQuit
             });
@@ -56,7 +58,7 @@ namespace LectureLens
             window.FormBorderStyle = FormBorderStyle.FixedSingle;
             window.StartPosition = FormStartPosition.CenterScreen;
             window.MaximizeBox = false;
-            window.ClientSize = new Size(460, 260);
+            window.ClientSize = new Size(528, 266);
 
             var layout = new TableLayoutPanel {
                 Dock = DockStyle.Fill, Padding = new Padding(24, 20, 24, 14), ColumnCount = 1, RowCount = 7
@@ -75,8 +77,9 @@ namespace LectureLens
             var settings = ActionButton("网页设置", false);
             power.Click += (s, e) => Power();
             course.Click += (s, e) => { if (state().running) Host.Browse(site); };
+            update.Click += (s, e) => Update();
             settings.Click += (s, e) => Host.Browse(panel);
-            buttons.Controls.AddRange(new Control[] { power, course, settings });
+            buttons.Controls.AddRange(new Control[] { power, course, update, settings });
             layout.Controls.Add(buttons, 0, 3);
             window.Controls.Add(layout);
             window.FormClosing += (s, e) => {
@@ -111,8 +114,9 @@ namespace LectureLens
             return button;
         }
 
-        public void ShowPanel()
+        public void ShowPanel(bool check = true)
         {
+            if (check && state().installed) begin(new Command { action = "autoCheck" });
             Refresh();
             if (!window.Visible) window.Show();
             if (window.WindowState == FormWindowState.Minimized) window.WindowState = FormWindowState.Normal;
@@ -129,6 +133,19 @@ namespace LectureLens
         {
             var s = state();
             if (CanPower(s)) Run(s.running ? "stop" : "start");
+        }
+
+        void Update()
+        {
+            var s = state();
+            if (s.canCancel) { Run("cancel"); return; }
+            if (s.available == "") { Run("check"); return; }
+            var text = String.Format("{0} → {1}  ·  后端 {2:F1} MB\n{3}\n\n将重启本机服务，保留课程、学习记录和模型。请先保存更改，下载已导出的课程包。继续吗？",
+                s.version, s.available, s.size / 1000000.0, s.summary);
+            if (MessageBox.Show(window, text, "原地升级 LectureLens", MessageBoxButtons.OKCancel,
+                                MessageBoxIcon.Information) == DialogResult.OK)
+                begin(new Command { action = "update", version = s.available });
+            Refresh();
         }
 
         static bool CanPower(PanelState s)
@@ -156,7 +173,10 @@ namespace LectureLens
             feedback.Text = s.error != "" ? s.error :
                 s.operation != "" && !s.exiting ? (s.label == "" ? "正在准备…" : s.label) +
                     (s.percent > 0 ? " · " + s.percent + "%" : "") :
-                s.notice != "" ? s.notice : "关闭窗口只会收回托盘，不会停止服务。";
+                s.checking ? "正在检查更新…" :
+                s.available != "" ? String.Format("发现新版 {0}  ·  后端 {1:F1} MB", s.available, s.size / 1000000.0) :
+                s.notice != "" ? s.notice : s.updateMessage != "" ? s.updateMessage :
+                "关闭窗口只会收回托盘，不会停止服务。";
             address.Text = s.installed ? s.site + "   ·   版本 " + s.version : "";
             bool measured = s.operation != "" && s.percent > 0;
             progress.Style = measured ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
@@ -164,6 +184,10 @@ namespace LectureLens
             progress.Visible = !s.exiting && (s.operation != "" || s.busy != "" || (s.alive && !s.running));
             power.Text = trayPower.Text = s.running ? "停止服务" : "启动服务";
             power.Enabled = trayPower.Enabled = CanPower(s);
+            update.Text = trayUpdate.Text = s.canCancel ? "取消下载" : s.checking ? "检查中…" :
+                s.available != "" ? "原地升级" : "检查更新";
+            update.Enabled = trayUpdate.Enabled = s.canCancel || (s.installed && !s.exiting &&
+                s.operation == "" && !s.checking && (s.available == "" || s.busy == ""));
             course.Enabled = s.running && !s.exiting && s.operation == "";
             trayQuit.Enabled = !s.exiting && s.operation == "" && s.busy == "";
         }

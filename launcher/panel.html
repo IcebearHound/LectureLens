@@ -173,7 +173,21 @@
             </button>
             <button id="power"></button><button id="update">检查更新</button>
           </div>
+          <p id="update-status" role="status" hidden></p>
+          <div id="offer" hidden>
+            <strong id="available"></strong>
+            <p id="summary"></p>
+            <small>升级时会重启服务，保留课程、学习记录和模型。请先保存更改并下载已导出的课程包。</small>
+            <div class="actions">
+              <button id="skip-update">跳过此版本</button>
+              <button id="upgrade" class="primary">下载并原地升级</button>
+            </div>
+          </div>
           <h2>启动与连接</h2>
+          <label class="row"
+            ><span><strong>自动检查更新</strong><small>每天首次打开控制面板时检查，确认后才安装。</small></span
+            ><input id="automatic" type="checkbox" role="switch" aria-label="自动检查更新"
+          /></label>
           <label class="row"
             ><span
               ><strong>登录 Windows 时启动</strong

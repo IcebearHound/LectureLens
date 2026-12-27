@@ -9,6 +9,7 @@ import unittest
 from zipfile import ZipFile
 
 from test_pages import reference_names
+from server import updates
 
 ROOT = Path(__file__).resolve().parents[1]
 ZIP = ROOT / "dist-pages/LectureLens-Backend.zip"
@@ -30,6 +31,12 @@ class BackendRelease(unittest.TestCase):
                 all(n.startswith("LectureLens/") and ".." not in n and "\\" not in n for n in names)
             )
             files = {n.removeprefix("LectureLens/") for n in names}
+            release = json.loads(archive.read("LectureLens/release.json"))
+            with tempfile.TemporaryDirectory() as temp:
+                candidate = updates.Release(release["version"], release["build"], ZIP.stat().st_size, "", "")
+                updates.unpack(ZIP, Path(temp), candidate)
+            self.assertCountEqual(release["files"], files - {"release.json"})
+            self.assertRegex(release["version"], r"^[0-9a-f]{12}$")
             required = {
                 "先读我.txt",
                 "启动学习平台.cmd",
@@ -46,6 +53,8 @@ class BackendRelease(unittest.TestCase):
                 "server/win_runtime.py",
                 "server/runtime.lock.json",
                 "server/managed.py",
+                "server/updates.py",
+                "server/portable.py",
                 "server/author_routes.py",
                 "server/install_mt.py",
                 "server/llama_translate.py",
@@ -142,6 +151,8 @@ class BackendRelease(unittest.TestCase):
                 info = json.loads((pages / "windows.json").read_bytes())
                 exe = pages / "LectureLens-Launcher.exe"
                 self.assertEqual(info["format"], 1)
+                self.assertEqual(info["version"], release["version"])
+                self.assertEqual(info["build"], release["build"])
                 self.assertRegex(info["version"], r"^[0-9a-f]{7,40}$")
                 self.assertEqual(info["launcher"]["size"], exe.stat().st_size)
                 self.assertEqual(info["backend"]["size"], ZIP.stat().st_size)

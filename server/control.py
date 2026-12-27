@@ -14,7 +14,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from . import store, tutor
-from .config import HOME
+from .config import HOME, ROOT
 
 # One specific browser origin, never a reflected host, wildcard or URL parameter.
 PAGES = "https://icebearhound.github.io"
@@ -22,6 +22,7 @@ CODE_LIFETIME = 120
 SESSION_LIFETIME = 8 * 60 * 60
 JOIN = "/api/control/join"
 ADMIN = "/api/control/access"
+UPDATE = "/api/control/update"
 
 
 class Links:
@@ -120,6 +121,14 @@ def overview(req):
                 ORDER BY j.status IN ('running','queued','stopping') DESC,j.rowid DESC LIMIT 30""")
         ]
     disk = shutil.disk_usage(HOME)
+    updater = getattr(req.app.state, "updater", None)
+    release = ROOT / "release.json"
+    version = ""
+    if not req.scope.get("lens.remote"):
+        if updater:
+            version = updater.current
+        elif release.is_file() and (ROOT / "PREBUILT").is_file():
+            version = json.loads(release.read_bytes())["version"]
     return JSONResponse(
         dict(
             **stats,
@@ -134,10 +143,25 @@ def overview(req):
             clients=links.count(),
             pending=links.pending(),
             paired=req.scope.get("lens.remote", False),
+            version=version,
+            update=updater.status() if updater and not req.scope.get("lens.remote") else None,
             origin=links.origin,
             engines=req.app.state.studio.downloads.catalog(),
         )
     )
+
+
+async def update(req):
+    updater = getattr(req.app.state, "updater", None)
+    if (
+        req.scope.get("lens.remote")
+        or not updater
+        or req.headers.get("origin") != "http://" + req.headers.get("host", "")
+        or req.headers.get("content-type") != "application/json"
+    ):
+        return JSONResponse({"error": "请在手动版的本机面板更新。"}, status_code=403)
+    updater.command(await req.json())
+    return JSONResponse(updater.status(), status_code=202)
 
 
 async def access(req):
@@ -170,6 +194,7 @@ async def leave(req):
 routes = [
     Route("/api/control", overview),
     Route(ADMIN, access, methods=["POST"]),
+    Route(UPDATE, update, methods=["POST"]),
     Route(JOIN, join, methods=["POST"]),
     Route("/api/control/leave", leave, methods=["POST"]),
 ]

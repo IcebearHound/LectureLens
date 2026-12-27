@@ -19,6 +19,9 @@ namespace LectureLens
         public string Owner { get; set; }
         public string Release { get; set; }
         public string Version { get; set; }
+        public int Build { get; set; }
+        public bool DisableChecks { get; set; }
+        public string Skipped { get; set; }
         public string Agent { get; set; }
         public bool Startup { get; set; }
         public int Idle { get; set; }
@@ -52,13 +55,24 @@ namespace LectureLens
             return value;
         }
 
+        // Old launchers didn't save the build number of the first numbered ZIP.
+        public int InstalledBuild()
+        {
+            if (Build > 0) return Build;
+            string file = Path.Combine(Folder(Release), "LectureLens", "release.json");
+            if (!File.Exists(file)) return 0;
+            var meta = new JavaScriptSerializer().Deserialize<Manifest>(File.ReadAllText(file));
+            if (meta == null || meta.version != Version) throw new InvalidDataException("请核对原安装版本。");
+            return meta.build;
+        }
+
         public void Save()
         {
             Directory.CreateDirectory(Control);
             Guard(Control);
             string temp = FileName + ".new";
             var json = new JavaScriptSerializer().Serialize(new {
-                Home, Owner, Release, Version, Agent, Startup, Idle
+                Home, Owner, Release, Version, Agent, Startup, Idle, Build, DisableChecks, Skipped
             });
             File.WriteAllText(temp, json, Utf8);
             if (File.Exists(FileName)) File.Replace(temp, FileName, null);

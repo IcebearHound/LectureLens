@@ -49,6 +49,7 @@ import { live, type JobInfo } from '../studio/types'
 import { ModelProgress, OfflineModels, defaultOfflineEngine, type Model } from '../studio/OfflineModels'
 import { preferences } from '../preferences'
 import { PairForm } from './Connect'
+import { BackendUpdate, type UpdateStatus } from './BackendUpdate'
 import './control.css'
 
 const sections = [
@@ -61,6 +62,8 @@ const sections = [
 ] as const
 type Section = (typeof sections)[number][0]
 type Overview = {
+  version?: string
+  update?: UpdateStatus
   documents: number
   pages: number
   lessons: number
@@ -342,6 +345,8 @@ export default function Control({
   const [sleeping, sleep] = useState(false)
   const [epoch, reload] = useState(0)
   const [checking, checkingNow] = useState(false)
+  const [reconnecting, reconnect] = useState(false)
+  const phase = info?.update?.phase
   const active = lib?.courses.filter((c) => !c.archived) || []
   const jobs = info?.jobs || []
   const running = jobs.filter(live)
@@ -351,7 +356,8 @@ export default function Control({
     !!transfer || section === 'access' || !!running.length || !!importing.length || section === 'offline'
   useEffect(() => {
     let current = true,
-      timer = 0
+      timer = 0,
+      lost = 0
     async function get() {
       try {
         if (timer && manager) {
@@ -364,23 +370,29 @@ export default function Control({
         }
         const v = await api<Overview>(timer ? 'control?poll' : 'control')
         if (current) {
+          lost = 0
+          reconnect(false)
           sleep(false)
           update(v)
           report('')
         }
       } catch (e) {
-        if (current) report(errorText(e))
+        if (current) {
+          lost ||= Date.now()
+          if (phase && phase !== 'check' && Date.now() - lost < 120000) reconnect(true)
+          else report(errorText(e))
+        }
       } finally {
         if (current) checkingNow(false)
       }
-      if (current) timer = window.setTimeout(get, fast ? 2200 : 10000)
+      if (current) timer = window.setTimeout(get, phase ? 650 : fast ? 2200 : 10000)
     }
     void get()
     return () => {
       current = false
       clearTimeout(timer)
     }
-  }, [epoch, fast, manager])
+  }, [epoch, fast, manager, phase])
   const check = () => {
     checkingNow(true)
     reload((x) => x + 1)
@@ -546,6 +558,22 @@ export default function Control({
                       <Server />
                     </div>
                   </div>
+                  {!info.paired && (
+                    <BackendUpdate
+                      version={info.version}
+                      status={info.update}
+                      manager={manager}
+                      blocked={
+                        unsaved
+                          ? '请先保存学习记录。'
+                          : working || transfer
+                            ? '请等当前任务完成后再升级。'
+                            : ''
+                      }
+                      reconnecting={reconnecting}
+                      refresh={check}
+                    />
+                  )}
                   <div className="control-metrics">
                     <button onClick={() => choose('courses')}>
                       <span>课程 / 资料</span>

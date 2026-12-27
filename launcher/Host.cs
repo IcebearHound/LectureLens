@@ -14,6 +14,7 @@ namespace LectureLens
     sealed class Command
     {
         public string action { get; set; }
+        public string version { get; set; }
         public string drive { get; set; }
         public string confirmation { get; set; }
         public int? minutes { get; set; }
@@ -24,6 +25,9 @@ namespace LectureLens
     {
         public bool installed, running, alive, paused, startup, exiting;
         public string home, version, busy, site, operation, error, notice, label;
+        public string available, summary, updateMessage;
+        public long size;
+        public bool checking, automatic, canCancel;
         public int idle, percent;
         public object[] drives;
     }
@@ -46,6 +50,12 @@ namespace LectureLens
         volatile string operation = "", error = "", notice = "", label = "";
         volatile int percent;
         volatile bool exiting;
+        volatile Manifest offer;
+        volatile bool checking;
+        volatile bool cancelling;
+        bool CanCancel { get { return operation == "update" && percent < 11 && !cancelling; } }
+        volatile string updateMessage = "";
+        DateTime lastCheck;
         readonly object[] drives = Installation.Choices();
 
         Host() { worker = new Worker(installation); }
@@ -144,10 +154,15 @@ namespace LectureLens
 
         PanelState State()
         {
+            Manifest found = offer;
             return new PanelState {
                 installed = installation.Installed, home = installation.Home, version = installation.Version,
                 running = worker.Ready, alive = worker.Running, paused = worker.Paused, busy = worker.Busy, site = Site,
                 idle = installation.Idle, startup = installation.Startup,
+                checking = checking, automatic = !installation.DisableChecks, updateMessage = updateMessage,
+                canCancel = CanCancel,
+                available = found == null ? "" : found.version, size = found == null ? 0 : found.backend.size,
+                summary = found == null ? "" : found.summary,
                 operation = operation, error = error, notice = notice, label = label, percent = percent,
                 drives = drives, exiting = exiting
             };
@@ -225,15 +240,52 @@ namespace LectureLens
             Json(response, new { ready = worker.Ready }, worker.Ready ? 200 : 409);
         }
 
+        // Reading the feed never takes the service gate: even a slow network
+        // must not block starting a course or finishing an active import.
+        void Check(bool automatic)
+        {
+            if (!installation.Installed || checking ||
+                (automatic && (installation.DisableChecks || lastCheck == DateTime.Today))) return;
+            lastCheck = DateTime.Today;
+            checking = true;
+            offer = null;
+            updateMessage = "";
+            if (!automatic) error = notice = "";
+            new Thread(() => {
+                try {
+                    var info = Packages.Latest();
+                    if (info.version == installation.Version) updateMessage = "已是最新版本。";
+                    else if (info.build <= installation.InstalledBuild()) updateMessage = "未发现更高版本，已保留当前版本。";
+                    else if (!automatic || installation.Skipped != info.version) offer = info;
+                } catch (Exception) {
+                    updateMessage = "无法读取更新清单，请检查 GitHub Pages 连接后重试。";
+                } finally { checking = false; }
+            }) { IsBackground = true }.Start();
+        }
+
         bool Begin(Command cmd)
         {
             lock (gate) {
+                if (cmd.action == "cancel") {
+                    if (!CanCancel) return false;
+                    cancelling = true;
+                    label = "正在取消下载…";
+                    return true;
+                }
                 if (exiting || operation != "" || String.IsNullOrEmpty(cmd.action)) return false;
+                if (cmd.action == "check" || cmd.action == "autoCheck") {
+                    Check(cmd.action == "autoCheck");
+                    return true;
+                }
+                if (cmd.action == "update" && (checking || offer == null || cmd.version != offer.version))
+                    return false;
                 error = notice = label = "";
+                cancelling = false;
                 percent = 0;
                 operation = cmd.action;
                 var thread = new Thread(() => {
                     try { Execute(cmd); }
+                    catch (OperationCanceledException) { notice = "已取消下载，当前版本未改变。"; }
                     catch (WebException e) { error = "网络连接失败。请检查能否访问 GitHub Pages 和 Python 官网，再点重试。（" + e.Status + "）"; }
                     catch (UnauthorizedAccessException) { error = "没有写入权限。请关闭占用文件的程序，或选择自己的文件夹。"; }
                     catch (InvalidDataException e) { error = e.Message; }
@@ -247,7 +299,14 @@ namespace LectureLens
             }
         }
 
-        void Progress(int value, string text) { label = text; percent = value; }
+        void Progress(int value, string text)
+        {
+            lock (gate) {
+                if (cancelling) throw new OperationCanceledException();
+                label = text;
+                percent = value;
+            }
+        }
 
         void Execute(Command cmd)
         {
@@ -262,7 +321,10 @@ namespace LectureLens
                 }
                 installation.CheckRegistration();
                 var packages = new Packages(installation, worker, Progress);
-                notice = packages.Deploy(update);
+                var confirmed = offer;
+                offer = null;
+                updateMessage = "";
+                notice = packages.Deploy(update ? confirmed : null);
                 Progress(100, notice);
                 return;
             }
@@ -294,6 +356,18 @@ namespace LectureLens
             }
             if (!installation.Installed) throw new InvalidOperationException("请先选择位置安装。");
             switch (cmd.action) {
+                case "skip":
+                    if (offer == null || offer.version != cmd.version) throw new InvalidOperationException("请先检查更新。");
+                    installation.Skipped = offer.version;
+                    installation.Save();
+                    offer = null;
+                    updateMessage = "已跳过此版本，仍可手动检查。";
+                    break;
+                case "automatic":
+                    if (!cmd.enabled.HasValue) throw new InvalidOperationException("请选择是否自动检查。");
+                    installation.DisableChecks = !cmd.enabled.Value;
+                    installation.Save();
+                    break;
                 case "start":
                 case "resume":
                     Progress(0, "正在启动本机服务");

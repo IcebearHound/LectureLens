@@ -24,6 +24,8 @@ namespace LectureLens
     sealed class Manifest
     {
         public int format { get; set; }
+        public int build { get; set; }
+        public string summary { get; set; }
         public string version { get; set; }
         public Package backend { get; set; }
         public Package launcher { get; set; }
@@ -64,14 +66,14 @@ namespace LectureLens
             return response.GetResponseStream();
         }
 
-        static Manifest Latest()
+        public static Manifest Latest()
         {
             using (var stream = Open(Origin + "windows.json?t=" + DateTime.UtcNow.Ticks))
             using (var reader = new StreamReader(stream, Encoding.UTF8)) {
                 var text = new char[8192];
                 int count = reader.ReadBlock(text, 0, text.Length);
                 var m = new JavaScriptSerializer().Deserialize<Manifest>(new string(text, 0, count));
-                if (count == text.Length || m == null || m.format != 1 || m.backend == null || m.launcher == null ||
+                if (count == text.Length || m == null || m.format != 1 || m.build < 0 || m.backend == null || m.launcher == null ||
                     !Regex.IsMatch(m.version ?? "", "^[a-f0-9]{7,40}$"))
                     throw new InvalidDataException("版本清单无效，请从官网重新下载启动器。");
                 m.backend.Validate(); m.launcher.Validate();
@@ -153,6 +155,10 @@ namespace LectureLens
             progress(11, "解压学习平台");
             Unpack(bundle, directory, "LectureLens/");
             File.Delete(bundle);
+            var release = Path.Combine(directory, "LectureLens", "release.json");
+            var identity = new JavaScriptSerializer().Deserialize<Manifest>(File.ReadAllText(release));
+            if (identity == null || identity.version != info.version || identity.build != info.build)
+                throw new InvalidDataException("后端与发布版本不匹配，请重新检查更新。");
             string recipe = Path.Combine(directory, "LectureLens", "server", "runtime.lock.json");
             var py = new JavaScriptSerializer().Deserialize<Recipe>(File.ReadAllText(recipe)).python;
             if (py == null || !Regex.IsMatch(py.url ?? "", @"^https://www\.python\.org/ftp/python/3\.14\.\d+/python-3\.14\.\d+-embed-amd64\.zip$"))
@@ -181,18 +187,21 @@ namespace LectureLens
             else Fetch(Origin + "LectureLens-Launcher.exe" + version, info.launcher, agent, "准备轻量启动器", 89, 91);
         }
 
-        public string Deploy(bool update)
+        public string Deploy(Manifest confirmed)
         {
+            bool update = confirmed != null;
             progress(2, "检查官方发布版本");
             var info = Latest();
-            if (update && install.Version == info.version && install.Installed) {
-                install.Folder(install.Release);
-                return "已是最新版本。";
-            }
+            if (update && (info.version != confirmed.version || info.build != confirmed.build ||
+                info.backend.size != confirmed.backend.size || info.launcher.size != confirmed.launcher.size ||
+                info.backend.sha256 != confirmed.backend.sha256 || info.launcher.sha256 != confirmed.launcher.sha256 ||
+                info.version == install.Version || info.build <= install.Build))
+                throw new InvalidDataException("发布版本已变化，请重新检查更新。");
             string next = "app-" + Guid.NewGuid().ToString("N");
             string previous = install.Release;
             string oldAgent = install.Agent;
             string oldVersion = install.Version;
+            int oldBuild = install.Build;
             string target = install.Area(next);
             string preparing = Path.Combine(target, ".installing");
             File.WriteAllText(preparing, info.version);
@@ -210,6 +219,7 @@ namespace LectureLens
                     Worker.Prepare(install, target, Worker.Preparation.Snapshot);
                 }
                 install.Release = next;
+                install.Build = info.build;
                 install.Version = install.Agent = info.version;
                 progress(96, "启动本机服务");
                 worker.Start(true);
@@ -218,6 +228,7 @@ namespace LectureLens
                 if (switched) {
                     if (worker.Running) worker.Stop(false);
                     install.Release = previous; install.Agent = oldAgent; install.Version = oldVersion;
+                    install.Build = oldBuild;
                     install.Save();
                     if (previous != null) {
                         install.Register(install.Startup);

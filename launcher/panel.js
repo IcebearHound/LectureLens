@@ -13,9 +13,7 @@ function entry() {
   if (query.has('backend')) return '?backend'
   if (!query.has('ai')) return ''
   const course = query.get('lens')
-  return course && /^public-[a-z0-9-]+$/.test(course)
-    ? '?lens=' + course + '&ai' + location.hash
-    : '?lens&ai'
+  return course && /^public-[a-z0-9-]+$/.test(course) ? '?lens=' + course + '&ai' + location.hash : '?lens&ai'
 }
 const preferred = entry()
 let screen = 'loading',
@@ -130,6 +128,10 @@ function render(s) {
       void send('start')
       return
     }
+    if (s.installed && !s.operation && !s.checking && (s.automatic || location.search === '?updates')) {
+      void send(location.search === '?updates' ? 'check' : 'autoCheck')
+      return
+    }
   }
   if (s.installed && !s.operation && redirect !== undefined && !s.error) {
     if (s.running) return visit(s, redirect)
@@ -153,7 +155,16 @@ function render(s) {
     )
     say('power', s.running ? '停止服务' : '启动服务')
     say('busy', s.busy ? '正在' + s.busy + '，任务完成后才能停止或更新。' : '')
-    if (s.busy) for (const action of ['power', 'update', 'remove', 'close']) id(action).disabled = true
+    if (s.busy) for (const action of ['power', 'upgrade', 'remove', 'close']) id(action).disabled = true
+    say('update-status', s.checking ? '正在检查更新…' : s.updateMessage)
+    say('update', s.canCancel ? '取消下载' : '检查更新')
+    id('update').disabled = !s.canCancel && (id('update').disabled || !!s.checking)
+    id('offer').hidden = !s.available || s.checking
+    if (s.available) {
+      say('available', '发现新版 ' + s.available + '  ·  后端 ' + (s.size / 1000000).toFixed(1) + ' MB')
+      say('summary', s.summary)
+    }
+    id('automatic').checked = s.automatic
     id('startup').checked = s.startup
     if (document.activeElement !== id('idle')) id('idle').value = String(s.idle)
     return
@@ -187,7 +198,8 @@ async function poll() {
       say('error', '无法连接启动器。正在重试，请检查启动器是否已退出。')
     }
   } finally {
-    if (!done && request === epoch) timer = setTimeout(poll, current?.operation ? 450 : 2000)
+    if (!done && request === epoch)
+      timer = setTimeout(poll, current?.operation || current?.checking ? 450 : 2000)
   }
 }
 async function send(action, values = {}) {
@@ -249,7 +261,10 @@ id('cancel').onclick = () => {
 id('open').onclick = () => enter('')
 id('options').onclick = () => enter('?setup=ai')
 id('power').onclick = () => send(current.running ? 'stop' : 'start')
-id('update').onclick = () => send('update')
+id('update').onclick = () => send(current.canCancel ? 'cancel' : 'check')
+id('upgrade').onclick = () => send('update', { version: current.available })
+id('skip-update').onclick = () => send('skip', { version: current.available })
+id('automatic').onchange = (e) => send('automatic', { enabled: e.target.checked })
 id('close').onclick = id('quit').onclick = () => send('exit')
 id('startup').onchange = (e) => send('startup', { enabled: e.target.checked })
 id('idle').onchange = (e) => send('idle', { minutes: Number(e.target.value) })

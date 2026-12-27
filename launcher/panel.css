@@ -406,7 +406,22 @@ input[type='radio'] {
   width: 28px;
   height: 28px;
 }
-#startup {
+#offer {
+  background: #f6f5ff;
+  margin-top: 18px;
+  padding: 18px;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+#offer strong {
+  color: var(--accent);
+}
+#offer p,
+#update-status {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+input[role='switch'] {
   width: 42px;
   height: 24px;
   border-radius: 16px;
@@ -415,10 +430,10 @@ input[type='radio'] {
   position: relative;
   flex: none;
 }
-#startup:checked {
+input[role='switch']:checked {
   background: var(--accent);
 }
-#startup::before {
+input[role='switch']::before {
   content: '';
   background: white;
   border-radius: 50%;
@@ -428,7 +443,7 @@ input[type='radio'] {
   left: 3px;
   top: 3px;
 }
-#startup:checked::before {
+input[role='switch']:checked::before {
   left: 21px;
 }
 dialog {

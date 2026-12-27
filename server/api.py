@@ -66,7 +66,7 @@ class LocalOnly:
         if request.url.path.startswith("/api/"):
             origin = request.headers.get("origin")
             links = getattr(scope["app"].state, "links", None)
-            if links and origin == links.origin and request.url.path != control.ADMIN:
+            if links and origin == links.origin and request.url.path not in (control.ADMIN, control.UPDATE):
                 cors = {
                     "Access-Control-Allow-Origin": links.origin,
                     "Access-Control-Allow-Methods": "GET, HEAD, POST",
@@ -99,7 +99,7 @@ class LocalOnly:
         async def reply(message):
             if message["type"] == "http.response.start":
                 connect = "connect-src 'self'"
-                if activity:
+                if activity and activity.launcher:
                     connect += f" http://127.0.0.1:{activity.launcher}"
                 if request.url.path in ("/", "/index.html"):
                     connect += " " + SYNC_ENDPOINT + "/v2/ " + SYNC_ENDPOINT + "/v1/course " + PUBLIC_COURSES
@@ -124,7 +124,7 @@ class LocalOnly:
                     headers.append((b"cache-control", b"no-store"))
             await send(message)
 
-        if activity:
+        if activity and request.url.path != control.UPDATE:
             with activity.request(request.method, request.url.path):
                 return await self.app(scope, receive, reply)
         await self.app(scope, receive, reply)
@@ -145,7 +145,7 @@ def conflict(req, error):
 def library(req):
     body = {**store.catalog(), "usage": tutor.usage()}
     activity = getattr(req.app.state, "activity", None)
-    if activity and not req.scope.get("lens.remote"):
+    if activity and activity.launcher and not req.scope.get("lens.remote"):
         body["launcher"] = activity.launcher
     return JSONResponse(body)
 

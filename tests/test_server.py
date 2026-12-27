@@ -260,6 +260,15 @@ class Pairing(TestCase):
             self.assertEqual(request(control.JOIN, json={"code": code}, headers=remote).status_code, 400)
             self.assertEqual(request("/api/library", headers=grant).status_code, 200)
             self.assertEqual(request(control.ADMIN, json={"action": "issue"}, headers=grant).status_code, 403)
+            with patch.object(api.app.state, "updater", create=True) as updater:
+                for headers in (grant, local, {"origin": "http://127.0.0.1:7316"}):
+                    self.assertEqual(request(control.UPDATE, json={"action": "check"}, headers=headers).status_code, 403)
+                updater.command.assert_not_called()
+                updater.status.return_value = {"phase": "check"}
+                accepted = request(control.UPDATE, json={"action": "check"},
+                                   headers={**local, "origin": "http://127.0.0.1:7316"})
+                self.assertEqual(accepted.status_code, 202)
+                updater.command.assert_called_once_with({"action": "check"})
             self.assertEqual(
                 request(control.ADMIN, json={"action": "revoke"}, headers=local).status_code, 200
             )

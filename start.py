@@ -113,6 +113,12 @@ def main():
             command(sys.executable, "-m", "venv", ENV)
         command(PYTHON, "-X", "utf8", ROOT / "start.py", *sys.argv[1:])
         return
+    from server import portable
+
+    worker = os.environ.pop(portable.WORKER, "")
+    if portable.supported(ROOT) and not worker:
+        if portable.supervise(ROOT, args.port, args.no_open):
+            return
     prepare()
     import uvicorn
     from server.api import app
@@ -137,7 +143,13 @@ def main():
     print("保持此窗口运行；按 Ctrl+C 退出。学习记录会保留在本机。\n", flush=True)
     if not args.no_open:
         Thread(target=launch, daemon=True).start()
-    uvicorn.run(app, host=HOST, port=args.port, access_log=False, log_level="warning")
+    options = dict(host=HOST, port=args.port, access_log=False, log_level="warning")
+    if worker and portable.supported(ROOT):
+        from server.managed import run_service
+
+        run_service(portable.serve(ROOT, app, uvicorn.Server(uvicorn.Config(app, **options)), worker))
+    else:
+        uvicorn.run(app, **options)
 
 
 if __name__ == "__main__":

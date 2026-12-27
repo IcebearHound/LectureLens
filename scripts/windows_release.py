@@ -50,7 +50,7 @@ def package(path):
         return {"size": path.stat().st_size, "sha256": hashlib.file_digest(f, "sha256").hexdigest()}
 
 
-def publish(folder, executable, version):
+def publish(folder, executable, version, build=0, summary=""):
     if not re.fullmatch("[0-9a-f]{7,40}", version):
         raise ValueError("Expected a release commit id")
     if executable.read_bytes()[:2] != b"MZ":
@@ -61,6 +61,8 @@ def publish(folder, executable, version):
     manifest = dict(
         format=1,
         version=version,
+        build=build,
+        summary=summary[:180],
         launcher=package(folder / NAME),
         backend=package(folder / "LectureLens-Backend.zip"),
     )
@@ -75,4 +77,6 @@ if __name__ == "__main__":
     if args.action == "compile":
         compile_launcher(executable)
     else:
-        publish(ROOT / "dist-pages", executable, os.environ["GITHUB_SHA"][:12])
+        summary = subprocess.check_output(["git", "log", "-1", "--format=%s"], cwd=ROOT, encoding="utf-8")
+        publish(ROOT / "dist-pages", executable, os.environ["GITHUB_SHA"][:12],
+                int(os.environ["GITHUB_RUN_NUMBER"]), summary.strip())

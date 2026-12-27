@@ -90,6 +90,15 @@ def _pipe():
         return
 
 
+def run_service(coro):
+    # A browser closing tabs during restart can reset many keep-alive sockets.
+    # On Windows the proactor's shutdown() may raise WSAECONNRESET before
+    # detaching the transport, leaving uvicorn waiting forever for wait_closed().
+    factory = asyncio.SelectorEventLoop if os.name == "nt" else None
+    with asyncio.Runner(loop_factory=factory) as runner:
+        runner.run(coro)
+
+
 async def run(options):
     import uvicorn
     from .api import app
@@ -219,7 +228,7 @@ def main():
     elif options.check:
         smoke()
     else:
-        asyncio.run(run(options))
+        run_service(run(options))
 
 
 if __name__ == "__main__":

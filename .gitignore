@@ -11,6 +11,7 @@ node_modules/
 dist/
 dist-pages/
 .generated/
+.updates/
 .playwright/
 .ruff_cache/
 Thumbs.db

@@ -141,7 +141,7 @@ with ProcessPoolExecutor(max_workers=2) as pool:
             def settled():
                 for _ in range(150):
                     s = status()
-                    if not s["operation"]:
+                    if not s["operation"] and not s["checking"]:
                         return s
                     time.sleep(0.05)
                 self.fail("installation did not finish")
@@ -171,6 +171,56 @@ with ProcessPoolExecutor(max_workers=2) as pool:
                 request("/control", {"action": "uninstall", "confirmation": "yes"})
                 self.assertIn("确认", settled()["error"])
                 self.assertTrue(Path(s["home"]).is_dir())
+                # Simulate a previously installed copy. No working Python
+                # runtime is needed to test checks and pre-switch failures.
+                request("/control", {"action": "exit"})
+                self.assertEqual(process.wait(timeout=10), 0)
+                record = test / "control/install.json"
+                previous = json.loads(record.read_bytes())
+                previous.update(Release="app-" + "a" * 32, Version="1234567", Build=3)
+                record.write_text(json.dumps(previous))
+                publish(release, exe, "deadbee", 4, "新版")
+                process = subprocess.Popen(
+                    [exe],
+                    env={**os.environ, "LL_TEST_AREA": str(test)},
+                    creationflags=subprocess.CREATE_NO_WINDOW,
+                )
+                for _ in range(100):
+                    try:
+                        status()
+                        break
+                    except OSError:
+                        time.sleep(0.1)
+                upgrade = {"action": "update", "version": "deadbee"}
+                self.assertEqual(request("/control", upgrade)[0], 409)
+                request("/control", {"action": "autoCheck"})
+                offer = settled()
+                self.assertEqual(offer["version"], "1234567")
+                self.assertEqual(offer["available"], "deadbee")
+                self.assertEqual(offer["summary"], "新版")
+                self.assertEqual(offer["size"], bundle.stat().st_size)
+                self.assertFalse(list(Path(s["home"]).glob("app-*")))
+                self.assertEqual(request("/control", upgrade, public)[0], 403)
+                self.assertEqual(request("/control", {"action": "update"})[0], 409)
+                request("/control", dict(upgrade, action="skip"))
+                self.assertFalse(settled()["available"])
+                request("/control", {"action": "check"})
+                self.assertEqual(settled()["available"], "deadbee")
+                publish(release, exe, "abc1234", 5)
+                request("/control", upgrade)
+                self.assertIn("已变化", settled()["error"])
+                publish(release, exe, "abc1234", 2)
+                request("/control", {"action": "check"})
+                self.assertFalse(settled()["available"])
+                publish(release, exe, "deadbee", 4)
+                request("/control", {"action": "check"})
+                self.assertTrue(settled()["available"])
+                bundle.write_bytes(b"corrupt!")
+                request("/control", upgrade)
+                failure = settled()
+                self.assertIn("下载不完整", failure["error"])
+                self.assertEqual(failure["version"], "1234567")
+                self.assertFalse(list(Path(s["home"]).glob("app-*")))
                 request("/control", {"action": "uninstall", "confirmation": "删除课程数据"})
                 self.assertEqual(process.wait(timeout=15), 0)
                 self.assertFalse(Path(s["home"]).exists())

@@ -9,7 +9,9 @@ import { ZipWriter, Uint8ArrayWriter, Uint8ArrayReader } from '@zip.js/zip.js/in
 const archive = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false, level: 6 })
 const root = 'LectureLens/'
 const encode = new TextEncoder()
+const inventory = []
 async function add(name, bytes) {
+  inventory.push(name)
   await archive.add(
     root + name,
     new Uint8ArrayReader(typeof bytes === 'string' ? encode.encode(bytes) : bytes),
@@ -43,6 +45,8 @@ for (const required of [
   'server/lens.py',
   'server/lens_routes.py',
   'server/control.py',
+  'server/updates.py',
+  'server/portable.py',
   'server/author.py',
   'server/author_routes.py',
   'server/llama_translate.py',
@@ -128,6 +132,13 @@ try {
 } finally {
   await build.close()
 }
+// The updater owns only files listed by this exact build, never the whole
+// installation directory. Commit ids identify builds but cannot order them.
+const version = (
+  process.env.GITHUB_SHA || execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' })
+).slice(0, 12)
+const buildNumber = Number(process.env.GITHUB_RUN_NUMBER || 0)
+await add('release.json', JSON.stringify({ version, build: buildNumber, files: inventory }))
 const bundle = await archive.close()
 await writeFile('dist-pages/LectureLens-Backend.zip', bundle)
 console.log('Backend ZIP:', (bundle.byteLength / 1024 ** 2).toFixed(1), 'MiB')

@@ -54,6 +54,8 @@
 
 **已在用手动版，或使用其他系统**：继续用原来的资料库即可。启动器不会接管手动版。新装手动版请先准备 Python 3.11+，完整解压[后端 ZIP](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)。Windows 双击「启动学习平台.cmd」，macOS / Linux 在解压后的目录运行 `python3 start.py`。用[本机面板](http://127.0.0.1:7315/?backend)直接操作。若想让[网页标签页](https://icebearhound.github.io/LectureLens/?backend=pair)直接读写本机资料库，可在「网页连接」单独生成一次性连接码，与账号同步无关。保持启动窗口运行；结束时按 `Ctrl+C`。手动版使用 MCP 时还需 Node.js 24。
 
+**更新后端**：Windows 在托盘控制窗口或[启动器面板](http://127.0.0.1:7314/)点「检查更新」；手动 ZIP 版在[本机服务 → 服务总览](http://127.0.0.1:7315/?backend)查看「后端版本」。核对更新内容和大小，确认后才下载并原地升级。请先保存更改、下载已导出的课程包。升级会重启服务，保留课程、学习记录和模型；新版启动失败会恢复原版程序。旧 ZIP 没有更新按钮时，按[首次迁移说明](docs/后端启动.txt)手动换一次包。源码版仍通过 Git 更新。
+
 两种方式使用 Codex 都需要本机已登录的 Codex CLI。连接好后：
 
 1. 在「导入资料」拖入整个文件夹，也可以点「选择文件夹」。一个学期有多门课？选「按目录分课」，核对分组和课程，再确认导入。支持 PPT/PPTX、PDF、教材 EPUB、作业、实验和只读源码。Office 文档需要对应的桌面 Office 或 LibreOffice，也可以先转成 PDF。
