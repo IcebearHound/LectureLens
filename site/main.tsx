@@ -22,6 +22,7 @@ import {
   FlaskConical,
   FileArchive,
   BookOpenText,
+  ClipboardList,
   Map as MapIcon,
   FolderOpen,
   History,
@@ -703,6 +704,13 @@ function Reader({ connect, cloudButton }: ReaderProps) {
                 >
                   <MapIcon size={15} />
                   知识地图
+                </button>
+                <button
+                  className="link-quiet"
+                  onClick={() => visit(room, { stage: 'materials', term: 'homework' })}
+                >
+                  <ClipboardList size={15} />
+                  作业清单
                 </button>
                 <button
                   ref={materialsTrigger}

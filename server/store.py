@@ -419,6 +419,7 @@ def rebuild(course, db=None, *, change: Literal["full", "materials", "terms"] = 
         deck["pages"] = items
         deck["tasks"] = tasks_for(deck, course, descriptions)
         if deck["kind"] == "lecture":
+            deck["homeworkIndex"] = 1
             if deck["code"]:
                 guides = guides_for(deck["code"])
             else:

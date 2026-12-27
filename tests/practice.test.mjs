@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { withHomework } from '../src/homework.ts'
 import { lex, predict, shiftReduce, automate } from '../src/sim.ts'
 import { buildTable, initialStack, move, grammarFor } from '../src/practice/grammar.ts'
 import { solveRegex, traceDfa } from '../src/practice/regex.ts'
@@ -236,6 +237,39 @@ test('unseen courses use their own explanations and retain the old prompts for p
   assert.equal(contrast.question, lesson.question)
   assert.equal(contrast.thread.joins[0].text, lesson.thread.joins[0].text)
   assert.ok(!contrast.reviewPrompts.includes(lesson.thread.joins[0].text))
+})
+
+test('older course packages recover middle and final homework before manual corrections', () => {
+  const pages = [
+    '课程介绍\n平时作业占 20%\n作业、考试、论坛',
+    '二分查找\n例题\n本周作业：完成教材第 7 题。',
+    '作业调度算法\nAssignment Problem\nProof (see Problem Set 2)',
+    '图像示例',
+    '图形学\n今日小结\nHomework:\n- Render a cube\nin wireframe\n- Review the pipeline',
+  ].map((text, i) => ({ n: i + 1, title: text.split('\n')[0], text }))
+  pages[3].ocr = '课后练习：绘制一条直线'
+  const d = { id: 'lecture', kind: 'lecture', pages, tasks: [] }
+  const book = withHomework({
+    decks: [
+      d,
+      { ...d, id: 'book', kind: 'textbook' },
+      { ...d, id: 'upload', kind: 'homework', title: '作业一', count: 5 },
+    ],
+  })
+  const [slides, textbook, upload] = book.decks
+  assert.deepEqual(
+    slides.tasks.map((t) => t.n),
+    [2, 4, 5, 5],
+  )
+  assert.deepEqual(
+    slides.tasks.map((t) => t.title),
+    ['完成教材第 7 题。', '绘制一条直线', 'Render a cube in wireframe', 'Review the pipeline'],
+  )
+  assert.equal(textbook.tasks.length, 0)
+  assert.equal(upload.tasks[0].end, 5)
+  assert.equal(upload.tasks[0].label, '作业一')
+  assert.equal(corrected(book, { lecture: { 2: { kind: 'skip' } } }).decks[0].tasks.length, 3)
+  assert.equal(d.tasks.length, 0)
 })
 
 test('slide task corrections are local, reversible and leave the original lesson untouched', () => {

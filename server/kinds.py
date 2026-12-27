@@ -1,6 +1,7 @@
 """Deterministic material recognition. A deck's source and the tasks inside it are independent."""
 
 from pathlib import Path
+import json
 import re
 import unicodedata
 
@@ -77,6 +78,10 @@ BOOK_INFO = re.compile(
     r"\bisbn(?:-1[03])?[\s:：-]*\d|图书在版编目|版权所有\s*[，,。]|出版发行|copyright\s+©", re.I
 )
 
+# The browser uses the same cues to fill gaps in older course packages.
+_RULES = Path(__file__).resolve().parents[1] / "src" / "homework-rules.json"
+_HOMEWORK = {k: re.compile(v, re.I) for k, v in json.loads(_RULES.read_text(encoding="utf-8")).items()}
+
 
 def simple(s):
     return unicodedata.normalize("NFKC", s).strip()
@@ -119,7 +124,7 @@ def folder_hint(path):
 
 def heading_kind(value):
     s = simple(value).lstrip("【〖[(#•●◆※ 0123456789.、-")
-    if not s or len(s) > 110 or re.search("平均|占比|平时成绩|课程要求|评分标准|提交平台|缺勤", s):
+    if not s or len(s) > 110 or re.search("平均|课程要求", s) or _HOMEWORK["ignore"].search(s):
         return ""
     if HEADING.match(s) or re.fullmatch(r".{0,12}(?:章作业|章习题|次作业|次实验)", s):
         return "lab" if LAB.search(s) else "homework"
@@ -235,6 +240,39 @@ def project_title(name, pages, course):
     return name, []
 
 
+def embedded_work(text):
+    """Find assignments below a slide's main topic, without classifying the entire deck."""
+    lines = list(dict.fromkeys(s.strip() for s in text.splitlines() if s.strip()))
+    hits = []
+    for i, line in enumerate(lines):
+        if _HOMEWORK["ignore"].search(line):
+            continue
+        match = _HOMEWORK["label"].search(line)
+        if match:
+            hits.append((i, match[1], line[match.end():].lstrip(" 】]:、.-")))
+        elif not hits and _HOMEWORK["directive"].match(line):
+            hits.append((i, "课后作业", line))
+    for index, (i, label, first) in enumerate(hits):
+        end = hits[index + 1][0] if index + 1 < len(hits) else len(lines)
+        parts = [first, *lines[i + 1:end]] if first != lines[i] else [first]
+        body = [s for s in parts if s and not _HOMEWORK["skipLine"].fullmatch(s)]
+        # Some PPT text boxes are stored in drawing order, with the title last.
+        if not body and i and any(c in lines[i - 1] for c in "?？"):
+            body = lines[max(i - 2, 0):i]
+        if not body and len(hits) > 1:
+            continue
+        # Split actual lists, not wrapped lines, page numbers or formulas.
+        starts = [j for j, part in enumerate(body) if _HOMEWORK["item"].match(part)]
+        if len(starts) < 2 or starts[0] != 0:
+            starts = [0]
+        for j, start in enumerate(starts, 1):
+            part = body[start:starts[j] if j < len(starts) else len(body)]
+            title = re.sub(r"(?<=[一-龥]) +(?=[一-龥])", "", " ".join(part))
+            if len(starts) > 1:
+                title = _HOMEWORK["item"].sub("", title)
+            yield label if j == 1 else f"{label} · {j}", title[:180] or label
+
+
 def tasks_for(d, course, descriptions):
     kind = d["kind"]
     if kind == "textbook":
@@ -250,13 +288,26 @@ def tasks_for(d, course, descriptions):
         intro = text.splitlines()[:2]
         tag = next((heading_kind(s) for s in [p["title"], *intro] if heading_kind(s)), "")
         markers = list(QUESTION.finditer(text))
-        # A loose reference like "完成作业，请..." in a lecture does not split the deck.
-        if (
-            not whole
-            and not tag
-            and not any(m.group().rstrip().endswith(("】", "〗", "]", ")")) for m in markers)
-        ):
-            continue
+        if not whole and tag != "lab":
+            # Keep explicit question IDs and their curated lesson links. A
+            # generic marker can instead occur anywhere, even after a summary.
+            numbered = markers and (
+                tag or any(m.group().rstrip().endswith(("】", "〗", "]", ")")) for m in markers)
+            )
+            if not numbered:
+                work = list(embedded_work(text))
+                seen = set()
+                for label, title in work:
+                    if tag and not seen:
+                        label = p["title"]  # preserve existing completion keys
+                    if label in seen:
+                        continue
+                    seen.add(label)
+                    tasks.append(
+                        dict(n=p["n"], end=p["n"], label=label, title=title, kind="homework", lessons=[])
+                    )
+                if work or not tag:
+                    continue
         if whole and not markers:
             continue
         # Drop a title like "作业4" when the page contains precise question ids ("作业3-2").

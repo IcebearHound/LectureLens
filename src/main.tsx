@@ -6,6 +6,7 @@ import { Setup, setupRequest } from './control/Setup'
 import { enableWake, hosted, linked, serviceAddress } from './service'
 import { AccountButton, useCloud } from './sync/Cloud'
 import { askLens } from './lens/assistant'
+import { withHomework } from './homework'
 import { Contents, ExportDialog } from './lens/Package'
 import { preferences } from './preferences'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -258,7 +259,7 @@ export default function App() {
   const cid = course?.id || ''
   const loadStudioBook = useCallback(async () => {
     if (!cid) return
-    const value = await api<Book>('course/' + cid)
+    const value = withHomework(await api<Book>('course/' + cid))
     setBook((old) => (old?.id === cid ? value : old))
   }, [cid])
   const { studio, syncStudio } = useStudio(reader ? '' : cid, loadStudioBook, refresh)
@@ -303,7 +304,7 @@ export default function App() {
       .then(([b, info]) => {
         if (!stale) {
           init(cid, info)
-          setBook(b)
+          setBook(withHomework(b))
         }
       })
       .catch((e) => {

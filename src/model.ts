@@ -146,6 +146,7 @@ export type Deck = DeckMeta & {
   guides: Guide[]
   toc: TocItem[]
   tasks: Task[]
+  homeworkIndex?: number
   english?: boolean
   lessons?: Article[]
   translation?: { total: number; issues: number }

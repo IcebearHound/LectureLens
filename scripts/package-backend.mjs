@@ -63,6 +63,7 @@ for (const path of [
   '安装离线英译中.cmd',
   'src/term-context.json',
   'src/term-case.json',
+  'src/homework-rules.json',
   'docs/本机使用.md',
   'docs/Windows部署.md',
   'docs/Agent编排.md',

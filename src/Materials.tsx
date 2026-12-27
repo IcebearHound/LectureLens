@@ -215,6 +215,7 @@ function Complete({ d, t }: { d: Deck; t: Task }) {
 function Assignment({ d, t }: { d: Deck; t: Task }) {
   const { go, state } = useRoom()
   const done = !!state[taskKey(d, t)]
+  const pages = '第 ' + t.n + (t.end > t.n ? '–' + t.end : '') + ' 页'
   return (
     <article className={'assignment' + (done ? ' completed' : '')}>
       <Complete d={d} t={t} />
@@ -233,8 +234,8 @@ function Assignment({ d, t }: { d: Deck; t: Task }) {
         </strong>
         <small>
           {d.kind === 'lecture'
-            ? [chapter(d), d.title, '第 ' + t.n + ' 页'].join(' · ')
-            : d.filename + (d.count > 1 ? ' · 第 ' + t.n + ' 页' : '')}
+            ? [chapter(d), d.title, pages].filter(Boolean).join(' · ')
+            : d.filename + (d.count > 1 ? ' · ' + pages : '')}
         </small>
       </button>
       <Lessons d={d} task={t} />
@@ -243,6 +244,32 @@ function Assignment({ d, t }: { d: Deck; t: Task }) {
         <ChevronRight size={15} />
       </button>
     </article>
+  )
+}
+
+const homeworkGroups = [
+  { kind: 'lecture', heading: '课件中的作业', Icon: Presentation },
+  { kind: 'homework', heading: '单独上传的作业', Icon: FileText },
+] as const
+
+function HomeworkList({ entries }: { entries: Entry[] }) {
+  return (
+    <div className="homework-list">
+      {homeworkGroups.map(({ kind, heading, Icon }) => {
+        const group = entries.filter(({ d }) => d.kind === kind)
+        if (!group.length) return null
+        return (
+          <section className="material-list list-homework" key={heading} aria-label={heading}>
+            <h3>
+              <Icon size={18} />
+              {heading}
+              <small>{group.length} 项</small>
+            </h3>
+            {group.map(({ d, t }) => t && <Assignment d={d} t={t} key={taskKey(d, t)} />)}
+          </section>
+        )
+      })}
+    </div>
   )
 }
 
@@ -553,17 +580,22 @@ export function Materials() {
   const [query, setQuery] = useState('')
   const q = norm(useDeferredValue(query))
   const [status, show] = useState('全部')
+  const [origin, setOrigin] = useState('')
   const rows = useMemo(() => {
     const entries: Record<Kind, Entry[]> = { lecture: [], homework: [], lab: [], textbook: [] }
     for (const d of book.decks) {
       if (d.kind === 'lecture' || d.kind === 'textbook') entries[d.kind].push({ d })
       for (const t of d.tasks) entries[t.kind].push({ d, t })
     }
-    const numeric = new Intl.Collator('zh-CN', { numeric: true })
-    entries.homework.sort((a, b) => numeric.compare(a.t!.label, b.t!.label))
     return entries
   }, [book])
-  const scope = rows[selected].filter((r) => !current || r.d.id === current.id)
+  const mixed =
+    selected === 'homework' &&
+    !current &&
+    homeworkGroups.every(({ kind }) => rows.homework.some(({ d }) => d.kind === kind))
+  const scope = rows[selected].filter(
+    (r) => (!current || r.d.id === current.id) && (!mixed || !origin || r.d.kind === origin),
+  )
   const tasks = selected === 'homework' || selected === 'lab'
   const complete = ({ d, t }: Entry) => !!t && !!state[taskKey(d, t)]
   const done = scope.filter(complete).length
@@ -574,13 +606,17 @@ export function Materials() {
   const add = () => open(selected === 'textbook' ? 'bookImport' : 'import')
   const change = (k: Kind) => {
     setQuery('')
+    setOrigin('')
     show('全部')
     navigate('materials', k)
   }
   return (
     <main className="explore materials">
       <div className="view-wrap">
-        <PageTitle title="课程资料" label={book.decks.length + ' 份文件'}>
+        <PageTitle
+          title={selected === 'homework' ? '作业清单' : '课程资料'}
+          label={selected === 'homework' ? undefined : book.decks.length + ' 份文件'}
+        >
           <button className="outline-btn" onClick={() => open('manage')}>
             <FolderCog size={16} />
             {reader ? '课程包目录' : '管理资料'}
@@ -635,7 +671,23 @@ export function Materials() {
                 </h3>
               )}
             </div>
-            <FilterBox query={query} change={setQuery} placeholder={prompts[selected]} />
+            {mixed && (
+              <select
+                className="homework-source"
+                aria-label="作业来源"
+                value={origin}
+                onChange={(e) => setOrigin(e.target.value)}
+              >
+                <option value="">全部来源</option>
+                {homeworkGroups.map(({ kind }) => (
+                  <option key={kind} value={kind}>
+                    {kind === 'lecture' ? '课件提取' : '单独上传'} ·{' '}
+                    {rows.homework.filter(({ d }) => d.kind === kind).length}
+                  </option>
+                ))}
+              </select>
+            )}
+            <FilterBox query={query} change={setQuery} placeholder={mixed ? '搜索作业' : prompts[selected]} />
           </div>
         )}
         {current && (
@@ -667,15 +719,13 @@ export function Materials() {
               </button>
             </Blank>
           </div>
+        ) : selected === 'homework' ? (
+          <HomeworkList entries={list} />
         ) : (
           <div className={'material-list list-' + selected}>
             {list.map(({ d, t }) =>
               t ? (
-                t.kind === 'lab' ? (
-                  <Lab key={taskKey(d, t)} d={d} t={t} />
-                ) : (
-                  <Assignment key={taskKey(d, t)} d={d} t={t} />
-                )
+                <Lab key={taskKey(d, t)} d={d} t={t} />
               ) : d.kind === 'textbook' ? (
                 <BookRow key={d.id} d={d} query={q} />
               ) : (

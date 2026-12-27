@@ -134,6 +134,57 @@
 .material-list > article + article {
   border-top: 1px solid var(--line);
 }
+.homework-entry {
+  margin: 0 17px 12px;
+  padding: 8px 10px;
+  gap: 8px;
+  color: var(--accent-ink);
+  font-weight: 600;
+  border-radius: 9px;
+}
+.homework-entry:hover {
+  background: #f3f1ff;
+}
+.homework-entry span,
+.list-homework > h3 small {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.homework-list {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.homework-source {
+  margin-left: auto;
+  width: 9.5em;
+  flex-shrink: 0;
+  border-radius: 9px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font-size: 14px;
+}
+.material-tools:has(.homework-source) .filter {
+  flex: 1;
+  min-width: 0;
+  max-width: 252px;
+}
+.list-homework > h3 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 0;
+  padding: 16px 0;
+  font-size: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.list-homework > h3 svg {
+  color: var(--accent-ink);
+}
 .slide-row,
 .assignment {
   display: grid;

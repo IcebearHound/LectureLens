@@ -1406,6 +1406,28 @@ class Library(TestCase):
 
 
 class Materials(TestCase):
+    def test_homework_anywhere_in_slides(self):
+        def slide(n, text, ocr=""):
+            return dict(n=n, title=text.splitlines()[0], text=text, ocr=ocr, outline=False)
+
+        pages = [
+            slide(1, "课程介绍\n平时作业占 20%\n作业、考试、论坛"),
+            slide(2, "二分查找\n例题\n本周作业：完成教材第 7 题。"),
+            slide(3, "作业调度算法\nAssignment Problem\nProof (see Problem Set 2)"),
+            slide(4, "图像示例", "课后练习：绘制一条直线"),
+            slide(5, "图形学\n今日小结\nHomework:\n- Render a cube\nin wireframe\n- Review the pipeline"),
+        ]
+        deck = dict(kind="lecture", code="", pages=pages, filename="第1章.pptx", count=len(pages))
+        self.assertEqual(kinds.recognize(deck["filename"], pages=pages)[0], "lecture")
+        tasks = kinds.tasks_for(deck, "intro", {})
+        self.assertEqual([t["n"] for t in tasks], [2, 4, 5, 5])
+        self.assertTrue(all(t["kind"] == "homework" and t["end"] == t["n"] for t in tasks))
+        self.assertEqual([t["title"] for t in tasks], [
+            "完成教材第 7 题。", "绘制一条直线", "Render a cube in wireframe", "Review the pipeline"
+        ])
+        self.assertNotEqual(tasks[-2]["label"], tasks[-1]["label"])
+        self.assertFalse(kinds.tasks_for({**deck, "kind": "textbook"}, "intro", {}))
+
     def test_recognition_signals_and_false_friends(self):
         files = [
             ("作业6.docx", "homework"),

@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsUpDown,
+  ClipboardList,
   Code2,
   Download,
   FileText,
@@ -89,8 +90,26 @@ function chapterSections(d: Deck) {
 }
 
 function Sidebar() {
-  const { book, course, deck, place, go, progress, open, gid, state, page, showLeft, toggleLeft, group } =
-    useRoom()
+  const {
+    book,
+    course,
+    deck,
+    place,
+    go,
+    progress,
+    open,
+    navigate,
+    gid,
+    state,
+    page,
+    showLeft,
+    toggleLeft,
+    group,
+  } = useRoom()
+  const homework = book.decks.reduce(
+    (count, d) => count + d.tasks.filter((t) => t.kind === 'homework').length,
+    0,
+  )
   const [expanded, setExpanded] = useState(deck.id)
   const [thumbs, setThumbs] = useState(false)
   const lecture = deck.kind === 'lecture'
@@ -164,6 +183,14 @@ function Sidebar() {
           <X size={18} />
         </button>
       </div>
+      {homework > 0 && (
+        <button className="homework-entry" onClick={() => navigate('materials', 'homework')}>
+          <ClipboardList size={17} />
+          作业清单
+          <span>{homework} 项</span>
+          <ChevronRight size={15} />
+        </button>
+      )}
       <div className="side-label spread">
         <span>
           {thumbs

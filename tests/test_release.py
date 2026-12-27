@@ -56,6 +56,8 @@ class BackendRelease(unittest.TestCase):
                 "server/ocr.ps1",
                 "src/term-case.json",
                 "src/term-context.json",
+                "src/homework-rules.json",
+                "server/lens_tutor.py",
                 "materials/translation.tsv",
                 "dist/index.html",
                 "dist/mark.svg",
