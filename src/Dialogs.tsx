@@ -45,6 +45,7 @@ import {
 } from './model'
 import { Modal, Spinner } from './common'
 import { Connection, validateConnection } from './studio/Connection'
+import { reader } from './lens/portable'
 import { withReasoning } from './studio/reasoning'
 import type { Topic } from './studio/types'
 import type { GlobalProps } from './main'
@@ -1314,7 +1315,7 @@ export function Settings({
           <span>
             复用缓存 <b>{lib.usage.hits}</b> 次
           </span>
-          {course && (
+          {course && !reader && (
             <button
               className="link-quiet"
               type="button"
@@ -1337,13 +1338,15 @@ export function Settings({
           )}
         </div>
         <p className="subtle">
-          本机各课程共享每日预算。相同上下文的缓存回答不计次数，已发出的失败请求也计入上限。
+          {reader
+            ? '课程包使用文字问答，不缓存提问或回答。与本机课程共享每日调用上限。'
+            : '本机各课程共享每日预算。相同上下文的缓存回答不计次数，已发出的失败请求也计入上限。'}
         </p>
         <ErrorBox message={err} />
         <div className="form-actions">
           <button className="link-quiet start" type="button" onClick={() => open('library')}>
             <LibraryBig size={15} />
-            管理课程
+            {reader ? '课程包目录' : '管理课程'}
           </button>
           <button className="outline-btn" type="button" onClick={close}>
             取消

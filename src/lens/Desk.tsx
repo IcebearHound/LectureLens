@@ -17,7 +17,9 @@ import { Brand, Modal, Spinner } from '../common'
 import { fileSize, reader, activatePackage, type Summary } from './portable'
 import { openPackage, openPublished } from './archive'
 import { addFile, catalog, forget, loadFile, type Entry } from './shelf'
-import { storageKey } from '../sync/session'
+import { legacyKey, storageKey } from '../sync/session'
+import { AccountButton } from '../sync/Cloud'
+import { publicBase } from '../service'
 import { preferences } from '../preferences'
 import published from '../../site/published-courses.json'
 import '@fontsource-variable/manrope'
@@ -62,7 +64,7 @@ function Stats({ summary: { course, counts } }: { summary: Summary }) {
 type Selection = { file: File; pack: Awaited<ReturnType<typeof openPackage>> }
 const current = new URLSearchParams(location.search).get('lens')
 const publicKey = (slug: string) => 'public-' + slug
-const publicPath = (slug: string) => './courses/' + published.release + '/' + slug
+const publicPath = (slug: string) => publicBase + 'courses/' + published.release + '/' + slug
 
 export default function Desk({ local = false }: { local?: boolean }) {
   const [shelf, update] = useState<Entry[]>([])
@@ -91,7 +93,8 @@ export default function Desk({ local = false }: { local?: boolean }) {
       return pack.connect()
     })
     const route = key === current ? location.hash : ''
-    history.replaceState(null, '', location.pathname + '?lens' + (key ? '=' + key : '') + route)
+    const ai = local && new URLSearchParams(location.search).has('ai') ? '&ai' : ''
+    history.replaceState(null, '', location.pathname + '?lens' + (key ? '=' + key : '') + ai + route)
     activatePackage(value)
     enter(true)
   }
@@ -135,7 +138,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
     document.title = '课程书架 · LectureLens'
     void load()
     if (current) {
-      const item = !local && published.courses.find((entry) => publicKey(entry.slug) === current)
+      const item = published.courses.find((entry) => publicKey(entry.slug) === current)
       if (item) void readPublished(item)
       else void reopen(current)
     }
@@ -211,10 +214,11 @@ export default function Desk({ local = false }: { local?: boolean }) {
           <a href="./" aria-label="LectureLens 首页">
             <Brand />
           </a>
-          <a className="link-quiet" href="./">
+          <a className="link-quiet" href="./" style={{ marginLeft: 'auto' }}>
             <ArrowLeft size={16} />
             {local ? '返回本机版' : '返回公开课'}
           </a>
+          <AccountButton />
         </div>
       </header>
       <main>
@@ -222,64 +226,67 @@ export default function Desk({ local = false }: { local?: boolean }) {
           <h1>课程书架</h1>
           <span>
             <LockKeyhole size={15} />
-            课程包留在此浏览器，学习记录可按课程开启云同步
+            课程包保存在本机，登录后自动同步学习记录
           </span>
         </div>
-        {!local && (
-          <section className="lens-list lens-published" aria-label="公开课程">
-            <div className="lens-public-heading">
-              <h2>
-                公开课程 <small>{published.courses.length}</small>
-              </h2>
-              <p className="subtle">原稿和分步演示按需加载，离线下载保留完整课程。</p>
-            </div>
-            {published.courses.map((item) => (
-              <div className="lens-item" key={item.slug}>
-                <button
-                  className="lens-reopen"
-                  aria-busy={loadingCourse === item.slug}
-                  disabled={!!busy}
-                  onClick={() => void readPublished(item)}
-                >
-                  <span>{loadingCourse === item.slug ? <Spinner /> : <BookOpen size={22} />}</span>
-                  <div>
-                    <h3>{item.course.name}</h3>
-                    {loadingCourse === item.slug ? (
-                      <div className="lens-public-status" role="status">
-                        {busy}
-                      </div>
-                    ) : (
-                      <Stats summary={item} />
-                    )}
-                  </div>
-                  {loadingCourse !== item.slug && (
-                    <b>
-                      在线阅读 <ArrowRight size={15} />
-                    </b>
-                  )}
-                </button>
-                <DownloadLink
-                  className="lens-offline"
-                  aria-label={'下载 ' + item.course.name}
-                  title={'下载完整 .lens 课程包 · ' + fileSize(item.size)}
-                  href={publicPath(item.slug) + '.lens'}
-                  size={item.size}
-                  download={item.course.name + '.lens'}
-                >
-                  <Download size={18} />
-                  <span>
-                    离线下载<small>{fileSize(item.size)}</small>
-                  </span>
-                </DownloadLink>
-              </div>
-            ))}
-            {publicIssue && (
-              <p role="alert" className="lens-error">
-                {publicIssue}
-              </p>
-            )}
-          </section>
+        {local && !current && new URLSearchParams(location.search).has('ai') && (
+          <p role="status">
+            已进入本机版。请选择同一份 .lens 文件，打开后连接 AI。网页书架中的私人文件不会自动传送。
+          </p>
         )}
+        <section className="lens-list lens-published" aria-label="公开课程">
+          <div className="lens-public-heading">
+            <h2>
+              公开课程 <small>{published.courses.length}</small>
+            </h2>
+            <p className="subtle">原稿和分步演示按需加载，离线下载保留完整课程。</p>
+          </div>
+          {published.courses.map((item) => (
+            <div className="lens-item" key={item.slug}>
+              <button
+                className="lens-reopen"
+                aria-busy={loadingCourse === item.slug}
+                disabled={!!busy}
+                onClick={() => void readPublished(item)}
+              >
+                <span>{loadingCourse === item.slug ? <Spinner /> : <BookOpen size={22} />}</span>
+                <div>
+                  <h3>{item.course.name}</h3>
+                  {loadingCourse === item.slug ? (
+                    <div className="lens-public-status" role="status">
+                      {busy}
+                    </div>
+                  ) : (
+                    <Stats summary={item} />
+                  )}
+                </div>
+                {loadingCourse !== item.slug && (
+                  <b>
+                    在线阅读 <ArrowRight size={15} />
+                  </b>
+                )}
+              </button>
+              <DownloadLink
+                className="lens-offline"
+                aria-label={'下载 ' + item.course.name}
+                title={'下载完整 .lens 课程包 · ' + fileSize(item.size)}
+                href={publicPath(item.slug) + '.lens'}
+                size={item.size}
+                download={item.course.name + '.lens'}
+              >
+                <Download size={18} />
+                <span>
+                  离线下载<small>{fileSize(item.size)}</small>
+                </span>
+              </DownloadLink>
+            </div>
+          ))}
+          {publicIssue && (
+            <p role="alert" className="lens-error">
+              {publicIssue}
+            </p>
+          )}
+        </section>
         <div className="lens-intro">
           <section
             className={'lens-drop' + (drag ? ' over' : '') + (summary ? ' preview' : '')}
@@ -365,8 +372,11 @@ export default function Desk({ local = false }: { local?: boolean }) {
               <li>在「精讲工坊」生成讲解或译文，也可以直接使用已有内容。</li>
               <li>点「课程包」导出 .lens，再到这里打开。</li>
             </ol>
-            <a className="outline-btn" href="?backend">
-              {local ? '管理本机服务' : '下载并连接本机服务'} <ArrowRight size={16} />
+            <a className="outline-btn" href="?new">
+              新建课程 <ArrowRight size={16} />
+            </a>
+            <a className="link-btn" href="?backend">
+              本机服务
             </a>
           </aside>
         </div>
@@ -406,7 +416,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
               </div>
             ))}
             <p className="subtle">
-              清理网站数据会移除书架、学习记录和同步码。请另外保管原始 .lens 文件和同步码。
+              清理网站数据会移除书架和本地记录。云同步不包含课程文件，请保管好原始 .lens 文件。
             </p>
           </section>
         )}
@@ -415,7 +425,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
         <Modal title="从书架移除课程？" close={() => !removing && confirm(undefined)} className="lens-remove">
           <div className="modal-content">
             <p>
-              将移除本浏览器中《{deleting.course.name}》的副本、学习记录和同步码。电脑里的 .lens
+              将移除本浏览器中《{deleting.course.name}》的副本和本地学习记录。电脑里的 .lens
               文件和云端记录会保留。
             </p>
             <div className="lens-buttons">
@@ -430,6 +440,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
                   try {
                     await forget(deleting.key)
                     preferences.set(storageKey('shelf:' + deleting.key), null)
+                    preferences.set(legacyKey('shelf:' + deleting.key), null)
                     await load()
                   } catch {
                     alert('移除失败，请重试。')

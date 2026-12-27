@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import { reader } from './lens/portable.ts'
-import { serviceFetch } from './service.ts'
+import { hosted, serviceFetch } from './service.ts'
 import { conclusion } from './studio/derive.ts'
 import type { Marks } from './pageMarks'
 import type { CourseExercise } from './practice/courseExamples'
@@ -571,7 +571,10 @@ export function reviewTime(value: Review) {
 }
 
 export async function api<T>(url: string, payload?: unknown): Promise<T> {
-  if (reader) return (await reader.request(url, payload)) as T
+  // No implicit fall-through: only explicit local assistant operations
+  // may leave a portable reader. Course data always comes from the package.
+  if (reader && (hosted || !['studio/connect', 'lens/ask', 'lens/usage'].includes(url)))
+    return (await reader.request(url, payload)) as T
   const form = payload instanceof FormData
   const res = await serviceFetch(
     '/api/' + url,

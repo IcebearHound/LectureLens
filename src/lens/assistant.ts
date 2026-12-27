@@ -1,0 +1,67 @@
+import { api, type Answer, type ModelConfig, type Room, type Usage } from '../model'
+import { hosted } from '../service'
+import { modelLabel } from '../studio/Connection'
+
+type Context = Pick<Room, 'page' | 'guide' | 'deck' | 'guided' | 'article' | 'place'>
+type Turn = { role: string; content?: string }
+
+// Build references from the open package only. Never send the archive, its
+// study store, quiz answers, raw HTML or a course ID to the library backend.
+export async function askLens(
+  { page, guide, deck, guided, article, place }: Context,
+  terms: Room['terms'],
+  question: string,
+  usage: Usage,
+  model?: ModelConfig,
+  history: Turn[] = [],
+): Promise<Answer> {
+  if (hosted) throw Error('请在本机版提问。')
+  const excerpt = (page.source?.text || page.text || page.ocr || '').slice(0, 4000)
+  const step = article?.steps[(place.step || 1) - 1]
+  const matches = [...terms.values()]
+    .filter((t) => t.name && question.includes(t.name))
+    .sort((a, b) => b.name.length - a.name.length)
+    .slice(0, 3)
+  const glossary = matches.map((t) => t.name + '：' + t.meaning).join('\n')
+  const lesson = [
+    glossary,
+    guided && guide.title,
+    step && [step.title, step.body, step.why].join('\n'),
+    guided && guide.summary,
+    guided && guide.steps.map((row) => row.join(' ')).join('\n'),
+  ]
+    .filter(Boolean)
+    .join('\n')
+    .slice(0, 5000)
+  const refs = [{ deck: deck.id, page: page.n, title: deck.title }]
+  if (!model)
+    return {
+      mode: 'local',
+      text: glossary || lesson || excerpt || '这页没有可提取的文字，请选中文本或写下具体问题。',
+      usage,
+      refs,
+      terms: matches.map((t) => t.name),
+    }
+  const answer = await api<Answer>('lens/ask', {
+    title: deck.title.slice(0, 200),
+    page: page.n,
+    question,
+    excerpt,
+    lesson,
+    history: history.slice(-4).map(({ role, content }) => ({ role, content: content?.slice(0, 520) })),
+    model: { ...model, image: false },
+  })
+  return { ...answer, refs }
+}
+
+export function lensSelection(room: Room) {
+  if (hosted || !room.config.enabled) return
+  return {
+    label: modelLabel(room.config),
+    request: async (question: string) => {
+      if (room.deck.sourceCode && !confirm('将选文和本页实验源码发给所选模型？')) throw Error('已取消发送。')
+      const reply = await askLens(room, room.terms, question, room.usage, room.config)
+      return reply.text
+    },
+  }
+}

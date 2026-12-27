@@ -10,6 +10,7 @@ import {
   launcherOrigin,
   pair,
   probeLauncher,
+  probeReader,
 } from '../service'
 import { preferences } from '../preferences'
 import { errorText } from '../model'
@@ -42,8 +43,9 @@ export function ServiceButton({ onClick, online = false }: { onClick?: () => voi
   )
 }
 
-export function PairForm({ onConnect }: { onConnect: () => void }) {
-  const [port, setPort] = useState('7315')
+const manualPort = 'll:manual-port'
+export function PairForm({ onConnect, target = '?backend' }: { onConnect: () => void; target?: string }) {
+  const [port, setPort] = useState(preferences.get(manualPort) || '7315')
   const [code, setCode] = useState('')
   const [busy, wait] = useState(false)
   const [error, report] = useState('')
@@ -57,6 +59,7 @@ export function PairForm({ onConnect }: { onConnect: () => void }) {
         report('')
         try {
           await pair(port, code.trim())
+          preferences.set(manualPort, port)
           setCode('')
           onConnect()
         } catch (e) {
@@ -95,6 +98,11 @@ export function PairForm({ onConnect }: { onConnect: () => void }) {
         />
       </label>
       {base && (
+        <a className="link-btn" href={base + '/' + target} rel="noreferrer">
+          直接打开本机版 <ArrowRight size={14} />
+        </a>
+      )}
+      {base && (
         <a href={base + '/?backend=access'} target="_blank" rel="noopener noreferrer" className="link-btn">
           在本机面板生成连接码 <ExternalLink size={14} />
         </a>
@@ -125,11 +133,16 @@ export function Gateway({
   close,
   connect,
   creating = false,
+  aiTarget,
 }: {
   close: () => void
-  connect: () => void
+  connect?: () => void
   creating?: boolean
+  aiTarget?: string
 }) {
+  const manual = new URLSearchParams(location.search).get('backend') === 'pair'
+  const target = aiTarget || (creating ? '?new' : '?backend')
+  const launcherPath = creating ? '/new' : '/open' + target
   const [status, update] = useState<Awaited<ReturnType<typeof probeLauncher>>>()
   const [checking, wait] = useState(true)
   const [attempt, retry] = useState(0)
@@ -141,24 +154,39 @@ export function Gateway({
     const until = Date.now() + (waitingForInstall ? 120000 : 13500)
     let recovering = attempt > 0
     async function check() {
-      const result = await probeLauncher()
+      const [result, reader] = await Promise.all([
+        probeLauncher(),
+        hosted && !manual && !waitingForInstall
+          ? probeReader(preferences.get(manualPort) || '7315')
+          : undefined,
+      ])
       if (!active) return
+      if (hosted && !manual && !waitingForInstall && (result?.installed || reader)) {
+        if (result?.installed) preferences.set(remembered, 'yes')
+        const destination = result?.installed
+          ? result.ready
+            ? address('7316') + '/' + target
+            : launcherOrigin + launcherPath
+          : reader + '/' + target
+        // Closing restores the original reader URL before navigation so
+        // Back never triggers a second automatic hand-off.
+        close()
+        location.assign(destination)
+        return
+      }
       if (result) {
         setProbing(false)
         if (result.installed) preferences.set(remembered, 'yes')
-        if (creating && result.installed && !waitingForInstall) {
-          // Back must return to the reader, not immediately reopen the launcher.
-          const here = new URL(location.href)
-          here.searchParams.delete('new')
-          history.replaceState(null, '', here)
-          close()
-          location.assign(launcherOrigin + '/new')
-          return
-        }
         update(result)
         wait(false)
         if (result.installed) return
-      } else if (creating && !recovering && !waitingForInstall && preferences.get(remembered) === 'yes') {
+      } else if (
+        hosted &&
+        !manual &&
+        !recovering &&
+        !waitingForInstall &&
+        preferences.get(remembered) === 'yes'
+      ) {
         recovering = true
         location.href = 'lecturelens://open'
       }
@@ -175,13 +203,17 @@ export function Gateway({
       active = false
       clearTimeout(timer)
     }
-  }, [attempt, creating, waitingForInstall])
+  }, [attempt, target, waitingForInstall])
 
   return (
     <Modal
-      title={creating ? '新建课程' : '本机服务'}
+      title={aiTarget ? '在本机询问 AI' : creating ? '新建课程' : '本机服务'}
       subtitle={
-        creating ? '原稿保存在本机。选择一种方式连接，就能开始导入。' : '导入原稿，制作自己的互动课程'
+        aiTarget
+          ? '在本机连接模型后再提问，阅读和批注无需安装。'
+          : creating
+            ? '原稿保存在本机。选择一种方式连接，就能开始导入。'
+            : '导入原稿，制作自己的互动课程'
       }
       className="gateway"
       close={close}
@@ -195,7 +227,7 @@ export function Gateway({
               {probing && !status.installed && <Spinner>等待本机安装，详细进度见启动器面板</Spinner>}
               {status.installed && (
                 <>
-                  <a className="primary-btn" href={launcherOrigin + (creating ? '/new' : '/open')}>
+                  <a className="primary-btn" href={launcherOrigin + launcherPath}>
                     {creating ? '新建课程' : '进入本机课程'}
                     <ArrowRight size={17} />
                   </a>
@@ -273,8 +305,20 @@ export function Gateway({
             </DownloadLink>
           </details>
         </section>
-        {hosted ? (
+        {aiTarget ? (
+          <section className="gateway-deploy">
+            <h3>已启动本机版？</h3>
+            <p>允许浏览器访问本地网络，或直接打开已启动的服务。</p>
+            <a className="outline-btn" href={address(preferences.get(manualPort) || '7315') + '/' + target}>
+              在手动版打开
+            </a>
+            <a className="link-btn" href={launcherOrigin + launcherPath}>
+              从启动器打开
+            </a>
+          </section>
+        ) : hosted && connect ? (
           <PairForm
+            target={target}
             onConnect={() => {
               history.replaceState(null, '', location.pathname + (creating ? '?new' : '?backend'))
               connect()

@@ -588,6 +588,10 @@ def complete(course, config, messages, *, scope, attach=None, parse=str, schema=
             endpoint, config.get("key", "").strip(), model, messages, **providers.generation_options(config)
         )
     parsed = parse(answer)
+    # A browser-only .lens has no database course. Charge the same budget
+    # without persisting its excerpts or answers in the local library.
+    if course is None:
+        return parsed, "model"
     with database() as db:
         db.execute(
             "INSERT OR REPLACE INTO answers(course,provider,prompt,content) VALUES (?,?,?,?)",

@@ -86,7 +86,7 @@ def pair(p, server, web, screens):
     button(p, "网页连接").click()
     button(p, "生成连接码").click()
     code = p.locator('output[aria-label="本机连接码"]').inner_text()
-    p.goto(web + "?backend", timeout=60000)
+    p.goto(web + "?backend=pair", timeout=60000)
     p.get_by_label("本机端口").fill(str(urlsplit(server).port))
     p.get_by_label("一次性连接码").fill(code)
     button(p, "连接本机服务").click()

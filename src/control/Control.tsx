@@ -261,7 +261,7 @@ function Access({ info, refresh, unsaved }: { info: Overview; refresh: () => voi
             先打开
             <a
               className="link-btn"
-              href={info.origin + '/LectureLens/?backend'}
+              href={info.origin + '/LectureLens/?backend=pair'}
               target="_blank"
               rel="noopener noreferrer"
             >

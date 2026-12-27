@@ -541,7 +541,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
           ))}
         </div>
       </details>
-      {!reader && !preview && (
+      {(!reader || config.enabled) && !preview && (
         <div className="model-action">
           <button
             className="link-btn ask-article"

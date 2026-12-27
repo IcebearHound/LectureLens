@@ -19,19 +19,22 @@
 - 试搜「一轮分组」，会直接展开[这条 DFA 化简补讲](https://icebearhound.github.io/LectureLens/#/03/7/note/71)，先自己想，再看答案。点补讲标题右侧的链接图标，可以单独分享一道题。
 - 用方向键翻讲，或在[构造子集](https://icebearhound.github.io/LectureLens/#/03/6)中改一段输入、按步验算。每讲下面都有自测；做错的题可以在「学习记录」里重答。
 - 在课程目录右键点章节或小节（也可点条目右侧的「⋯」），标为「重点」「待复习」或「跳过」，选「无标记」即可清除。彩色图标会保留在目录里；「跳过」只是个人标记，不会隐藏内容或改变翻页顺序。本机版和课程包阅读也支持。
-- 选中讲义或可选取的原文再右键：「高亮」用黄色标记原文，「写评论」保存后用淡紫色标出评论对应的原文。右键已标记的文字可取消高亮或编辑评论，也可从阅读栏的批注图标管理。连接模型后可询问 AI 或生成释义草稿；公开版和离线课程包可手填释义或引用已有词条。
+- 选中文字后右键：「高亮」标黄原文，「写评论」加紫色下划线，「生成释义」保存后加绿色双下划线。手填、引用词条或用 AI 起草的释义都会标出。右键标记处可编辑或取消，也可以点阅读栏的批注图标统一管理。
+- 本机打开 .lens 后，在「AI 助教」里连接模型，保存设置后直接提问，或选中文字右键「询问 AI」。刷新页面后需要重新连接模型。
 - 进入「推演练习」，亲手改正规式、LL(1) 文法、LR 项目集的输入或基本块。推演在浏览器里算，不调用 AI。
 - 点「学习记录」可把笔记、错题、收藏和批注导出为 Markdown。
 
 ## 换设备接着学
 
-1. 在自己的设备上打开课程，点顶部云朵图标 **「云同步 → 开启并创建同步码」**，复制并私下保存同步码。一门课用一个码。
-2. 在另一台设备打开**同一门课**，点 **「云同步 → 已有同步码」**，粘贴后选「连接并合并」。如果是自己的课程，先把原课程导出的 `.lens` 加入书架；临时阅读不参与同步。只把课程取成相同名称不会关联记录。
+1. 在书架点 **「登录账号 → 注册账号」**，或点课程顶部的云朵图标。请保存好用户名和密码（至少 10 个字符），忘记密码无法找回云端记录。
+2. 网页版、本机版和其他设备分别登录**同一个账号**，打开同一门课就会自动合并记录，不用复制同步码。自己的课程要先把原课程导出的 `.lens` 加入书架；临时阅读不参与同步。只把课程取成相同名称不会关联记录。
 3. 如果两台设备读到不同位置，点「接着读」跳转。学习时自动同步，也可以点「立即同步」。断网后照常学习，回到这门课并联网后会补传。换设备前请确认云朵显示「已同步」。
 
 同步内容包括阅读位置、学完标记、目录标记、自测与复习进度、收藏、笔记、高亮、评论和释义（含选中的原文）。连接时会保留两边独有的记录，同一条进度以云端为准；同一处笔记或评论的不同文字会合并。之后按改动项同步，清除标记或删除批注也会同步。评论是个人批注，不会显示给其他读者。
 
-浏览器先加密，再把记录存入 Cloudflare。每份加密记录上限 1 MiB，不上传课件文件、聊天历史或模型配置。**持码人可读写和删除云端记录**。同步码保存在浏览器，不随课程包导出；清理站点数据或移除书架副本前请备份。丢失所有副本后无法找回同步码。「断开此设备」只清除当前连接；「删除云端记录」使该码在所有设备失效，保留各自的本地记录。
+浏览器先加密，再把记录存入 Cloudflare。每门课的加密记录上限 1 MiB，不上传课件文件、聊天历史或模型配置。「暂停本课同步」只影响当前副本；「退出登录」停止当前站点的同步；「删除云端记录」删除账号中本课的记录。三者都保留本地学习记录，请只在自己的设备上登录。
+
+以前用过同步码？先在**仍连接旧版同步的浏览器**登录账号，逐门打开课程，等到「已同步」再换设备。新版会把原先关联的记录合并到账号。
 
 ## 一门课，一个 .lens 文件
 
@@ -41,11 +44,11 @@
 
 ## 从自己的 PPT、教材和作业生成课程
 
-网页和下载包使用同一套界面。读公开课或 .lens 不需要连接；导入原稿、制作精讲或翻译时，再用[本机服务面板](https://icebearhound.github.io/LectureLens/?backend)。
+网页和下载包使用同一套界面，两边的书架都能在线阅读和下载四门公开课。点「新建课程」、[本机服务](https://icebearhound.github.io/LectureLens/?backend)或「AI 助教」时，网页会查找并跳转到本机版；如浏览器询问，请允许本站访问本地网络。公开课问答会定位到当前讲，私人 .lens 需要在本机再次选择文件。未检测到服务时会显示安装和连接选项。
 
 **Windows 10 / 11 x64**：点「新建课程」，下载并打开一次[启动器](https://icebearhound.github.io/LectureLens/LectureLens-Launcher.exe)。选好磁盘或文件夹就开始安装，无需另装 Python 和 Node.js。安装时可以选 AI，翻译可以跳过。以后从[启动器面板](http://127.0.0.1:7314/)控制启停、更新和卸载，默认保留学习数据。[安装与恢复说明](docs/Windows部署.md)
 
-**已在用手动版，或使用其他系统**：继续用原来的资料库即可。启动器不会接管手动版。新装手动版请先准备 Python 3.11+，完整解压[后端 ZIP](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)。Windows 双击「启动学习平台.cmd」，macOS / Linux 在解压后的目录运行 `python3 start.py`。用[本机面板](http://127.0.0.1:7315/?backend)直接操作，或在「网页连接」生成一次性连接码，交给同一台电脑上的网页。保持启动窗口运行；结束时按 `Ctrl+C`。手动版使用 MCP 时还需 Node.js 24。
+**已在用手动版，或使用其他系统**：继续用原来的资料库即可。启动器不会接管手动版。新装手动版请先准备 Python 3.11+，完整解压[后端 ZIP](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)。Windows 双击「启动学习平台.cmd」，macOS / Linux 在解压后的目录运行 `python3 start.py`。用[本机面板](http://127.0.0.1:7315/?backend)直接操作。若想让[网页标签页](https://icebearhound.github.io/LectureLens/?backend=pair)直接读写本机资料库，可在「网页连接」单独生成一次性连接码，与账号同步无关。保持启动窗口运行；结束时按 `Ctrl+C`。手动版使用 MCP 时还需 Node.js 24。
 
 两种方式使用 Codex 都需要本机已登录的 Codex CLI。连接好后：
 
@@ -85,11 +88,11 @@ npm run preview:pages -- --port 7415
 
 ### 云同步服务
 
-同步服务独立于 Pages 和本机后端。使用 [Cloudflare Workers 与 SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/get-started/)，配置在 [cloudflare/wrangler.jsonc](cloudflare/wrangler.jsonc)。浏览器用随机同步码和课程 ID 通过 HKDF 分别派生访问凭证与 AES-GCM 密钥。Worker 只接收凭证和密文，按版本号条件写入；并发冲突时客户端重新读取后合并。不要记录请求凭证、同步码或用户内容。
+同步服务独立于 Pages 和本机后端。使用 [Cloudflare Workers 与 SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/get-started/)，配置在 [cloudflare/wrangler.jsonc](cloudflare/wrangler.jsonc)。浏览器用密码和账号随机盐经 PBKDF2、HKDF 分别派生登录凭证和每门课的 AES-GCM 密钥。服务端按账号管理登录会话和加密记录，通过版本号做条件写入；并发冲突时客户端重新读取后合并。不要记录请求凭证或用户内容。
 
-在仓库根目录运行 `npx wrangler@4 dev --config cloudflare/wrangler.jsonc`。另开终端执行 `node tests/sync_worker.mjs`；启动含公开课程资源的 Pages 预览后，运行 `python tests/sync_browser.py`。浏览器测试默认将同步请求转向本机 8787 端口。使用 `--live` 时会创建并删除一份临时云端测试记录。
+在仓库根目录运行 `npx wrangler@4 dev --config cloudflare/wrangler.jsonc`。另开终端执行 `node tests/sync_worker.mjs`；启动含公开课程资源的 Pages 预览后，运行 `python tests/sync_browser.py`。浏览器测试默认将同步请求转向本机 8787 端口。使用 `--live` 时会创建并删除临时云端账号及测试记录。
 
-自托管时先在 [worker.js](cloudflare/worker.js) 维护允许的网页来源，用 `npx wrangler@4 deploy --config cloudflare/wrangler.jsonc` 发布到自己的账户，再将 [vault.ts](src/sync/vault.ts) 的 `endpoint` 和[本机服务](server/api.py)的 `SYNC_ENDPOINT` 指向该 Worker 的 `/v1/course`，重新构建前端并重启服务。保留现有对象类和迁移历史；不同服务的云端记录彼此独立。
+自托管时先在 [worker.js](cloudflare/worker.js) 维护允许的网页来源，用 `npx wrangler@4 deploy --config cloudflare/wrangler.jsonc` 发布到自己的账户，再将 [account.ts](src/sync/account.ts) 的 `endpoint` 和[本机服务](server/api.py)的 `SYNC_ENDPOINT` 指向 Worker 根地址（不含末尾斜杠），重新构建前端并重启服务。账号接口使用 `/v2/`；保留 `/v1/course`、原有对象类和迁移历史，以便从原设备合并旧记录。不同服务的云端记录彼此独立。
 
 ### 检查
 

@@ -41,3 +41,44 @@ try {
 assert.equal((await send('GET')).status, 404)
 assert.equal((await send('PUT', { 'If-Match': tag }, data)).status, 404)
 console.log('Course vault: CORS, isolation, size, concurrent updates and deletion passed.')
+
+import { authenticate, revoke } from '../src/sync/account.ts'
+import { Expired, Removed, openVault } from '../src/sync/vault.ts'
+const base = url.origin
+const name = randomBytes(12).toString('hex')
+const password = randomBytes(24).toString('hex')
+const device = await authenticate('register', name, password, base)
+const open = (account, course = 'demo') => openVault(account, course, new AbortController().signal, base)
+const empty = { before: {}, after: {} }
+const note = { 'note:1': '你好，来自设备 A' }
+try {
+  await assert.rejects(authenticate('register', name, password, base), /已注册/)
+  await assert.rejects(authenticate('login', name, password + 'wrong', base), /不正确/)
+  const phone = await authenticate('login', name.toUpperCase(), password, base)
+  const vault = await open(device)
+  const other = await open(phone)
+  const first = await vault.sync({ before: {}, after: note }, true)
+  assert.deepEqual((await other.sync(empty, true)).records, note)
+  assert.deepEqual((await (await open(phone, 'different')).sync(empty, true)).records, {})
+  const results = await Promise.all([
+    vault.sync({ before: {}, after: { 'star:test': 1 } }),
+    other.sync({ before: {}, after: { 'done:2': 4 } }),
+  ])
+  const last = await other.sync(empty)
+  assert.deepEqual(last.records, { ...note, 'star:test': 1, 'done:2': 4 })
+  assert.notEqual(results[0].tag, results[1].tag)
+  await assert.rejects(vault.remove(first.tag), /更新/)
+  await vault.remove(last.tag)
+  await assert.rejects(other.sync(empty, true), Removed)
+  await other.sync(empty, true, undefined, true)
+  await revoke(phone, undefined, base)
+  await assert.rejects(other.sync(empty), Expired)
+  await assert.rejects(revoke(device, password + 'wrong', base), /不正确/)
+  assert.deepEqual((await vault.sync(empty)).records, {})
+} finally {
+  await revoke(device, password, base)
+}
+await assert.rejects(authenticate('login', name, password, base), /不正确/)
+console.log(
+  'Account: registration, wrong password, multi-device isolation, merge, deletion and revocation passed.',
+)

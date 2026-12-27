@@ -190,6 +190,9 @@ def verify(base, output=None, sweep=False):
         button("引用课内释义").click()
         assert page.get_by_label("个人释义草稿").input_value().strip()
         button("保存释义").click()
+        page.wait_for_function("CSS.highlights.get('lecture-definition')?.size === 1")
+        assert term.evaluate("el => [...CSS.highlights.get('lecture-definition')][0].intersectsNode(el)")
+        shot("selection-definition")
         button("本章总结").click()
         expect(page).to_have_url(base + "#/01/1/chapter")
         expect(element(".recap h1")).to_contain_text("编译器概述")
@@ -328,10 +331,11 @@ def verify(base, output=None, sweep=False):
         original_pdf = source.get_by_role("link", name="原始 PDF")
         expect(original_pdf).to_have_attribute("download", "编译原理Ch11-目标代码生成.pdf")
         assert reference.evaluate("a => a.href.split('#')[0]") == original_pdf.evaluate("a => a.href")
-        probe = "http://127.0.0.1:7314/probe"
-        assert probe not in requests, "reading must not trigger a local-network request"
+        probes = {"http://127.0.0.1:7314/probe", "http://127.0.0.1:7315/probe"}
+        assert not probes.intersection(requests), "reading must not trigger a local-network request"
         # A real local installation must not affect this disconnected-reader test.
-        page.route(probe, lambda route: route.abort("connectionrefused"))
+        for probe in probes:
+            page.route(probe, lambda route: route.abort("connectionrefused"))
         button("本机服务").click()
         expect(button("连接本机服务")).to_be_visible()
         expect(element(".gateway .primary-btn[download]")).to_have_attribute(
@@ -345,7 +349,7 @@ def verify(base, output=None, sweep=False):
             check_layout(page, problems)
         origin = urlparse(base)
         for address in requests:
-            if address == probe:
+            if address in probes:
                 continue
             url = urlparse(address)
             if url.scheme in ("http", "https") and (

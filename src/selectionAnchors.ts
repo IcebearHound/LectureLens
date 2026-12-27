@@ -57,7 +57,6 @@ export function selectionRanges(root: HTMLElement, entries: Annotation[]) {
     offset += node.length
   }
   return entries.flatMap((entry) => {
-    if (entry.kind === 'definition') return []
     const match = locate(text, entry)
     if (!match) return []
     const end = match.start + match.length

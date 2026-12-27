@@ -5,11 +5,18 @@
   "workers_dev": true,
   "preview_urls": false,
   "durable_objects": {
-    "bindings": [{ "name": "COURSES", "class_name": "CourseVault" }],
+    "bindings": [
+      { "name": "COURSES", "class_name": "CourseVault" },
+      { "name": "ACCOUNTS", "class_name": "Account" }
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CourseVault"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["CourseVault"] },
+    { "tag": "v2", "new_sqlite_classes": ["Account"] }
+  ],
   "ratelimits": [
     { "name": "REQUESTS", "namespace_id": "731501", "simple": { "limit": 120, "period": 60 } },
     { "name": "CREATIONS", "namespace_id": "731502", "simple": { "limit": 6, "period": 60 } },
+    { "name": "LOGINS", "namespace_id": "731503", "simple": { "limit": 15, "period": 60 } },
   ],
 }

@@ -5,7 +5,18 @@ const dialog = document.querySelector('dialog')
 const progress = document.querySelector('progress')
 const providers = [...document.querySelectorAll('input[name=provider]')]
 const headers = { 'X-LectureLens': '1', 'Content-Type': 'application/json' }
-const preferred = { '/new': '?new', '/open': '' }[location.pathname]
+function entry() {
+  if (location.pathname === '/new') return '?new'
+  if (location.pathname !== '/open') return
+  const query = new URLSearchParams(location.search)
+  if (query.has('backend')) return '?backend'
+  if (!query.has('ai')) return ''
+  const course = query.get('lens')
+  return course && /^public-[a-z0-9-]+$/.test(course)
+    ? '?lens=' + course + '&ai' + location.hash
+    : '?lens&ai'
+}
+const preferred = entry()
 let screen = 'loading',
   current,
   redirect,

@@ -3,8 +3,9 @@ import { importTotals } from './importTotals'
 import { Gateway, ServiceButton } from './control/Connect'
 import { firstVisit, Tour } from './control/Tour'
 import { Setup, setupRequest } from './control/Setup'
-import { enableWake, linked, serviceAddress } from './service'
-import { useCloud } from './sync/Cloud'
+import { enableWake, hosted, linked, serviceAddress } from './service'
+import { AccountButton, useCloud } from './sync/Cloud'
+import { askLens } from './lens/assistant'
 import { Contents, ExportDialog } from './lens/Package'
 import { preferences } from './preferences'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -94,10 +95,12 @@ const tabs = [
   { id: 'notes', title: '收藏与笔记', icon: NotebookPen },
 ] as const
 
+let localModel: ModelConfig | undefined
 function loadModel(): ModelConfig {
   const defaults = { url: '', name: '', key: '', budget: 15, enabled: false }
   try {
-    if (reader || linked()) return withReasoning(defaults)
+    if (hosted || linked()) return withReasoning(defaults)
+    if (localModel) return localModel
     const options = JSON.parse(preferences.get('ll:model') || '{}')
     return withReasoning({ ...defaults, ...options, key: '', enabled: false })
   } catch {
@@ -176,8 +179,9 @@ export default function App() {
   const [message, say] = useState('')
   const timer = useRef(0)
   const [startup, resetRequest] = useState(setupRequest)
+  const [aiEntry] = useState(() => !!reader && !hosted && new URLSearchParams(location.search).has('ai'))
   const [modal, setModal] = useState<DialogName>(() => {
-    if (reader) return ''
+    if (reader) return aiEntry ? 'settings' : ''
     if (new URLSearchParams(location.search).has('backend')) return 'backend'
     if (startup.setup) return 'setup'
     if (startup.newCourse) return 'new'
@@ -215,7 +219,7 @@ export default function App() {
   const [pending, prepare] = useState<{ ids: string[]; what: Topic; ready?: boolean }>()
   const [chats, setChats] = useState<UserChat>({})
   const [selected, select] = useState('')
-  const [panel, setPanel] = useState<Panel>('terms')
+  const [panel, setPanel] = useState<Panel>(aiEntry ? 'chat' : 'terms')
   const [marked, setMarked] = useState(() => !!reader || preferences.get('ll:mark') !== 'off')
   const [immersive, setImmersive] = useState(false)
   const [left, setLeft] = useState(true)
@@ -263,6 +267,7 @@ export default function App() {
     else clearConnections()
     setConfig(value)
     if (linked()) return
+    localModel = value.enabled ? value : undefined
     preferences.set(
       'll:model',
       JSON.stringify({
@@ -467,7 +472,7 @@ export default function App() {
   useEffect(() => {
     setImmersive(false)
     setDrawer('')
-    setPanel('terms')
+    if (!reader) setPanel('terms')
   }, [cid])
   useEffect(() => {
     setDrawer('')
@@ -540,6 +545,14 @@ export default function App() {
     if (dialog === 'setup') resetRequest(setupRequest())
     setEdit(editTerm)
     setExercise(undefined)
+    if (reader && dialog === 'settings') {
+      if (!hosted) {
+        void api<Library['usage']>('lens/usage')
+          .then((usage) => setLib((old) => old && { ...old, usage }))
+          .catch(() => {})
+      }
+      return setModal('settings')
+    }
     if (
       reader &&
       [
@@ -553,7 +566,6 @@ export default function App() {
         'import',
         'bookImport',
         'custom',
-        'settings',
       ].includes(dialog)
     )
       return setModal('package')
@@ -564,6 +576,14 @@ export default function App() {
     setModal(example.task.kind)
   }
   const close = () => {
+    if (aiEntry && modal === 'settings') {
+      const url = new URL(location.href)
+      if (url.searchParams.has('ai')) {
+        url.searchParams.delete('ai')
+        history.replaceState(null, '', url)
+        if (mobile && !classic) setDrawer('r')
+      }
+    }
     if (modal === 'setup') resetRequest(setupRequest())
     setModal('')
     setDraftId(undefined)
@@ -661,18 +681,20 @@ export default function App() {
             { role: 'assistant', content: c.answer?.text },
           ])
     try {
-      const answer = await api<Answer>('course/' + cid + '/ask', {
-        deck: here.deck.id,
-        page: here.page.n,
-        guided: here.guided && !here.article,
-        lesson: here.article?.id,
-        lessonStep: here.article ? here.place.step || 1 : undefined,
-        selected: term?.name,
-        question: q,
-        region,
-        history,
-        model: model ? { ...config, image } : undefined,
-      })
+      const answer = reader
+        ? await askLens(here, terms, q, lib!.usage, model ? config : undefined, history)
+        : await api<Answer>('course/' + cid + '/ask', {
+            deck: here.deck.id,
+            page: here.page.n,
+            guided: here.guided && !here.article,
+            lesson: here.article?.id,
+            lessonStep: here.article ? here.place.step || 1 : undefined,
+            selected: term?.name,
+            question: q,
+            region,
+            history,
+            model: model ? { ...config, image } : undefined,
+          })
       set({ answer, pending: false })
       setLib((prev) => (prev ? { ...prev, usage: answer.usage } : prev))
     } catch (e) {
@@ -949,7 +971,7 @@ export default function App() {
             ))}
           </nav>
           <div className="top-actions">
-            {cloud.button}
+            {cloud.button || (!reader && <AccountButton compact />)}
             <button
               className="search-btn"
               aria-label="搜索课程内容"
@@ -960,12 +982,20 @@ export default function App() {
               <span>搜索课程内容</span>
               <kbd>Ctrl K</kbd>
             </button>
+            <a className="link-quiet lens-shelf-link" aria-label="课程书架" title="课程书架" href="?lens">
+              <LibraryBig size={18} />
+              <span>书架</span>
+            </a>
             {reader ? (
               <>
-                <a className="link-quiet lens-shelf-link" aria-label="课程书架" title="课程书架" href="?lens">
-                  <LibraryBig size={18} />
-                  <span>书架</span>
-                </a>
+                <button
+                  className="icon-btn"
+                  onClick={() => open('settings')}
+                  aria-label="学习设置"
+                  title="模型设置"
+                >
+                  <Settings2 size={19} />
+                </button>
                 <button className="primary-btn lens-index-btn" onClick={() => open('package')}>
                   <FileArchive size={17} />
                   课程包目录
@@ -1037,10 +1067,7 @@ export default function App() {
                 </button>
               </>
             )}
-            <ServiceButton
-              onClick={reader ? undefined : () => open('backend')}
-              online={!reader && !!lib && !error}
-            />
+            {!reader && <ServiceButton onClick={() => open('backend')} online={!!lib && !error} />}
           </div>
         </header>
       )}
@@ -1084,7 +1111,20 @@ export default function App() {
         />
       )}
       {lib && modal === 'manage' && activeBook && <ManageDecks {...globals} book={activeBook} />}
-      {lib && modal === 'settings' && <Settings {...globals} config={config} apply={apply} />}
+      {lib &&
+        modal === 'settings' &&
+        (reader && hosted ? (
+          <Gateway
+            close={close}
+            aiTarget={
+              reader.online && reader.shelfKey
+                ? '?lens=' + reader.shelfKey + '&ai' + location.hash
+                : '?lens&ai'
+            }
+          />
+        ) : (
+          <Settings {...globals} config={config} apply={apply} />
+        ))}
       {!reader && modal === 'backend' && (
         <Suspense
           fallback={

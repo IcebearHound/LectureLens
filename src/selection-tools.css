@@ -5,11 +5,15 @@
   color: #986000;
 }
 ::highlight(lecture-selection) {
-  background-color: #ffe79a;
+  background-color: #ffcc3d85;
 }
 ::highlight(lecture-comment) {
-  background-color: #e8ddff;
+  background-color: #aa80ff4f;
   text-decoration: underline #8060ca;
+}
+::highlight(lecture-definition) {
+  background-color: #52d9af30;
+  text-decoration: underline double #08775d;
 }
 .selection-dialog {
   width: min(580px, 94vw);

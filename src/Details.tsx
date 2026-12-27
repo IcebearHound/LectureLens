@@ -1,5 +1,6 @@
 import { ModelSwitch, modelLabel } from './studio/Connection'
 import { reader } from './lens/portable'
+import { hosted } from './service'
 import { useMemo, useState, useRef, useEffect } from 'react'
 import {
   ArrowRight,
@@ -306,7 +307,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
           </button>
         </div>
       )}
-      {!reader && !full && !item.example && (
+      {(!reader || (!hosted && config.enabled)) && !full && !item.example && (
         <div className="model-action">
           <button className="outline-btn more-help" onClick={() => ask('请用例子解释' + item.name)}>
             <Sparkles size={15} />
@@ -502,7 +503,7 @@ function Reply({ answer, q }: { answer: Answer; q: string }) {
   )
 }
 
-function ChatPane() {
+export function ChatPane() {
   const { config, term, chat, clearChat, ask, open, usage, deck, page, guided, guide, book } = useRoom()
   const [input, setInput] = useState('')
   const [image, attach] = useState(false)
@@ -512,7 +513,7 @@ function ChatPane() {
   const field = useRef<HTMLTextAreaElement>(null)
   const sending = chat.some((c) => c.pending)
   const remote = config.enabled && !offline
-  const vision = remote && config.provider !== 'mcp'
+  const vision = !reader && remote && config.provider !== 'mcp'
   const sendQuestion = (text: string) => {
     if (sending) return
     void ask(text, { image: image && vision, localOnly: !remote })
@@ -543,8 +544,8 @@ function ChatPane() {
   const questions = [
     guided && guide.summary ? '总结本页要点' : '这页在讲什么？',
     term ? '举例解释' + term.name : '',
-    !remote && table ? '查表：行 ' + table[1][0] + '，列 ' + table[0][1] : '',
-    !remote && guide.quiz && guided ? '考考我，出一道题' : remote ? '一步步解释这里的推导' : '',
+    !reader && !remote && table ? '查表：行 ' + table[1][0] + '，列 ' + table[0][1] : '',
+    !reader && !remote && guide.quiz && guided ? '考考我，出一道题' : remote ? '一步步解释这里的推导' : '',
   ].filter(Boolean)
   return (
     <>
@@ -593,11 +594,15 @@ function ChatPane() {
             </div>
             <h3>{remote ? '对这页还有疑问？' : '先查课件，再问 AI'}</h3>
             <p>
-              {remote
-                ? '提问时只发送相关文字片段和最近两轮模型对话。原页图片需要单独勾选。'
-                : book.terms.length
-                  ? '从本课的 ' + book.terms.length + ' 个术语、精讲和原稿中查找答案，不调用模型。'
-                  : '在本课的原稿中查找答案，不调用模型。'}
+              {reader
+                ? remote
+                  ? '只发送问题、本页文字、相关讲义和最近两轮问答，不发送课程包、图片或个人批注。'
+                  : '本地查阅会列出本页摘录和相关词条。接入模型后可继续追问。'
+                : remote
+                  ? '提问时只发送相关文字片段和最近两轮模型对话。原页图片需要单独勾选。'
+                  : book.terms.length
+                    ? '从本课的 ' + book.terms.length + ' 个术语、精讲和原稿中查找答案，不调用模型。'
+                    : '在本课的原稿中查找答案，不调用模型。'}
             </p>
             {!config.enabled && (
               <button className="link-btn" onClick={() => open('settings')}>
@@ -689,10 +694,16 @@ function ChatPane() {
         <div className="chat-context">
           <FileText size={14} />
           <span title={refLabel(deck, page.n)}>{refLabel(deck, page.n)}</span>
-          <button title="选择原稿中的一部分查阅或提问" onClick={() => pick({ q: input })} disabled={sending}>
-            <ScanText size={14} />
-            框选
-          </button>
+          {!reader && (
+            <button
+              title="选择原稿中的一部分查阅或提问"
+              onClick={() => pick({ q: input })}
+              disabled={sending}
+            >
+              <ScanText size={14} />
+              框选
+            </button>
+          )}
           {vision && (
             <button
               title="将这张原稿图片一起发给模型（包含页内全部内容）"
@@ -761,7 +772,7 @@ function ChatPane() {
 }
 
 export function Inspector() {
-  const { place, guide, page, guided, panel, changePanel, showRight, toggleRight, navigate } = useRoom()
+  const { place, guide, page, guided, panel, changePanel, showRight, toggleRight, navigate, open } = useRoom()
   const key = placeKey(place)
   return (
     <aside aria-label="学习助手" className={'inspector' + (showRight ? '' : ' hidden')}>
@@ -772,14 +783,18 @@ export function Inspector() {
             ['chat', 'AI 助教', Sparkles],
             ['notes', '笔记', NotebookPen],
           ] as const
-        )
-          .filter(([key]) => !reader || key !== 'chat')
-          .map(([key, title, Icon]) => (
-            <button key={key} onClick={() => changePanel(key as Panel)} aria-pressed={panel === key}>
-              <Icon size={16} />
-              {title}
-            </button>
-          ))}
+        ).map(([key, title, Icon]) => (
+          <button
+            key={key}
+            onClick={() =>
+              key === 'chat' && reader && hosted ? open('settings') : changePanel(key as Panel)
+            }
+            aria-pressed={panel === key}
+          >
+            <Icon size={16} />
+            {title}
+          </button>
+        ))}
         <button className="icon-btn drawer-close" aria-label="关闭学习助手" onClick={toggleRight}>
           <X size={18} />
         </button>

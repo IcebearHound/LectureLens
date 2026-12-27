@@ -33,6 +33,7 @@ import {
   PanelRight,
   Plus,
   Search,
+  Sparkles,
   X,
 } from 'lucide-react'
 import { Gateway, ServiceButton } from '../src/control/Connect'
@@ -41,7 +42,16 @@ import { useSelectionTools } from '../src/SelectionTools'
 import { preferences } from '../src/preferences'
 import { hosted } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
-import { RoomContext, TeachingContext, pad, useTeaching, type Activity, type Study } from '../src/model'
+import {
+  RoomContext,
+  TeachingContext,
+  pad,
+  routeHash,
+  useTeaching,
+  type Activity,
+  type Study,
+} from '../src/model'
+import { lensSelection } from '../src/lens/assistant'
 import { reader } from '../src/lens/portable'
 import { compilerStorage, guideRecords, publicStudy } from '../src/lens/compiler'
 import { useCloud } from '../src/sync/Cloud'
@@ -83,7 +93,9 @@ const tabs = [
   { id: 'practice', name: '推演练习', icon: FlaskConical },
   { id: 'records', name: '学习记录', icon: History },
 ] as const
+const ChatPane = lazy(() => import('../src/Details').then((m) => ({ default: m.ChatPane })))
 type Sheet =
+  | 'ai'
   | 'study'
   | 'terms'
   | 'practice'
@@ -269,7 +281,10 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   const [mobile, setMobile] = useState(mobileQuery.matches)
   const [left, outline] = useState(true)
   const [right, pane] = useState(true)
-  const [tab, choose] = useState<'terms' | 'notes'>('terms')
+  const [tab, choose] = useState<'terms' | 'notes' | 'chat'>(room?.panel === 'chat' ? 'chat' : 'terms')
+  useEffect(() => {
+    if (mobile && tab === 'chat' && room?.config.enabled) open('pane')
+  }, [room?.config.enabled])
   const [trail, setTrail] = useState<string[]>(() =>
     room?.route.term && terms.has(room.route.term) ? [room.route.term] : [],
   )
@@ -279,21 +294,18 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   const materialsTrigger = useRef<HTMLButtonElement>(null)
   const persist = (patch: Study) => {
     update((old) => ({ ...old, ...patch }))
-    if (hosted)
-      void import('../src/lens/shelf')
-        .then(({ updateProgress }) => updateProgress('public-compiler', guideRecords(patch, true), true))
-        .catch(() => {})
+    void import('../src/lens/shelf')
+      .then(({ updateProgress }) => updateProgress('public-compiler', guideRecords(patch, true), true))
+      .catch(() => {})
   }
   const cloud = useCloud({
     scope: !room ? 'public:compiler' : undefined,
     course: course.id,
     name: course.name,
-    initial: hosted
-      ? async () => {
-          const { loadProgress } = await import('../src/lens/shelf')
-          return (await loadProgress('public-compiler')) || {}
-        }
-      : undefined,
+    initial: async () => {
+      const { loadProgress } = await import('../src/lens/shelf')
+      return (await loadProgress('public-compiler')) || {}
+    },
     current: () => compilerRecords({ ...local, position: current.path }),
     apply: (patch) => {
       const guides = guideRecords(patch, false)
@@ -302,7 +314,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     resume: (place) => {
       const item = paths.get(guidePosition(place) || '')
       if (item && item !== current) return { title: item.guide.title, go: () => jump(item) }
-      if (!item && hosted && place.mode !== 'guide')
+      if (!item && place.mode !== 'guide')
         return {
           title: place.mode === 'lesson' ? '深入讲 · 第 ' + place.n + ' 讲' : '原稿 · 第 ' + place.n + ' 页',
           go: () => visit(null, { stage: 'study', place }),
@@ -325,6 +337,24 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     timer.current = window.setTimeout(() => show(''), 2300)
   }
   const { guide, chapter, index, place } = current
+  const target =
+    '?lens=public-compiler&ai' +
+    routeHash({
+      cid: 'compiler',
+      stage: 'study',
+      place: { ...place, deck: 'compiler-' + chapter.code, note: extra?.anchor },
+    })
+  const connectAI = () => {
+    if (room) room.open('settings')
+    else if (hosted) open('ai')
+    else location.assign(target)
+  }
+  const chat = () => {
+    if (!room || hosted) return connectAI()
+    choose('chat')
+    if (mobile) open('pane')
+    else pane(true)
+  }
   const selection = useSelectionTools({
     location: current.id,
     content: main,
@@ -332,8 +362,11 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     save,
     notice,
     definition: (quote) => terms.get(quote)?.meaning,
-    connect: connect ? () => open('about') : undefined,
-    unavailable: '公开阅读版不调用 AI。请在本机服务打开对应课程并连接模型；这里仍可写评论、引用课内释义。',
+    ai: room ? lensSelection(room) : undefined,
+    connect: connectAI,
+    unavailable: hosted
+      ? '公开阅读版不调用 AI。打开服务设置以在本机继续本讲。'
+      : '在本机连接模型后即可询问 AI 或生成释义。',
   })
   const visiblePlace = { ...place, summary: reading.summary }
   const go = (to: typeof place) => {
@@ -500,6 +533,10 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           <BookA size={16} />
           术语解析
         </button>
+        <button aria-pressed={tab === 'chat'} onClick={chat}>
+          <Sparkles size={16} />
+          AI 助教
+        </button>
         <button aria-pressed={tab === 'notes'} onClick={() => choose('notes')}>
           <NotebookPen size={16} />
           笔记
@@ -513,7 +550,11 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           <X size={17} />
         </button>
       </div>
-      {tab === 'notes' ? (
+      {tab === 'chat' && room ? (
+        <Suspense fallback={<Spinner>正在打开助教…</Spinner>}>
+          <ChatPane key={current.path} />
+        </Suspense>
+      ) : tab === 'notes' ? (
         <Notes current={current} history={() => open('notes')} stored={stored} />
       ) : (
         <TermPane
@@ -697,6 +738,10 @@ function Reader({ connect, cloudButton }: ReaderProps) {
                       <BookA size={16} />
                       本讲术语
                     </button>
+                    <button onClick={chat}>
+                      <Sparkles size={16} />
+                      AI 助教
+                    </button>
                     <button onClick={() => side('notes')}>
                       <NotebookPen size={16} />
                       笔记
@@ -736,7 +781,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           </Modal>
         )}
         {sheet === 'pane' && mobile && (
-          <Modal title="术语与笔记" close={close} className="web-drawer web-pane">
+          <Modal title="学习助手" close={close} className="web-drawer web-pane">
             {inspector}
           </Modal>
         )}
@@ -783,6 +828,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           </Suspense>
         )}
         {sheet === 'tour' && <Tour close={close} create={create} />}
+        {sheet === 'ai' && <Gateway aiTarget={target} close={close} />}
         {connect && (sheet === 'about' || sheet === 'new') && (
           <Gateway
             creating={sheet === 'new'}

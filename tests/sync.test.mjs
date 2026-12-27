@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { compilerRecords, guidePosition, mergeRecords, studyRecords } from '../src/sync/records.ts'
 import { guideRecords } from '../src/lens/compiler.ts'
-import { newCode, openVault } from '../src/sync/vault.ts'
+import { openVault } from '../src/sync/vault.ts'
 
 const a = { quote: '输入', kind: 'comment', body: '先读这里' }
 const b = {
@@ -74,17 +74,25 @@ test('pairing preserves separate records, conflicting text and explicit cloud de
 })
 
 test('encrypted snapshots isolate courses, retry a stale write and reject damaged data', async (t) => {
-  const code = newCode()
-  const other = newCode()
+  const account = async () => ({
+    id: crypto.randomUUID(),
+    session: crypto.randomUUID(),
+    root: await crypto.subtle.importKey('raw', crypto.getRandomValues(new Uint8Array(32)), 'HKDF', false, [
+      'deriveBits',
+      'deriveKey',
+    ]),
+  })
+  const code = await account()
+  const other = await account()
   const data = new Map()
   let conflict = true
   let writes = 0
   t.mock.method(globalThis, 'fetch', async (url, { method, headers, body, credentials, redirect }) => {
-    assert.ok(!url.includes(code))
+    assert.ok(!url.includes(code.session))
     assert.equal(credentials, 'omit')
     assert.equal(redirect, 'error')
-    const token = headers.get('Authorization')
-    assert.ok(token.startsWith('Bearer ') && !token.includes(code))
+    const token = headers.get('Authorization') + headers.get('X-Course')
+    assert.ok(token.startsWith('Bearer ') && headers.get('X-Course'))
     const current = data.get(token)
     if (method === 'GET')
       return current
@@ -105,9 +113,9 @@ test('encrypted snapshots isolate courses, retry a stale write and reject damage
   })
   const connect = (key, cid) => openVault(key, cid, new AbortController().signal)
   const vault = await connect(code, 'compiler')
-  await vault.create({ [note]: '秘密笔记', [selection]: [a] })
-  await assert.rejects((await connect(code, 'another')).sync(empty), /找不到/)
-  await assert.rejects((await connect(other, 'compiler')).sync(empty), /找不到/)
+  await vault.sync({ before: {}, after: { [note]: '秘密笔记', [selection]: [a] } }, true)
+  await assert.rejects((await connect(code, 'another')).sync(empty), /已删除/)
+  await assert.rejects((await connect(other, 'compiler')).sync(empty), /已删除/)
   const device = await connect(code, 'compiler')
   const next = await device.sync({ before: {}, after: { 'done:2': 5 } })
   assert.equal(next.records[note], '秘密笔记')
@@ -115,6 +123,9 @@ test('encrypted snapshots isolate courses, retry a stale write and reject damage
   assert.equal(writes, 2)
   data.values().next().value[15] ^= 1
   await assert.rejects(device.sync({ before: {}, after: { [note]: '新笔记' } }), /无法解密/)
-  await assert.rejects(vault.create({ [note]: 'x'.repeat(1024 * 1024) }), /1 MiB/)
+  await assert.rejects(
+    (await connect(other, 'empty')).sync({ before: {}, after: { [note]: 'x'.repeat(1024 * 1024) } }, true),
+    /1 MiB/,
+  )
   assert.equal(writes, 2)
 })

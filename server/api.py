@@ -22,8 +22,9 @@ from .importer import ImportQueue, ingest
 from .kinds import preference, folder_hint, recognize
 from .documents import project_archive
 
-# Only the reader document may contact the encrypted record endpoint.
-SYNC_ENDPOINT = "https://lecturelens-sync.campuslink-pairing.workers.dev/v1/course"
+# Only the reader document may contact the account service and public catalog.
+SYNC_ENDPOINT = "https://lecturelens-sync.campuslink-pairing.workers.dev"
+PUBLIC_COURSES = control.PAGES + "/LectureLens/courses/"
 
 
 @asynccontextmanager
@@ -58,6 +59,10 @@ class LocalOnly:
                 {"error": "本机服务正在退出。"}, status_code=503, headers={"X-LectureLens-Idle": "1"}
             )(scope, receive, send)
         cors = {}
+        if request.url.path == "/probe" and request.method == "GET":
+            links = getattr(scope["app"].state, "links", None)
+            if links and request.headers.get("origin") == links.origin:
+                cors = {"Access-Control-Allow-Origin": links.origin, "Vary": "Origin"}
         if request.url.path.startswith("/api/"):
             origin = request.headers.get("origin")
             links = getattr(scope["app"].state, "links", None)
@@ -97,7 +102,7 @@ class LocalOnly:
                 if activity:
                     connect += f" http://127.0.0.1:{activity.launcher}"
                 if request.url.path in ("/", "/index.html"):
-                    connect += " " + SYNC_ENDPOINT
+                    connect += " " + SYNC_ENDPOINT + "/v2/ " + SYNC_ENDPOINT + "/v1/course " + PUBLIC_COURSES
                 headers = message["headers"]
                 headers.extend((k.lower().encode(), v.encode()) for k, v in cors.items())
                 headers.extend(
@@ -374,6 +379,16 @@ async def ask(req):
     return JSONResponse(await run_in_threadpool(tutor.ask, req.path_params["cid"], await req.json()))
 
 
+async def lens_ask(req):
+    from .lens_tutor import ask
+
+    if req.scope.get("lens.remote"):
+        return Response(status_code=403)
+    if not 0 < int(req.headers.get("content-length", 0)) <= 128 * 1024:
+        return Response(status_code=413)
+    return JSONResponse(await run_in_threadpool(ask, await req.json()))
+
+
 async def suggest(req):
     return JSONResponse(await run_in_threadpool(tutor.suggestions, req.path_params["cid"], await req.json()))
 
@@ -399,6 +414,9 @@ def home(req):
 
 app = Starlette(
     routes=[
+        Route("/probe", lambda req: JSONResponse({"app": "LectureLens", "reader": True})),
+        Route("/api/lens/ask", lens_ask, methods=["POST"]),
+        Route("/api/lens/usage", lambda req: JSONResponse(tutor.usage())),
         Route("/api/health", health),
         Route("/api/library", library),
         *control.routes,

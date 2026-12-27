@@ -22,6 +22,7 @@ const actions = [
 ] as const
 const highlightName = 'lecture-selection'
 const commentName = 'lecture-comment'
+const definitionName = 'lecture-definition'
 const atPoint = (range: Range, x: number, y: number) =>
   [...range.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
 
@@ -56,19 +57,17 @@ export function useSelectionTools({
   const painted = useRef<ReturnType<typeof selectionRanges>>([])
   useLayoutEffect(() => {
     const root = content.current
-    if (!root || !entries.some((a) => a.kind !== 'definition')) return
+    if (!root || !entries.length) return
     const paint = () => {
       painted.current = selectionRanges(root, entries)
       if (!CSS.highlights) return
-      const highlights = new Highlight()
-      const comments = new Highlight()
-      comments.priority = 1
-      for (const { entry, range } of painted.current) {
-        const group = entry.kind === 'comment' ? comments : highlights
-        group.add(range)
-      }
-      CSS.highlights.set(highlightName, highlights)
-      CSS.highlights.set(commentName, comments)
+      const groups = { highlight: new Highlight(), comment: new Highlight(), definition: new Highlight() }
+      groups.comment.priority = 1
+      groups.definition.priority = 2
+      for (const { entry, range } of painted.current) groups[entry.kind].add(range)
+      CSS.highlights.set(highlightName, groups.highlight)
+      CSS.highlights.set(commentName, groups.comment)
+      CSS.highlights.set(definitionName, groups.definition)
     }
     paint()
     const observer = new MutationObserver(paint)
@@ -78,6 +77,7 @@ export function useSelectionTools({
       painted.current = []
       CSS.highlights?.delete(highlightName)
       CSS.highlights?.delete(commentName)
+      CSS.highlights?.delete(definitionName)
     }
   }, [content, entries, key])
   const start = (value: Editor) => {
@@ -163,7 +163,7 @@ export function useSelectionTools({
   const persist = (value?: Annotation) => {
     if (!editor) return
     replace(selected, value && { ...value, anchor: editor.anchor })
-    if (value?.kind === 'comment') window.getSelection()?.removeAllRanges()
+    window.getSelection()?.removeAllRanges()
     edit(undefined)
     notice(value ? '已保存选文批注' : '已删除选文批注')
   }
@@ -243,7 +243,9 @@ export function useSelectionTools({
                 }}
               >
                 <Icon size={16} />
-                {action === 'comment' && itemFor('comment', point) ? '编辑评论' : titles[action]}
+                {action !== 'ask' && itemFor(action, point)
+                  ? '编辑' + annotationLabel[action]
+                  : titles[action]}
               </button>
             ))}
             <button

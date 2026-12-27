@@ -4,15 +4,14 @@ export const hosted =
   typeof location !== 'undefined' &&
   (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ||
     location.pathname.startsWith('/LectureLens/'))
-export const downloadKit = hosted
-  ? './LectureLens-Backend.zip'
-  : 'https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip'
+export const publicBase = hosted ? './' : 'https://icebearhound.github.io/LectureLens/'
+export const downloadKit = publicBase + 'LectureLens-Backend.zip'
 export const downloadLauncher = downloadKit.replace('Backend.zip', 'Launcher.exe')
 export const launcherOrigin = 'http://127.0.0.1:7314'
 export function localPanel(port?: number) {
   return !hosted && port && location.origin === address(String(port + 2)) ? address(String(port)) : ''
 }
-export async function probeLauncher(base = launcherOrigin) {
+async function probe(base: string) {
   try {
     const res = await fetch(base + '/probe', {
       cache: 'no-store',
@@ -22,11 +21,18 @@ export async function probeLauncher(base = launcherOrigin) {
       signal: AbortSignal.timeout(2500),
     })
     const body = await res.json()
-    if (res.ok && body.app === 'LectureLens' && typeof body.installed === 'boolean')
-      return { installed: !!body.installed, ready: !!body.ready }
+    if (res.ok && body.app === 'LectureLens') return body
   } catch {
     // A user can decline local network permission and use the panel directly.
   }
+}
+export async function probeLauncher(base = launcherOrigin) {
+  const body = await probe(base)
+  if (typeof body?.installed === 'boolean') return { installed: !!body.installed, ready: !!body.ready }
+}
+export async function probeReader(port = '7315') {
+  const base = address(port)
+  if (base && (await probe(base))?.reader === true) return base
 }
 export async function enableWake(port: number) {
   if (!localPanel(port) || !navigator.serviceWorker) return false

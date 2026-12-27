@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from 'react'
 import { LoaderCircle } from 'lucide-react'
-import { linked, serviceFetch } from '../service'
+import { linked, publicBase, serviceFetch } from '../service'
 import { downloadBlob } from './portable'
 
 // Count decoded bytes without keeping a second copy of large course archives.
@@ -69,9 +69,8 @@ export function DownloadLink({ href, download, children, size, onSaved, ...props
   const busy = percent !== undefined
   const service = href.startsWith('/api/')
   const paired = service && linked()
-  // The local backend deliberately blocks fetches to external origins.
-  // Keep external Pages downloads in the browser's own download manager.
-  if (new URL(href, location.href).origin !== location.origin)
+  // The local reader allows only the published course directory for CORS downloads.
+  if (new URL(href, location.href).origin !== location.origin && !href.startsWith(publicBase + 'courses/'))
     return (
       <a {...props} href={href} download={download}>
         {children}

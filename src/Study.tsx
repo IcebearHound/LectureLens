@@ -2,6 +2,8 @@ import { Inline } from './Prose'
 import { outlineTitle } from './outlineTitles'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader, preload } from './lens/portable'
+import { hosted } from './service'
+import { lensSelection } from './lens/assistant'
 import { preferences as settings } from './preferences'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -1039,6 +1041,7 @@ function OriginalExtras() {
 }
 
 export function StudyView() {
+  const room = useRoom()
   const {
     course,
     config,
@@ -1065,7 +1068,7 @@ export function StudyView() {
     navigate,
     state,
     save,
-  } = useRoom()
+  } = room
   const [preferences, remember] = useState<Record<string, string>>({})
   const lecture = deck.kind === 'lecture'
   const readable = !!(page.source || page.text || page.ocr)
@@ -1089,12 +1092,14 @@ export function StudyView() {
     save,
     notice,
     definition: (quote) => terms.get(quote)?.meaning,
-    unavailable: reader
-      ? '离线课程包不调用 AI，可引用课内释义或手动填写。'
-      : '请先在本机服务设置中连接 AI 模型。',
-    connect: reader ? undefined : () => open('settings'),
-    ai:
-      !reader && config.enabled
+    unavailable:
+      reader && hosted
+        ? '询问 AI 需要本机服务。也可以直接引用课内释义或手动填写。'
+        : '请先在本机服务设置中连接 AI 模型。',
+    connect: () => open('settings'),
+    ai: reader
+      ? lensSelection(room)
+      : config.enabled
         ? {
             label: modelLabel(config),
             request: async (question) => {
@@ -1310,12 +1315,10 @@ export function StudyView() {
                 <BookOpen size={16} />
                 术语{page.terms.length > 0 ? '解析' : ''}
               </button>
-              {!reader && (
-                <button onClick={() => showPanel('chat')}>
-                  <Sparkles size={16} />
-                  AI 助教
-                </button>
-              )}
+              <button onClick={() => (reader && hosted ? open('settings') : showPanel('chat'))}>
+                <Sparkles size={16} />
+                AI 助教
+              </button>
               <button onClick={() => showPanel('notes')}>
                 <NotebookPen size={16} />
                 笔记

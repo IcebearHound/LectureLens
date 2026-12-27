@@ -238,6 +238,10 @@ class Pairing(TestCase):
         local = {"X-LectureLens": "1"}
         remote = {**local, "origin": control.PAGES, "sec-fetch-site": "cross-site"}
         with patch.object(api.app.state, "links", control.Links(), create=True):
+            probe = request("/probe", headers=remote)
+            self.assertEqual(probe.json(), {"app": "LectureLens", "reader": True})
+            self.assertEqual(probe.headers["access-control-allow-origin"], control.PAGES)
+            self.assertNotIn("access-control-allow-origin", request("/probe", headers={"origin": "https://example.org"}).headers)
             code = request(control.ADMIN, json={"action": "issue"}, headers=local).json()["code"]
             self.assertRegex(code, r"^[0-9]{8}$")
             self.assertEqual(request("/api/library", headers=remote).status_code, 401)
@@ -252,6 +256,7 @@ class Pairing(TestCase):
             joined = request(control.JOIN, json={"code": code}, headers=remote)
             self.assertEqual(joined.headers.get("Access-Control-Allow-Origin"), control.PAGES)
             grant = {**remote, "X-LectureLens-Link": joined.json()["token"]}
+            self.assertEqual(request("/api/lens/ask", json={}, headers=grant).status_code, 403)
             self.assertEqual(request(control.JOIN, json={"code": code}, headers=remote).status_code, 400)
             self.assertEqual(request("/api/library", headers=grant).status_code, 200)
             self.assertEqual(request(control.ADMIN, json={"action": "issue"}, headers=grant).status_code, 403)
@@ -1387,6 +1392,8 @@ class Library(TestCase):
         self.assertTrue(good.is_success)
         self.assertIn("font-src", good.headers["content-security-policy"])
         self.assertNotIn(api.SYNC_ENDPOINT, good.headers["content-security-policy"])
+        self.assertNotIn(api.PUBLIC_COURSES, good.headers["content-security-policy"])
+        self.assertIn(api.PUBLIC_COURSES, request("/").headers["content-security-policy"])
         self.assertIn("connect-src 'self' " + api.SYNC_ENDPOINT, request("/").headers["content-security-policy"])
         self.assertEqual(request("/api/library", headers={"Host": "example.org"}).status_code, 400)
         self.assertEqual(request("/api/library", headers={"Origin": "https://example.org"}).status_code, 403)

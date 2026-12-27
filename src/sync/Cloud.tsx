@@ -2,19 +2,18 @@ import { useLayoutEffect, useMemo, useReducer, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowRight,
-  Check,
   Cloud,
   CloudCheck,
   CloudOff,
-  Copy,
-  Eye,
-  EyeOff,
   LockKeyhole,
+  LogOut,
   RefreshCw,
+  UserRound,
 } from 'lucide-react'
 import { Modal } from '../common'
 import type { Place, Study } from '../model'
 import { CourseSync } from './session'
+import { login, signOut, useAccount } from './identity'
 import './cloud.css'
 
 type Resume = { title: string; go: () => void }
@@ -30,7 +29,11 @@ type Options = {
 
 export function useCloud(options: Options) {
   const { scope, course, name, resume } = options
-  const session = useMemo(() => (scope ? new CourseSync(scope, course, options) : undefined), [scope, course])
+  const account = useAccount()
+  const session = useMemo(
+    () => (scope && account ? new CourseSync(scope, course, options, account) : undefined),
+    [scope, course, account],
+  )
   const [, refresh] = useReducer((n) => n + 1, 0)
   useLayoutEffect(() => {
     if (session) session.reader = options
@@ -38,56 +41,112 @@ export function useCloud(options: Options) {
   useLayoutEffect(() => session?.watch(refresh), [session])
   return {
     record: (patch: Study) => session?.record(patch),
-    button: session && (
-      <CloudButton key={scope} sync={session} name={name} resume={session.last && resume(session.last)} />
+    button: scope && (
+      <AccountButton key={scope} sync={session} name={name} resume={session?.last && resume(session.last)} />
     ),
   }
 }
 
-function CloudButton({ sync, name, resume }: { sync: CourseSync; name: string; resume?: Resume }) {
+export function AccountButton({
+  sync,
+  name,
+  resume,
+  compact,
+}: {
+  sync?: CourseSync
+  name?: string
+  resume?: Resume
+  compact?: boolean
+}) {
+  const account = useAccount()
   const [open, show] = useState(false)
-  const Icon = sync.busy ? RefreshCw : sync.error ? CloudOff : sync.code && !sync.pending ? CloudCheck : Cloud
-  const status = sync.busy
-    ? '正在同步'
-    : sync.error
-      ? '同步未完成'
-      : !sync.code
-        ? '未开启'
-        : sync.pending || !sync.time
-          ? '等待同步'
-          : '已同步'
+  const [error, report] = useState('')
+  const [busy, wait] = useState(false)
+  const Icon = !name
+    ? UserRound
+    : sync?.busy
+      ? RefreshCw
+      : sync?.error
+        ? CloudOff
+        : sync?.active && !sync.pending && sync.time
+          ? CloudCheck
+          : Cloud
+  const status = !account
+    ? '未登录'
+    : !sync
+      ? '已登录'
+      : sync.busy
+        ? '正在同步'
+        : sync.error
+          ? '同步未完成'
+          : !sync.active
+            ? '已暂停'
+            : sync.pending || !sync.time
+              ? '等待同步'
+              : '已同步'
+  const close = () => {
+    if (!busy) show(false)
+  }
+  const run = async (action: () => Promise<void>) => {
+    wait(true)
+    report('')
+    try {
+      await action()
+    } catch (e) {
+      report(e instanceof Error ? e.message : '暂时无法登录。')
+    } finally {
+      wait(false)
+    }
+  }
   return (
     <>
       <button
         type="button"
-        className="icon-btn cloud-trigger"
-        aria-label="云同步"
+        className={(name || compact ? 'icon-btn' : 'outline-btn account-label') + ' cloud-trigger'}
+        aria-label={name ? '云同步' : '账号与云同步'}
         aria-haspopup="dialog"
         data-status={status}
-        title={'云同步 · ' + status}
-        onClick={() => show(true)}
+        title={(account?.name || '登录账号') + ' · 云同步 · ' + status}
+        onClick={() => {
+          report('')
+          show(true)
+        }}
       >
-        <Icon size={20} className={sync.busy ? 'spin' : undefined} />
+        <Icon size={19} className={sync?.busy ? 'spin' : undefined} />
+        {!name && !compact && <span>{account?.name || '登录账号'}</span>}
       </button>
       {open &&
         createPortal(
-          <Modal
-            title="云同步"
-            subtitle={name}
-            className="cloud-dialog"
-            close={() => {
-              if (!sync.busy || sync.code) show(false)
-            }}
-          >
+          <Modal title="账号与云同步" subtitle={name} className="cloud-dialog" close={close}>
             <div className="modal-content">
-              {sync.code ? (
-                <Connected sync={sync} status={status} resume={resume} close={() => show(false)} />
+              {account ? (
+                <>
+                  <div className="cloud-state">
+                    <h3>
+                      <UserRound size={17} /> {account.name}
+                    </h3>
+                    <button
+                      className="link-quiet"
+                      disabled={busy}
+                      onClick={() => void run(() => signOut(account))}
+                    >
+                      <LogOut size={15} />
+                      退出登录
+                    </button>
+                  </div>
+                  {sync ? (
+                    <Connected sync={sync} status={status} resume={resume} close={close} />
+                  ) : (
+                    <p>打开公开课、本机课程或已加入书架的课程，就会自动同步学习记录。临时阅读不参与同步。</p>
+                  )}
+                  <p className="subtle">退出后停止同步，已下载的学习记录仍保存在此设备。</p>
+                </>
               ) : (
-                <Connect sync={sync} />
+                <Login busy={busy} run={run} clear={() => report('')} />
               )}
-              {!!sync.error && (
+              {(error || sync?.error) && (
                 <p role="alert" className="cloud-error">
-                  {sync.error}
+                  {error || sync?.error}
                 </p>
               )}
             </div>
@@ -98,66 +157,89 @@ function CloudButton({ sync, name, resume }: { sync: CourseSync; name: string; r
   )
 }
 
-function Connect({ sync }: { sync: CourseSync }) {
-  const [join, setJoin] = useState(false)
-  const [value, change] = useState('')
+function Login({
+  busy,
+  run,
+  clear,
+}: {
+  busy: boolean
+  run: (action: () => Promise<void>) => Promise<void>
+  clear: () => void
+}) {
+  const [signup, toggle] = useState(false)
   return (
     <>
       <div className="cloud-intro">
         <Cloud size={26} />
         <div>
           <h3>换台设备，接着学</h3>
-          <p>同步这门课的阅读位置、学习进度、自测、收藏、笔记和选文批注（含高亮、评论与释义）。</p>
+          <p>网页和本机登录同一账号，自动合并每门课的进度、收藏、笔记和批注。</p>
         </div>
       </div>
-      <div className="cloud-privacy">
-        <LockKeyhole size={16} />
-        <p>记录在浏览器加密后存入 Cloudflare，不上传课件文件。同步码保存在此浏览器，请勿在公用设备上开启。</p>
-      </div>
-      {join ? (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault()
-            void sync.run('join', value)
-          }}
-        >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          const fields = new FormData(event.currentTarget)
+          void run(async () => {
+            const password = String(fields.get('password'))
+            if (signup && password !== fields.get('confirm')) throw Error('两次输入的密码不一致。')
+            await login(signup ? 'register' : 'login', String(fields.get('username')), password)
+          })
+        }}
+      >
+        <label>
+          用户名
+          <input
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            maxLength={32}
+            placeholder="3–32 个字符，支持中文"
+          />
+        </label>
+        <label>
+          密码
+          <input
+            name="password"
+            type="password"
+            required
+            maxLength={256}
+            autoComplete={signup ? 'new-password' : 'current-password'}
+            placeholder="至少 10 个字符"
+          />
+        </label>
+        {signup && (
           <label>
-            这门课的同步码
-            <input
-              autoFocus
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="粘贴 LL1- 开头的同步码"
-              value={value}
-              onChange={(e) => change(e.target.value)}
-            />
+            确认密码
+            <input name="confirm" type="password" autoComplete="new-password" required maxLength={256} />
           </label>
-          <p className="subtle">将合并两边的记录。持码人可以查看你的笔记和批注，请只使用自己的同步码。</p>
-          <div className="form-actions">
-            <button
-              type="button"
-              className="link-quiet start"
-              disabled={sync.busy}
-              onClick={() => setJoin(false)}
-            >
-              返回
-            </button>
-            <button className="primary-btn" disabled={sync.busy || !value.trim()}>
-              {sync.busy ? '正在连接…' : '连接并合并'}
-            </button>
-          </div>
-        </form>
-      ) : (
+        )}
+        <div className="cloud-privacy">
+          <LockKeyhole size={16} />
+          <p>
+            记录在浏览器加密后同步，不上传课程文件或模型配置。
+            {signup ? '请保存好密码，丢失后无法找回云端记录。' : '请只在个人设备上登录。'}
+          </p>
+        </div>
         <div className="cloud-options">
-          <button className="primary-btn" disabled={sync.busy} onClick={() => void sync.run('create')}>
-            {sync.busy ? '正在开启…' : '开启并创建同步码'}
+          <button className="primary-btn" disabled={busy}>
+            {busy ? '请稍候…' : signup ? '注册并登录' : '登录'}
           </button>
-          <button className="outline-btn" disabled={sync.busy} onClick={() => setJoin(true)}>
-            已有同步码
+          <button
+            type="button"
+            className="outline-btn"
+            disabled={busy}
+            onClick={() => {
+              clear()
+              toggle(!signup)
+            }}
+          >
+            {signup ? '已有账号，去登录' : '注册账号'}
           </button>
         </div>
-      )}
+      </form>
     </>
   )
 }
@@ -173,25 +255,30 @@ function Connected({
   resume?: Resume
   close: () => void
 }) {
-  const [reveal, setReveal] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [confirm, ask] = useState<'disconnect' | 'delete'>()
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(sync.code!)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
-    } catch {
-      setReveal(true)
-    }
-  }
+  const [confirm, ask] = useState(false)
+  if (!sync.active)
+    return (
+      <div className="cloud-privacy">
+        <div>
+          <h3>本课同步已暂停</h3>
+          <p>
+            {sync.other
+              ? '本地学习记录曾与另一个账号同步。仅当这些记录属于你时，再合并到当前账号。'
+              : '重新开启会将本地记录合并到当前账号。'}
+          </p>
+          <button className="link-btn" onClick={() => sync.enable(true)}>
+            开启并合并本课记录 <ArrowRight size={15} />
+          </button>
+        </div>
+      </div>
+    )
   return (
     <>
       <div className="cloud-state">
         <div role="status">
           <h3>{status}</h3>
           <small>
-            {sync.time ? '上次同步 ' + new Date(sync.time).toLocaleTimeString('zh-CN') : '仅同步当前课程'}
+            {sync.time ? '上次同步 ' + new Date(sync.time).toLocaleTimeString('zh-CN') : '正在合并本课记录'}
           </small>
         </div>
         <button className="outline-btn" disabled={sync.busy} onClick={() => void sync.run('sync')}>
@@ -210,61 +297,32 @@ function Connected({
           <ArrowRight size={16} />
         </button>
       )}
-      <h3>在另一台设备上打开这门课</h3>
-      <p className="subtle">点「云同步 → 已有同步码」，粘贴下方的同步码。</p>
-      <div className="cloud-code">
-        <input
-          readOnly
-          aria-label="本课同步码"
-          type={reveal ? 'text' : 'password'}
-          autoComplete="off"
-          value={sync.code}
-          onFocus={(e) => e.target.select()}
-        />
-        <button
-          className="icon-btn"
-          aria-label={reveal ? '隐藏同步码' : '显示同步码'}
-          onClick={() => setReveal(!reveal)}
-        >
-          {reveal ? <EyeOff size={17} /> : <Eye size={17} />}
-        </button>
-        <button className="link-btn" onClick={copy}>
-          {copied ? <Check size={16} /> : <Copy size={16} />}
-          {copied ? '已复制' : '复制'}
-        </button>
-      </div>
-      <p className="subtle">持码人可读取、修改或删除记录。请私下备份，同步码丢失后无法找回。</p>
       {confirm ? (
         <>
-          <p className="cloud-error">
-            {confirm === 'delete'
-              ? '删除后，所有设备都无法再使用此码。云端记录无法恢复，本地记录保留。'
-              : '此浏览器会忘记同步码，尚未上传的修改不会再同步。本地和云端的记录都保留。'}
-          </p>
+          <p className="cloud-error">将永久删除账号中这门课的学习记录，各设备上的本地记录会保留。</p>
           <div className="form-actions">
-            <button className="link-quiet start" disabled={sync.busy} onClick={() => ask(undefined)}>
+            <button className="link-quiet start" disabled={sync.busy} onClick={() => ask(false)}>
               取消
             </button>
             <button
               className="outline-btn cloud-danger"
               disabled={sync.busy}
               onClick={() => {
-                if (confirm === 'delete') void sync.run('delete')
-                else sync.disconnect()
-                ask(undefined)
+                void sync.run('delete')
+                ask(false)
               }}
             >
-              {confirm === 'delete' ? '确认删除云端记录' : '确认断开'}
+              确认删除云端记录
             </button>
           </div>
         </>
       ) : (
         <div className="form-actions">
-          <button className="link-quiet start" disabled={sync.busy} onClick={() => ask('disconnect')}>
-            断开此设备
+          <button className="link-quiet start" disabled={sync.busy} onClick={() => sync.pause()}>
+            暂停本课同步
           </button>
           {sync.canDelete && (
-            <button className="link-quiet cloud-danger" disabled={sync.busy} onClick={() => ask('delete')}>
+            <button className="link-quiet cloud-danger" disabled={sync.busy} onClick={() => ask(true)}>
               删除云端记录
             </button>
           )}

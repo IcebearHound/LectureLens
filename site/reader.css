@@ -266,7 +266,10 @@
 }
 .web-app .pane-tabs {
   justify-content: flex-start;
-  gap: 28px;
+  gap: 12px;
+}
+.web-app .pane-tabs button {
+  white-space: nowrap;
 }
 .web-app .pane-tabs > .icon-btn {
   margin-left: auto;

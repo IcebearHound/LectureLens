@@ -16,7 +16,6 @@
 .cloud-privacy,
 .cloud-state,
 .cloud-options,
-.cloud-code,
 .cloud-resume {
   display: flex;
   gap: 12px;
@@ -64,22 +63,48 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-.cloud-code {
-  gap: 4px;
-  margin: 12px 0;
-  padding: 5px 12px 5px 4px;
-  background: var(--paper);
-  border-radius: 10px;
+.account-label span {
+  max-width: 9em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
-.cloud-code input {
-  width: 0;
-  flex: 1;
-  border: none;
-  font: 13px var(--code);
-  background: none;
+.cloud-state h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
-.cloud-code .link-btn {
-  padding: 6px;
+.cloud-state button {
+  flex: none;
+}
+.cloud-state h3 svg {
+  vertical-align: middle;
+}
+.cloud-dialog form {
+  margin-top: 18px;
+}
+.cloud-dialog label {
+  display: grid;
+  gap: 5px;
+}
+.cloud-dialog .form-actions {
+  margin-bottom: 15px;
+}
+.cloud-privacy .link-btn {
+  margin-top: 12px;
+}
+@media (max-width: 550px) {
+  .lens-desk > header .brand span {
+    display: none;
+  }
+  .lens-desk > header > div {
+    gap: 7px;
+  }
+  .account-label span {
+    max-width: 5em;
+  }
 }
 .cloud-dialog .cloud-danger {
   color: #a04538;

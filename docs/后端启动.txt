@@ -9,15 +9,18 @@ https://icebearhound.github.io/LectureLens/?new 下载一次启动器，改用�
    macOS / Linux 在解压出的 LectureLens 文件夹内运行 python3 start.py。
    首次启动会联网，将 Python 依赖装进文件夹内独立的 .venv 环境。
 3. 浏览器将打开 http://127.0.0.1:7315/?backend 。可直接在本机面板操作。
-   想在网页用同一份资料库？打开 https://icebearhound.github.io/LectureLens/?backend
-   在本机「网页连接」生成一次性连接码，只填到这个网页。授权后它能读写本机课程和笔记。
+   网页点「新建课程」「本机服务」或「AI 助教」会尝试自动跳转到本机。
+   若要让网页直接读写本机资料库，打开 https://icebearhound.github.io/LectureLens/?backend=pair
+   在本机「网页连接」生成一次性连接码，只填到这个网页。账号同步不需要连接码。
    使用期间保留启动窗口；按 Ctrl+C 安全退出。
 4. 在「导入资料」中选择课程和文件。Office 文档需要桌面版 Office 或 LibreOffice，
    也可以先转成 PDF。用「精讲工坊」选择 Codex、API 或 MCP，预览后再开始生成。
    界面已编译，普通启动与 API 调用不需要 Node.js。使用 MCP 需另外安装 Node.js 24。
    Codex 使用本机已登录的 Codex CLI。模型调用与在线翻译可能产生费用。
 5. 在「课程包」导出 .lens；打开 https://icebearhound.github.io/LectureLens/?lens
-   或从本机版「课程包 → 打开书架」选择这个文件。阅读不重新调用模型。
+   或从本机版「课程包 → 打开书架」选择这个文件。两个书架都能下载公开课。
+   登录同一账号后打开同一门课即可同步进度、笔记和批注。临时阅读不参与同步。
+   本机打开 .lens 后，点「AI 助教」连接模型并保存，即可提问或选中文字右键「询问 AI」。
 
 完整课程包内含原文件和可见的生成内容，未加密。请只分享可转发的资料。
 本机资料库默认保存在 .local 下。要搬迁或升级，请先关闭服务、备份整个 .local，

@@ -101,6 +101,56 @@ def export(page, path, personal):
         assert all(b"temporary-key" not in z.read(n) for n in z.namelist())
 
 
+def check_local_reader(page, work, endpoint):
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    page.keyboard.press("Escape")
+    button("学习设置").click()
+    button("模型 API").click()
+    for label, value in [("接口地址", endpoint), ("模型名称", "test-only"), ("API 密钥", "temporary-key")]:
+        page.get_by_label(label, exact=True).fill(value)
+    button("保存设置").click()
+    page.get_by_role("link", name="课程书架", exact=True).click()
+    expect(page.locator(".lens-published .lens-item")).to_have_count(4)
+    page.locator("input[type=file]").set_input_files(work / "personal.lens")
+    button("加入书架并阅读").click()
+    heading = page.locator(".studio-lesson h1")
+    expect(heading).to_have_text(studio_story()["title"])
+    page.wait_for_function("CSS.highlights.get('lecture-definition')?.size === 1")
+    button("AI 助教").click()
+    page.get_by_label("输入问题").fill("解释当前讲义")
+    button("发送问题").click()
+    expect(page.locator(".reply")).to_contain_text("模型返回的选文答复")
+    text_menu(page, heading).get_by_role("menuitem", name="询问 AI").click()
+    page.get_by_label("你想问什么？").fill("选中内容是什么意思？")
+    button("发送给 AI").click()
+    expect(page.locator(".selection-answer")).to_have_text("模型返回的选文答复")
+    assert len(Writer.requests) == 6
+    for request in Writer.requests[-2:]:
+        prompt = request["messages"][-1]["content"]
+        assert prompt.startswith("课程包引用材料 [1]") and heading.inner_text() in prompt
+        assert "这条选文批注" not in prompt and "独立用例的笔记" not in prompt
+    page.keyboard.press("Escape")
+    page.reload()
+    expect(heading).to_have_text(studio_story()["title"])
+    assert page.evaluate("CSS.highlights.get('lecture-definition')?.size === 1")
+    text_menu(page, heading).get_by_role("menuitem", name="编辑释义").click()
+    expect(page.get_by_label("个人释义草稿")).to_have_value("核对后保存的释义")
+    button("删除批注").click()
+    expect(page.locator(".selection-dialog")).to_have_count(0)
+    assert page.evaluate("!CSS.highlights.get('lecture-definition')?.size && CSS.highlights.get('lecture-comment')?.size === 1")
+    text_menu(page, heading).get_by_role("menuitem", name="询问 AI").click()
+    button("打开服务设置").click()
+    button("模型 API").click()
+    page.get_by_label("API 密钥", exact=True).fill("temporary-key")
+    button("保存设置").click()
+    text_menu(page, heading).get_by_role("menuitem", name="生成释义").click()
+    button("用 AI 生成释义").click()
+    expect(page.get_by_label("个人释义草稿")).to_have_value("模型返回的选文答复")
+    print("Local .lens: retained connection, answer, selection, privacy and annotation markers OK")
+
+
 def check_reader(browser, base, work, library):
     """The browser can only GET the deployed app and its own static assets."""
     origin = urlsplit(base)
@@ -164,7 +214,8 @@ def check_reader(browser, base, work, library):
         expect(loc(".studio-lesson h1")).to_have_text(unit["title"])
         loaded(".article-source img")
         expect(button("精讲工坊")).to_have_count(0)
-        expect(button("AI 助教")).to_have_count(0)
+        expect(button("AI 助教")).to_be_visible()
+        expect(button("发送问题")).to_have_count(0)
         flag = loc(".lesson-list .outline-mark-trigger").first
         if personal:
             expect(flag).to_have_attribute("data-mark", "focus")
@@ -353,6 +404,7 @@ if __name__ == "__main__":
             export(page, work / "course.lens", False)
             export(page, work / "personal.lens", True)
             assert len(Writer.requests) == 4
+            check_local_reader(page, work, endpoint)
             page.close()
         check_reader(browser, args.base, work, args.library)
         browser.close()
