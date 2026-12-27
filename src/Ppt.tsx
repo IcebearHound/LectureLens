@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react'
 import { useRoom, lessonPlace, type Page } from './model'
+import { ExamLink } from './exam/ExamLink'
 import { Markdown, Prose } from './Prose'
 import { ExtractedText } from './PdfText'
 import { SourceLink } from './lens/Media'
@@ -267,6 +268,7 @@ function SlideReading({ page }: { page: Page }) {
   )
   return (
     <>
+      <ExamLink go={go} page={page.n} />
       {!!steps?.length && (
         <details className="ppt-reading">
           <summary>本页讲解 · {steps.length} 步</summary>

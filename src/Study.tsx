@@ -441,7 +441,7 @@ function Lesson() {
   const { guide, deck, go, open } = useRoom()
   const multiple = guide.end > guide.start
   return (
-    <LessonSurface>
+    <LessonSurface go={go}>
       <button
         className="slide-source"
         onClick={() => (multiple ? open('sources') : go({ deck: deck.id, mode: 'page', n: guide.anchor }))}
@@ -1163,10 +1163,11 @@ export function StudyView() {
       : config.enabled
         ? {
             label: modelLabel(config),
-            request: async (question: string) => {
+            request: async (question: string, wholePage?: boolean) => {
               const answer = await api<Answer>('course/' + course.id + '/ask', {
                 deck: deck.id,
                 page: page.n,
+                wholePage,
                 guided: guided && !article,
                 lesson: article?.id,
                 lessonStep: article ? place.step || 1 : undefined,

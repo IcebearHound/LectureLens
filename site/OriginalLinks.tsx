@@ -12,12 +12,17 @@ import originals from './compiler-originals.json'
 const sourceBase =
   (hosted ? import.meta.env.BASE_URL : 'https://icebearhound.github.io/LectureLens/') + 'compiler-originals/'
 
+export function originalPdf(code: string) {
+  const original = originals[code as keyof typeof originals]
+  return sourceBase + encodeURIComponent(original.file.replace(/\.pptx$/, '.pdf'))
+}
+
 export function OriginalLinks({ current: { chapter, guide } }: { current: Item }) {
   const room = useContext(RoomContext)
   const original = originals[chapter.code as keyof typeof originals]
   if (!original) return null
   const isPpt = original.file.endsWith('.pptx')
-  const pdf = sourceBase + encodeURIComponent(original.file.replace(/\.pptx$/, '.pdf'))
+  const pdf = originalPdf(chapter.code)
   const range = guide.start === guide.end ? guide.start : `${guide.start}–${guide.end}`
   const slides = (
     <button

@@ -251,6 +251,7 @@ export function stepText(unit: Article) {
   for (const item of [...(unit.thread?.joins || []), ...(unit.thread?.goals || [])])
     rows[item.step - 1].push(item.text)
   for (const s of unit.screens || []) rows[s.step - 1].push(s.cue)
+  for (const c of unit.checks || []) rows[c.step - 1].push(c.question, c.answer, c.mistake)
   for (const t of unit.tables || [])
     for (const r of t.rows) rows[r.step - 1].push(t.title, ...t.columns, ...r.cells)
   for (const visual of [

@@ -1,5 +1,6 @@
 .recap-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
   margin: -5px 0 12px;
@@ -28,6 +29,20 @@
 }
 .recap-bar .back-to-lesson {
   margin-left: auto;
+}
+.recap-bar .exam-trigger {
+  color: var(--accent-ink);
+}
+@container (max-width: 465px) {
+  .recap-bar {
+    gap: 7px;
+  }
+  .recap-bar button {
+    gap: 4px;
+  }
+  .recap-bar button + button:not(.back-to-lesson):before {
+    margin-right: 3px;
+  }
 }
 .recap {
   padding: clamp(18px, 4.5cqw, 45px);

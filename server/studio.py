@@ -355,11 +355,11 @@ def _edition(db, did):
 
 
 def _taught_pages(db, course):
-    """Use only visible source page numbers, never generated prose or notes."""
+    """Input ranges, glossary entries and doubts are not worked explanations."""
     taught = {}
     for did, n in db.execute(
-        """SELECT s.deck, p.value FROM studio_lessons s JOIN decks d ON d.id=s.deck
-           JOIN json_each(s.body,'$.pages') p
+        """SELECT s.deck, json_extract(p.value,'$.page') FROM studio_lessons s JOIN decks d ON d.id=s.deck
+           JOIN json_each(s.body,'$.steps') p
            WHERE d.course=? AND d.archived=0 AND s.hidden=0""",
         (course,),
     ):
@@ -391,7 +391,9 @@ class Plan:
                 self.translation.prepare(decks, body.get("glossary", ""), repair=bool(body.get("repair")))
             )
             return result
-        overview = {d["id"]: d for d in atlas_store.load(self.course)["decks"]}
+        index = atlas_store.load(self.course)
+        overview = {d["id"]: d for d in index["decks"]}
+        exam_targets = studio_plan.exam_links(index)
         images = bool(body.get("images"))
         if images and self.provider == "mcp":
             raise ValueError("MCP 连接只支持文字。")
@@ -435,21 +437,29 @@ class Plan:
                 choices={int(n): v for n, v in edits.items()},
                 folder=ASSETS / did,
                 taught=taught.get(did, ()),
+                exam_targets=exam_targets,
             )
             for packet in packets:
                 key = uid()
                 spec = dumps([lessons.VERSION, self.identity, packet["material"]])
-                # Keep prior courses opt-in: an improved template alone should not
-                # make every completed section look unprocessed and bill it again.
-                prior = saved.get((did, dumps([3, self.identity, packet["material"]])))
-                packet.update(spec=spec, saved=saved.get((did, spec)) or prior)
+                packet.update(spec=spec, saved=saved.get((did, spec)))
                 self.packets[key] = packet
                 data = {k: v for k, v in packet.items() if k not in ("spec", "material", "evidence")}
                 tasks.append(dict(data, key=key))
         result.update(
             tasks=tasks,
             excluded=excluded,
-            calls=sum(1 for p in tasks if p["eligible"] and not p["saved"]),
+            calls=sum(
+                1
+                for p in tasks
+                if p["eligible"]
+                and not p["saved"]
+                and (
+                    target.get("deck") == p["deck"] and target.get("n") in p["pages"]
+                    if target
+                    else not p["taught"]
+                )
+            ),
             imageBatches=sum(p["imageSplit"] for p in tasks),
         )
         return result
@@ -506,7 +516,7 @@ class Plan:
             lessons.messages(p),
             scope=("lesson", lessons.VERSION, did, p["figures"]),
             attach=images,
-            parse=lambda s: lessons.validate(s, p),
+            parse=lambda s: lessons.validate(s, p, require_checks=True),
             schema=lessons.SCHEMA,
         )
         return save_lesson(self.course, did, self.provider, p["spec"], lesson), mode

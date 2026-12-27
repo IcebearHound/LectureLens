@@ -368,7 +368,7 @@ if (values.author) {
   )
   register(
     'check_coverage',
-    '对照已发布精讲和所选草稿，找尚未直接讲解的原页，优先看 checkFirst。',
+    '对照已发布精讲和所选草稿，查未直接讲解的原页 notTaught、缺自查的重点页 checkFirst 和具体漏项 unchecked。',
     { deck: id, drafts: z.array(id).optional() },
     'coverage',
   )

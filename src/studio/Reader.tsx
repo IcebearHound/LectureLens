@@ -36,6 +36,8 @@ import { boardText } from './visuals'
 import { joinStep } from '../summary/story'
 import { conclusion, constraint, lessonNumbers } from './derive'
 import { ModelSwitch } from './Connection'
+import { ExamLink } from '../exam/ExamLink'
+import { CheckList } from '../exam/CheckList'
 export { Prose }
 
 function Cite({ entry }: { entry: Citation }) {
@@ -193,6 +195,11 @@ function Reasoning({ unit }: { unit: Article }) {
   })
   return (
     <section className="reasoning">
+      {unit.checks?.length ? (
+        <CheckList unit={unit} current={at + 1} jump={focus} />
+      ) : (
+        <ExamLink go={go} page={step.page} />
+      )}
       <div className="play-tabs">
         <button aria-pressed={view === 'steps'} onClick={() => read('steps')}>
           <Presentation size={16} />
@@ -439,7 +446,8 @@ const lessonKindNames = {
 
 export function StudioLesson({ unit, preview = false }: { unit: Article; preview?: boolean }) {
   const { deck, go, selectTerm, ask, config, terms } = useRoom()
-  const uncited = unit.pages.filter((p) => !unit.cited.includes(p))
+  const explained = new Set(unit.steps.map((s) => s.page))
+  const uncited = unit.pages.filter((p) => !explained.has(p))
   return (
     <article className="studio-lesson" aria-label={'精讲：' + unit.title}>
       <div className="spread slide-kicker">
@@ -517,13 +525,11 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
       </details>
       <details className="coverage-detail">
         <summary>
-          对照原稿 · {unit.cited.length} 页有直接引证
+          对照原稿 · {explained.size} 页有逐步讲解
           {unit.doubts.length ? ' · ' + unit.doubts.length + ' 处待核' : ''}
           {uncited.length ? '，' + uncited.length + ' 页可回看' : ''}
         </summary>
-        <p>
-          引证标明出处，图解和补充例子是对材料的解释。{uncited.length ? '未直接引证的页不等于已经讲过。' : ''}
-        </p>
+        <p>高亮的是推导中直接引证的页面。{uncited.length ? '只列术语或待核项的页面不计入已讲。' : ''}</p>
         {unit.doubts.map((q, i) => (
           <p className="warn" key={i}>
             P{q.page} · <Prose text={q.reason} />
@@ -533,7 +539,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
           {unit.pages.map((n) => (
             <button
               key={n}
-              className={unit.cited.includes(n) ? 'cited' : ''}
+              className={explained.has(n) ? 'cited' : ''}
               onClick={() => go({ deck: deck.id, n, mode: 'page' })}
             >
               P{n}

@@ -58,11 +58,19 @@ def features(deck, transaction=None, *, measured=None):
     """Measure once. During import the deck is in the caller's transaction."""
     key = deck["id"]
     with nullcontext(transaction) if transaction is not None else store.database() as db:
-        cached = db.execute(
-            "SELECT payload FROM atlas_features WHERE deck=? AND format=?", (key, atlas_vision.FORMAT)
-        ).fetchone()
-        if cached:
-            return _transitions(deck, json.loads(cached[0]), db)
+        cached = db.execute("SELECT format,payload FROM atlas_features WHERE deck=?", (key,)).fetchone()
+        if cached and cached[0] == atlas_vision.FORMAT:
+            return _transitions(deck, json.loads(cached[1]), db)
+        if cached and cached[0] == 6 and atlas_vision.FORMAT == 7:
+            try:
+                data = atlas_vision.refresh_contacts(ASSETS / key, json.loads(cached[1]))
+            except (OSError, RuntimeError, ValueError) as exc:
+                raise ValueError(f"无法核对《{deck['title']}》的本地 PDF，请检查资料是否完整。") from exc
+            db.execute(
+                "UPDATE atlas_features SET format=?,payload=? WHERE deck=? AND format=6",
+                (atlas_vision.FORMAT, store.dumps(data), key),
+            )
+            return _transitions(deck, data, db)
     try:
         data = measured if measured is not None else atlas_vision.measure(ASSETS / key, deck["count"])
     except (OSError, RuntimeError, ValueError) as exc:

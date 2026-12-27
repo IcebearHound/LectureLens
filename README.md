@@ -11,6 +11,7 @@
 ## 在浏览器里试一遍
 
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。
+- 考前可以从[第一章三道课后题](https://icebearhound.github.io/LectureLens/#/01/1/exam)开始：[遮住流程图默画](https://icebearhound.github.io/LectureLens/#/01/8/exam)，[逐步核对中缀转后缀](https://icebearhound.github.io/LectureLens/#/01/6/exam)，或[跟踪汇编指令](https://icebearhound.github.io/LectureLens/#/01/4/exam)。[综合复习](https://icebearhound.github.io/LectureLens/#/exam/1/exam)按题型说明整理了 17 项训练，每项都能回查原页。
 - 从[第一讲](https://icebearhound.github.io/LectureLens/#/01/1)点「源程序」，再沿着释义里的链接查下一个词。用 `Ctrl+K` 搜中文名、别名、英文或讲解内容。
 - 点「深入讲」优先看与当前页码相关的推导，也可按章选择。点「精讲」回到主线。比如在 [DFA 最小化](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-03/guide/7/note/71)中，可以先看四状态例题，再展开标有「原题」的八状态例题，对照第 71 页课件。「课程资料」里还有实验、作业、复习室和题库。
 - 点「PPT 模式」按原页顺序阅读。已有 AI 精讲会从当前步骤引用的原页打开；点「精讲」或「深入讲」可切回去。用画笔、荧光笔和方框标重点，点「评论」或「释义」再点原页上的位置即可加批注。点缩略图上方的「已标记」筛选，或到「收藏与笔记 → PPT 批注」按文字找回原页。

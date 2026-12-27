@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { Check, Circle, CircleCheck, Lightbulb, RotateCcw, Target, X } from 'lucide-react'
-import { useTeaching, placeKey, schedule, type Grade } from './model'
+import { useTeaching, placeKey, schedule, type Grade, type Place } from './model'
+import { ExamLink } from './exam/ExamLink'
 import { Marked } from './common'
 import { Prose, Inline } from './Prose'
 import { LessonBody } from './Labs'
 
-export function LessonSurface({ children }: { children?: ReactNode }) {
+export function LessonSurface({ children, go }: { children?: ReactNode; go: (p: Place) => void }) {
   const { guide } = useTeaching()
   const primary = guide.kind === 'hero'
   const interactive = !['compare', 'trace', 'hero'].includes(guide.kind)
@@ -35,6 +36,7 @@ export function LessonSurface({ children }: { children?: ReactNode }) {
           )}
         </p>
       </div>
+      <ExamLink go={go} />
     </article>
   )
 }

@@ -60,6 +60,7 @@ class BackendRelease(unittest.TestCase):
                 "server/llama_translate.py",
                 "server/pdf_layout.py",
                 "server/narrative.py",
+                "server/review_points.py",
                 "docs/Agent编排.md",
                 "docs/Windows部署.md",
                 "server/ocr.ps1",

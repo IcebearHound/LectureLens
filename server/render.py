@@ -20,7 +20,10 @@ from .kinds import TEXT, IMAGES
 from .documents import text_pdf, epub_pdf, image_pdf
 
 BULLETS = re.compile(r"[\ue000-\uf8ff➢➤▪▫◦◆●⚫•‣\u200b\u00ad]")
-CONTACT = re.compile(r"\S+@\S+|(?<!\d)1[3-9]\d{9}(?!\d)|https?://\S+", re.I)
+# A stand-alone operator in a tuple "(@, x, -)" or a list "、@、" is
+# not an address. Keep the conservative rule for every other embedded @.
+AT_OPERATOR = re.compile(r"(?:(?<=[(（])|(?<=[g𝑔][e𝑒][n𝑛]))@(?=[,，])|(?<=、)@(?=、)")
+CONTACT = re.compile(rf"\S+(?!{AT_OPERATOR.pattern})@\S+|(?<!\d)1[3-9]\d{{9}}(?!\d)|https?://\S+", re.I)
 PDF_LOCK = RLock()
 # Import workers replace this with one process-shared lock. Only the native
 # Office conversion needs it; indexing a converted PDF can overlap the next.

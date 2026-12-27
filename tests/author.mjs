@@ -141,6 +141,8 @@ await session(['--author', '--images', '--export'], async (names, call) => {
   await call('read_lesson', { deck, draft: v3.draft, lesson: v2.draft }, true)
   const check = await call('check_coverage', { deck, drafts })
   assert(!check.notTaught.some((n) => pages.includes(n)))
+  assert(check.checkFirst.includes(4))
+  assert(check.unchecked.some((row) => row.page === 4))
   assert.equal(check.lessons.length, 0)
   assert.deepEqual(
     (await call('list_drafts')).drafts.map((d) => d.id),

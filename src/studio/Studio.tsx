@@ -49,9 +49,36 @@ import {
   type Preview,
   type StudioState,
   type TaskPreview,
+  type ReviewTarget,
+  reviewKinds,
   type Topic,
   type JobInfo,
 } from './types'
+
+const priority = (t: ReviewTarget) =>
+  ['exam', 'key', 'practice', 'example'].includes(t.kind) || !!t.arrows?.length
+
+function ReviewPreview({ targets }: { targets: ReviewTarget[] }) {
+  const main = targets.filter((t) => !['extra', 'basic'].includes(t.kind))
+  if (!main.length) return null
+  const labels = (['exam', 'key', 'practice', 'example'] as const).flatMap((kind) => {
+    const pages = main.filter((t) => t.kind === kind).map((t) => t.page)
+    return pages.length ? [reviewKinds[kind] + ' ' + ranges(pages)] : []
+  })
+  const items = main.filter((t) => t.items.length > 1)
+  const diagrams = main.filter((t) => t.arrows?.length)
+  return (
+    <small>
+      {[
+        ...new Set(main.flatMap((t) => t.goals || [])),
+        ...labels,
+        ...diagrams.map((t) => 'P' + t.page + ' 图中 ' + t.arrows!.length + ' 条连线'),
+        ...items.map((t) => 'P' + t.page + ' 分讲 ' + t.items.length + ' 项'),
+        '逐项自查 ≥ ' + main.reduce((sum, t) => sum + Math.max(1, t.items.length), 0) + ' 题',
+      ].join(' · ')}
+    </small>
+  )
+}
 
 const base = (id: string) => 'course/' + id + '/studio'
 const statuses = {
@@ -229,9 +256,26 @@ export function StudioDialog({
   const alreadyTaught = (task: TaskPreview) => {
     if (task.taught != null) return task.taught
     const lessons = pick.find((d) => d.id === task.deck)?.lessons
-    return !!lessons?.length && task.pages.every((n) => lessons.some((unit) => unit.pages.includes(n)))
+    return (
+      !!lessons?.length &&
+      task.pages.every((n) => lessons.some((unit) => unit.steps.some((s) => s.page === n)))
+    )
   }
   const fresh = (task: TaskPreview) => task.eligible && !task.saved && !alreadyTaught(task)
+  // A previous writer may have quoted a worked example without covering
+  // its siblings. Offer those sections for an explicit, never automatic redo.
+  const needsChecks = (task: TaskPreview) => {
+    if (!task.eligible || task.saved || !alreadyTaught(task)) return false
+    const units = pick.find((d) => d.id === task.deck)?.lessons || []
+    return task.reviewTargets?.some(
+      (t) =>
+        priority(t) &&
+        !units.some((unit) => {
+          const steps = unit.checks?.filter((c) => unit.steps[c.step - 1]?.page === t.page).map((c) => c.step)
+          return new Set(steps).size >= Math.max(1, t.items.length)
+        }),
+    )
+  }
   const list = plan?.what === 'lessons' ? plan.tasks.filter((p) => selected.includes(p.key)) : []
   const used = studio?.usage.calls ?? usage.calls
   const available = model.budget == null ? Infinity : Math.max(0, model.budget - used)
@@ -417,6 +461,7 @@ export function StudioDialog({
                 ? ' · 已讲过，勾选可重做'
                 : ''}
           </small>
+          {t.reviewTargets && <ReviewPreview targets={t.reviewTargets} />}
           {!!t.unpictured.length && (
             <small className="warn">
               {t.eligible
@@ -717,6 +762,19 @@ export function StudioDialog({
                       按今日额度选
                     </button>
                   )}
+                  {plan.tasks.some((t) => fresh(t) && t.reviewTargets?.some(priority)) && (
+                    <button
+                      onClick={() =>
+                        select(
+                          plan.tasks
+                            .filter((t) => fresh(t) && t.reviewTargets?.some(priority))
+                            .map((t) => t.key),
+                        )
+                      }
+                    >
+                      只选重点新节
+                    </button>
+                  )}
                   <button onClick={() => select([])}>清空</button>
                 </div>
                 {pick.map((d) => {
@@ -727,6 +785,7 @@ export function StudioDialog({
                   const completed = work.filter(alreadyTaught)
                   const taught = completed.reduce((n, t) => n + t.pages.length, 0)
                   const pending = work.filter(fresh)
+                  const supplement = completed.filter(needsChecks)
                   const gaps = pending.flatMap((t) => t.pages).sort((a, b) => a - b)
                   const clear = pending.every((t) => selected.includes(t.key))
                   const other = selected.filter((k) => !work.some((t) => t.key === k))
@@ -757,6 +816,17 @@ export function StudioDialog({
                         <p>
                           已讲过 {taught} 页。{gaps.length > 0 && '可补讲 ' + ranges(gaps) + '。'}
                           {!fold && redo}
+                        </p>
+                      )}
+                      {supplement.length > 0 && (
+                        <p>
+                          有 {supplement.length} 节旧讲的重点或例题缺少配套自查。
+                          <button
+                            className="link-btn"
+                            onClick={() => select([...other, ...supplement.map((t) => t.key)])}
+                          >
+                            本份只选这些节重做
+                          </button>
                         </p>
                       )}
                       {!!(ex?.private.length || ex?.other.length) && (

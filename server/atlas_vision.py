@@ -8,13 +8,13 @@ import re
 import pymupdf as pdf
 from PIL import Image, ImageChops
 
-from .render import CONTACT, PDF_LOCK, normalize
+from .render import AT_OPERATOR, CONTACT, PDF_LOCK, normalize
 from .ocr import embedded
 from . import pdf_text
 
 # Bump if the layout or cached step extraction changes. Reading order and chapter decisions
 # are independent of these measurements and can change without opening a PDF.
-FORMAT = 6
+FORMAT = 7
 
 
 def _tiles(file: Path, previous):
@@ -80,6 +80,7 @@ def page_layout(page, blocks=None):
     rotation = page.rotation_matrix if page.rotation else None
     items = []
     inline = False
+    notation = False
     for image in page.get_image_info():
         placed = pdf.Rect(image["bbox"])
         if rotation:
@@ -92,6 +93,7 @@ def page_layout(page, blocks=None):
             label = "".join(
                 s["text"] if "text" in s else "".join(c["c"] for c in s["chars"]) for s in line["spans"]
             ).strip()
+            notation |= bool(AT_OPERATOR.search(label))
             if CONTACT.search(label) or re.search(
                 r"(?:手机|邮箱|电话|答疑群|QQ群|微信群|班级群|扫码加入)", label
             ):
@@ -121,6 +123,7 @@ def page_layout(page, blocks=None):
         heading=round(title, 2),
         paths=vectors,
         contact=contact,
+        notation=notation,
         **_overprint(items),
     )
 
@@ -154,3 +157,16 @@ def measure(folder, count):
         with PDF_LOCK:
             doc.close()
     return measurements.points
+
+
+def refresh_contacts(folder, rows):
+    """Format 6 mistook isolated @ operators for addresses. Recheck only flagged pages."""
+    flagged = [i for i, row in enumerate(rows) if row["contact"]]
+    if flagged:
+        with PDF_LOCK, pdf.open(folder / "document.pdf") as doc:
+            if len(doc) != len(rows):
+                raise ValueError("资料页数与原稿不一致，请检查课程文件。")
+            for i in flagged:
+                latest = page_layout(doc[i])
+                rows[i].update(contact=latest["contact"], notation=latest["notation"])
+    return rows

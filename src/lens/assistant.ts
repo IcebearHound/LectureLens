@@ -1,4 +1,4 @@
-import { api, type Answer, type ModelConfig, type Room, type Usage } from '../model'
+import { api, readingText, type Answer, type ModelConfig, type Room, type Usage } from '../model'
 import { hosted } from '../service'
 import { modelLabel } from '../studio/Connection'
 
@@ -16,7 +16,21 @@ export async function askLens(
   history: Turn[] = [],
 ): Promise<Answer> {
   if (hosted) throw Error('请在本机版提问。')
-  const excerpt = (page.source?.text || page.text || page.ocr || '').slice(0, 4000)
+  // A scanned table may only have its title in the native text. Preserve
+  // the actual content and distinguish it from verified Office readings.
+  const labels = new Map(page.diagram?.nodes.map((node) => [node.id, node.label]))
+  const arrows = page.diagram?.edges.map((edge) => labels.get(edge.start) + ' → ' + labels.get(edge.end))
+  const pageText =
+    page.source?.text ||
+    [
+      readingText(page),
+      page.formulas?.length && 'PPTX 公式转写：' + page.formulas.join('；'),
+      arrows?.length && 'PPTX 中明确连接的图元：\n' + arrows.join('\n'),
+      page.ocr && '图片识字（符号需核对）：' + page.ocr,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  const excerpt = pageText.length > 4000 ? pageText.slice(0, 3990) + '…（后文未附）' : pageText
   const step = article?.steps[(place.step || 1) - 1]
   const matches = [...terms.values()]
     .filter((t) => t.name && question.includes(t.name))

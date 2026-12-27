@@ -13,6 +13,29 @@ export type LessonTerm = Citation & {
   basis: 'named' | 'inferred'
 }
 export type LessonStep = Citation & { title: string; mark: string; body: string; why: string }
+export const reviewKinds = {
+  exam: '题型关联',
+  key: '课件重点',
+  practice: '练习关联',
+  example: '例题',
+  method: '方法与条件',
+  basic: '基础',
+  extra: '拓展',
+}
+export type ReviewTarget = {
+  page: number
+  kind: keyof typeof reviewKinds
+  items: string[]
+  goals?: string[]
+  arrows?: [string, string][]
+}
+export type LessonCheck = {
+  step: number
+  kind: keyof typeof reviewKinds
+  question: string
+  answer: string
+  mistake: string
+}
 export type BoardNode = { label: string; value: string; detail: string }
 export type Board = {
   step: number
@@ -64,6 +87,7 @@ export type Experiment = {
   insight: string
 }
 export type Article = {
+  checks?: LessonCheck[]
   experiments?: Experiment[]
   thread?: { gist: string; goals: { step: number; text: string }[]; joins: { step: number; text: string }[] }
   screens?: Screen[]
@@ -126,6 +150,7 @@ export type Translation = {
   }[]
 }
 export type TaskPreview = {
+  reviewTargets?: ReviewTarget[]
   deck: string
   taught?: boolean
   start: number

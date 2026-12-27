@@ -9,7 +9,7 @@ import json
 from playwright.sync_api import expect, sync_playwright
 
 from e2e import CHECKS, isolated_app
-from fixtures import studio_story, teaching_pdf
+from fixtures import generated_story, studio_story, teaching_pdf
 
 
 class Writer(BaseHTTPRequestHandler):
@@ -27,7 +27,7 @@ class Writer(BaseHTTPRequestHandler):
         else:
             source = json.loads(content[0]["text"] if isinstance(content, list) else content)
             if "slides" in source:
-                answer = json.dumps(studio_story())
+                answer = json.dumps(generated_story())
             else:
                 answer = json.dumps({"items": ["测试译文：" + s for s in source["items"]]})
         body = json.dumps({"choices": [{"message": {"content": answer}}]}).encode()
@@ -125,6 +125,7 @@ def run(page, base, endpoint):
     expect(button("制作 1 节")).to_be_disabled()
     button("预览").first.click()
     expect(loc(".studio-peek")).to_contain_text("存储最近访问的数据副本")
+    expect(loc(".studio-peek")).to_contain_text("reviewTargets")
     close()
     button("修改").click()
     field("每日调用上限", "3")
@@ -166,7 +167,16 @@ def run(page, base, endpoint):
     expect(loc(".studio-lesson h1")).to_have_text(unit["title"])
     address = page.url
     assert "/lesson/" in address
-    button("下一步").click()
+    loc(".exam-checks > summary").click()
+    loc(".exam-question > summary").click()
+    expect(loc(".exam-question")).to_contain_text(generated_story()["checks"][0]["mistake"])
+    button("回看第 3 步推导").click()
+    expect(page).to_have_url(address + "~3")
+    button("考点精讲").click()
+    expect(loc(".exam-sheet")).to_contain_text("精讲自查 · 1 题")
+    button("回到正文").click()
+    expect(page).to_have_url(address + "~3")
+    button("上一步").first.click()
     expect(page).to_have_url(address + "~2")
     expect(loc(".logic-prose")).to_contain_text(unit["steps"][1]["why"])
     expect(loc(".lesson-table tr.selected")).to_contain_text("未命中")
@@ -202,15 +212,15 @@ def run(page, base, endpoint):
     expect(loc(".audit-result")).to_have_count(3)
     button("制作精讲").click()
     button("预览处理范围").click()
-    expect(loc(".planned")).to_contain_text("已讲过 5 页")
-    expect(loc(".planned-line input:checked")).to_have_count(0)
-    button("全选本份（含重做）").click()
+    expect(loc(".planned")).to_contain_text("已讲过 3 页")
+    expect(loc(".planned")).to_contain_text("可补讲 P6")
     expect(loc(".planned-line input:checked")).to_have_count(1)
+    loc(".planned-past > summary").click()
+    button("全选本份（含重做）").click()
+    expect(loc(".planned-line input:checked")).to_have_count(2)
     button("清空本份").click()
     expect(loc(".planned-line input:checked")).to_have_count(0)
-    select_image()
-    expect(loc(".planned")).to_contain_text("已保存")
-    expect(loc(".planned-line input:checked")).to_have_count(0)
+    expect(loc(".planned-past")).to_contain_text("已讲过")
     button("学习成果").click()
     button("隐藏这节精讲").click()
     hidden = loc(".finished-deck summary").filter(has_text="已隐藏")

@@ -477,7 +477,9 @@ export default function App() {
         ? '本章总结'
         : here.place.summary === 'section'
           ? '本节总结'
-          : tabs.find((t) => t.id === route.stage)?.title || '课件学习') +
+          : here.place.summary === 'exam'
+            ? '考点精讲'
+            : tabs.find((t) => t.id === route.stage)?.title || '课件学习') +
       ' | LectureLens'
   }, [
     key,

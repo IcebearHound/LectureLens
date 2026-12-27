@@ -1,4 +1,4 @@
-"""Budgeted lesson plans. Work only from a deck's original pages and layout roles.
+"""Budgeted lessons from original pages, layout roles and reviewed exam links.
 
 The plan is also the disclosure record: the preview and the worker use the very
 same page numbers, cleaned strings and image list. No user notes, suggested
@@ -8,9 +8,9 @@ answers, task bodies, file paths, model outputs or unrelated courses are input.
 from collections import Counter
 import re
 
-from . import atlas, studio_images
-from .expressions import reading
-from .render import normalize, strip_private, CONTACT, tidy
+from . import atlas, review_points, studio_images
+from .expressions import grouped_lines
+from .render import AT_OPERATOR, CONTACT, PDF_LOCK, extract, normalize, pdf, strip_private, tidy
 
 # Effective pages and character budget per request. Frame sequences are cheap.
 PRESETS = {"deep": (4, 2400), "balanced": (8, 4000), "compact": (14, 6000)}
@@ -38,9 +38,40 @@ UNREADABLE = re.compile(r"[\ufffc\ufffd]+")
 def _lines(page):
     return [
         x
-        for line in strip_private(reading(page)).splitlines()
+        for line in strip_private("\n".join(grouped_lines(page))).splitlines()
         if (x := tidy(UNREADABLE.sub(" ", line))) and not FOOT.match(x)
     ]
+
+
+def _restore_operators(deck, overview, raw, folder):
+    """Old indexes stripped tuple operators as if they were email addresses."""
+    if folder is None:
+        return
+    missing = [
+        i
+        for i, row in enumerate(overview["pages"])
+        if row["metrics"].get("notation")
+        and not row.get("protected")
+        and not AT_OPERATOR.search(deck["pages"][i]["text"])
+    ]
+    if not missing:
+        return
+    with PDF_LOCK, pdf.open(folder / "document.pdf") as doc:
+        for i in missing:
+            page = deck["pages"][i]
+            text = extract(doc[i], i + 1)["text"]
+            lines = text.splitlines()
+            kept = [k for k, s in enumerate(lines) if not AT_OPERATOR.search(s)]
+            # The remaining PDF lines must still be *identical*. Shift the
+            # offsets of verified Office readings; never cover a recovered line.
+            if [lines[k] for k in kept] != page["text"].splitlines():
+                continue
+            passages = [
+                (kept[lo], kept[hi - 1] + 1, value, kept[hi - 1] + 1)
+                for lo, hi, value, _ in page.get("passages", ())
+                if kept[hi - 1] - kept[lo] == hi - lo - 1
+            ]
+            raw[i] = _lines(dict(page, text=text, passages=passages))
 
 
 def _boilerplate(lines):
@@ -149,14 +180,35 @@ def _condense(group):
     return sent
 
 
+def exam_links(index):
+    # Only reviewed learning objective names from the shipped curriculum
+    # can travel alongside a page. Never include a task title/body or notes.
+    return {
+        i: target["title"] if index.get("course") == "compiler" and target.get("basis") == "题型说明" else ""
+        for i, target in enumerate(index.get("objectives", ()))
+        if target["kind"] == "exam"
+    }
+
+
 def plan(
-    deck, overview, depth="balanced", images=False, *, focus_page=None, choices=None, folder=None, taught=()
+    deck,
+    overview,
+    depth="balanced",
+    images=False,
+    *,
+    focus_page=None,
+    choices=None,
+    folder=None,
+    taught=(),
+    exam_targets=None,
 ):
     if depth not in PRESETS:
         raise ValueError("请重新选择讲解深度。")
     if deck["kind"] != "lecture" or deck.get("sourceCode"):
         raise ValueError("精讲仅读取课件，不发送作业、实验、教材和源代码。")
     raw = [_lines(p) for p in deck["pages"]]
+    exam_targets = exam_targets or {}
+    _restore_operators(deck, overview, raw, folder)
     boiler = _boilerplate(raw)
     choices = {} if choices is None else choices
     if not isinstance(choices, dict) or any(
@@ -225,6 +277,24 @@ def plan(
             if r["role"] in {"method", "reason"}
             else 1
         )
+        source = body + "\n" + ocr if len(body) < 30 else body
+        logic = bool(ACTION.search(normalize(source)) or r["role"] in {"method", "reason", "code"})
+        links = [exam_targets[k] for k in r.get("targets", ()) if k in exam_targets]
+        target = review_points.targets(n, r, source, linked_exam=bool(links), condition=logic)
+        if names := list(dict.fromkeys(filter(None, links))):
+            target["goals"] = names
+        if target["kind"] != "extra" and (arrows := review_points.diagram_links(p.get("diagram"), body)):
+            if target["kind"] == "basic":
+                target["kind"] = "method"
+            target["arrows"] = arrows
+            if labels := review_points.diagram_labels(arrows, body):
+                target["labels"] = labels
+        # Budget for output as well as input. A four-example slide needs space
+        # for four derivations even when the source formulae are very short.
+        if not duplicate:
+            weight += max(0, len(target["items"]) - 1)
+            if target["kind"] in {"exam", "key", "practice"} or target.get("arrows"):
+                weight += 0.65
         rows.append(
             dict(
                 n=n,
@@ -243,7 +313,8 @@ def plan(
                 repeatKey=("region", region) if region else ("page", identical or n),
                 imageBytes=byte_size,
                 needsImage=bool(why_image),
-                logic=bool(ACTION.search(normalize(body)) or r["role"] in {"method", "reason", "code"}),
+                logic=logic,
+                target=target,
             )
         )
     if choices.keys() - {row["n"] for row in rows}:
@@ -269,22 +340,27 @@ def plan(
                 seq = other if j > i else reversed(other)
                 if name := next((x["name"] for x in seq if x["name"]), None):
                     adjacent[key] = name
+        targets = [
+            x["target"]
+            for x in g
+            if x["attach"]
+            or len(re.findall(r"[\w一-龥]", x["body"] + x["ocr"])) >= 10
+            or (
+                len("".join((x["body"] or x["ocr"]).split())) >= 3
+                and (x["n"] == focus_page or x["target"]["kind"] in {"exam", "practice", "key", "example"})
+            )
+        ]
         material = dict(
             nearbyTitles=adjacent,
             slides=_condense(g),
             figures=figures,
             checkConditions=[x["n"] for x in g if x["logic"]],
+            reviewTargets=targets,
         )
         if focus_row:
             material["focusPage"] = focus_page
         unpictured = [x["n"] for x in g if x["needsImage"] and not x["sameImage"] and not x["attach"]]
-        eligible = bool(
-            (focus_row["attach"] if focus_row else figures)
-            or any(
-                len(re.findall(r"[\w一-龥]", x["body"] + x["ocr"])) >= 10
-                for x in ([focus_row] if focus_row else g)
-            )
-        )
+        eligible = any(not focus_row or x["page"] == focus_page for x in targets)
         packets.append(
             dict(
                 deck=deck["id"],
@@ -304,6 +380,7 @@ def plan(
                 ],
                 imageSplit=split,
                 unpictured=unpictured,
+                reviewTargets=targets,
                 eligible=eligible,
                 chars=sum(
                     len(s.get("text", s.get("added", ""))) + len(s.get("ocr", "")) for s in material["slides"]

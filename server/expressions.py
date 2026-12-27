@@ -5,6 +5,7 @@ page are eligible. Never replace the PDF text, or concatenate individual
 objects into a new equation: several may be successive states of a build.
 """
 
+from collections import Counter
 import re
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile, BadZipFile
@@ -114,11 +115,12 @@ def _consistent(raw, value):
     raw, value = _flat(raw), _flat(value)
     if raw == value:
         return True
-    if any(c in raw for c in "_^"):
-        return False
+    # Literal ^ can be an infix operator. In that case all script/operator
+    # markers must match; only balanced grouping may have been lost.
+    literal = any(c in raw for c in "_^")
     i, missing = 0, []
     for c in value:
-        if c in "_^":
+        if not literal and c in "_^":
             continue
         if i < len(raw) and raw[i] == c:
             i += 1
@@ -127,6 +129,27 @@ def _consistent(raw, value):
         elif not missing or c != missing.pop():
             return False
     return not missing and i == len(raw)
+
+
+def grouped_lines(page):
+    """Restore lost brackets in existing snapshots using unique, visible Office math."""
+    lines = reading(page).splitlines()
+    candidates = {}
+    for value in page.get("formulas", ()):
+        if "(" in value and "\n" not in value and strip_private(value) == value:
+            candidates.setdefault(_anchor_text(value), set()).add(value)
+    if not candidates:
+        return lines
+    counts = Counter(map(_anchor_text, lines))
+    for i, line in enumerate(lines):
+        key = _anchor_text(line)
+        options = candidates.get(key, ())
+        if len(key) < 4 or len(options) != 1 or counts[key] != 1:
+            continue
+        value = next(iter(options))
+        if _flat(line) != _flat(value) and _consistent(line, value):
+            lines[i] = value
+    return lines
 
 
 def _outlines(shape):

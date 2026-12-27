@@ -213,6 +213,22 @@ def studio_story():
     )
 
 
+def generated_story():
+    """The live generator owes the student checks and must account for unrelated pages."""
+    return dict(
+        studio_story(),
+        checks=[
+            dict(
+                step=3,
+                question="缓存初始为空，连续两次读取甲，什么时候第二次会命中？",
+                answer="第一次读取装入甲，若第二次查到同一个仍有效的副本，就直接命中一次。",
+                mistake="只看地址相同会漏掉失效的情况，还要核对有效状态。",
+            )
+        ],
+        doubts=[dict(page=6, reason="调度例子没有说明缓存状态，不能由此判断命中情况。")],
+    )
+
+
 if __name__ == "__main__":
     import sys
 

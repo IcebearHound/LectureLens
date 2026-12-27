@@ -24,12 +24,15 @@ import {
   type Section,
 } from './outline'
 import { matchingLine } from './story'
+import { useExam } from '../exam/ExamLink'
+import { ExamReview } from '../exam/ExamReview'
 import { conclusion } from '../studio/derive'
 import type { Article } from '../studio/types'
 import './recap.css'
 
 type Go = (p: Place) => void
 export function RecapBar({ place, go }: { place: Place; go: Go }) {
+  const { available } = useExam()
   return (
     <nav className="recap-bar" aria-label="学习脉络">
       <button aria-pressed={place.summary === 'chapter'} onClick={() => go({ ...place, summary: 'chapter' })}>
@@ -40,6 +43,16 @@ export function RecapBar({ place, go }: { place: Place; go: Go }) {
         <ListTree size={15} />
         本节总结
       </button>
+      {available && (
+        <button
+          className="exam-trigger"
+          aria-pressed={place.summary === 'exam'}
+          onClick={() => go({ ...place, summary: 'exam' })}
+        >
+          <Target size={15} />
+          考点精讲
+        </button>
+      )}
       {place.summary && (
         <button className="back-to-lesson" onClick={() => go({ ...place, summary: undefined })}>
           <ArrowLeft size={14} />
@@ -160,6 +173,8 @@ export function Recap({ source, place, go }: { source: Source; place: Place; go:
   const chapter = place.summary === 'chapter'
   const plan = useMemo(() => outline(source, place, terms), [source, place, terms])
   const { sections, focus, index } = plan
+  if (place.summary === 'exam')
+    return <ExamReview key={place.deck + place.mode + place.n} place={place} go={go} />
   if (!focus) return null
   const visible = chapter ? sections : [focus]
   const goals = chapter ? highlights(visible, 3, source.title) : focus.goals

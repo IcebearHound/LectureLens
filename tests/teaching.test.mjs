@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { readGoals } from '../src/exam/goals.ts'
+import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
 import { parseMarkup, mathSpans } from '../src/markup.ts'
 import { inlineClips, regions, visualLines } from '../src/pdfRanges.ts'
@@ -22,6 +25,64 @@ import {
 } from '../src/studio/derive.ts'
 import { boardText, graph, stepBoard } from '../src/studio/visuals.ts'
 import { joinStep, matchingLine, sentence, sourceParagraphs, sourceSentence } from '../src/summary/story.ts'
+
+test('every published exam objective has a worked problem, criterion and valid evidence pages', () => {
+  const source = readFileSync(new URL('../materials/compiler-goals.tsv', import.meta.url), 'utf8')
+  const refs = JSON.parse(readFileSync(new URL('../site/compiler-originals.json', import.meta.url), 'utf8'))
+  const goals = readGoals(source)
+  assert.equal(goals.length, 17)
+  assert.equal(new Set(goals.map((g) => g.title)).size, goals.length)
+  for (const g of goals) {
+    assert.ok(g.question && g.steps?.length >= 3 && g.mistake && g.goal, g.title)
+    assert.ok(g.anchors.length > 0 && g.sheet >= 1 && g.sheet <= refs.exam.pages)
+    for (const a of g.anchors) assert.ok(a.page >= 1 && a.page <= refs[a.code].pages, g.title)
+  }
+})
+
+test('postfix trace works all four P101 cases, the P127 exercise, unary minus and noncommutative operands', () => {
+  for (const [input, answer] of [
+    ['a*b+c*d', 'a b * c d * +'],
+    ['(a+b)*(c*d+e)', 'a b + c d * e + *'],
+    ['(a+b)^(c*d)^e', 'a b + c d * e ^ ^'],
+    ['a ≤ b + c ∧ a > d ∨ a + b ≠ e', 'a b c + ≤ a d > ∧ a b + e ≠ ∨'],
+    ['a ∨ b ≠ c + d ∧ a * b < f', 'a b c d + ≠ a b * f < ∧ ∨'],
+    ['a=b*-c+b*-c', 'a b c @ * b c @ * + ='],
+    ['a-b-c', 'a b - c -'],
+    ['x/(y/z)', 'x y z / /'],
+    ['x=y=2**-k', 'x y 2 k @ ^ = ='],
+    ['!flag && total >= 2.5', 'flag ¬ total 2.5 ≥ ∧'],
+    ['not x and y or z', 'x ¬ y ∧ z ∨'],
+    ['x = a ? b : c ? d : e', 'x a b c d e ?: ?: ='],
+    ['a ? b ? c : d : e', 'a b c d ?: e ?:'],
+    ['(a > b ? a : b) + 1', 'a b > a b ?: 1 +'],
+  ]) {
+    const result = postfix(input)
+    assert.equal(result.answer, answer)
+    assert.deepEqual(result.frames.at(-1).stack, [])
+    assert.equal(compareAnswer(answer, answer), '正确。')
+  }
+  const result = postfix('(a+b)^(c*d)^e')
+  assert.match(result.frames.filter((f) => f.read === '^')[1].reason, /右结合/)
+  assert.equal(compareAnswer('ab+cd*e^^', result.answer), '正确。')
+  assert.match(compareAnswer('ab+cd*^e^', result.answer), /第 7 个/)
+  assert.equal(result.grouping, '((a + b) ^ ((c * d) ^ e))')
+  for (const bad of [
+    '',
+    '(a+b',
+    'a< b < c',
+    'x+(y*)',
+    'a)',
+    'ab c',
+    '2/',
+    'a?b',
+    'a?:c',
+    'a:b',
+    '(a?b):c',
+    'a?b:',
+  ]) {
+    assert.throws(() => postfix(bad), Error, bad)
+  }
+})
 
 test('new connections prefer high without overriding an explicit setting or unsupported schema', () => {
   const effort = (config) => withReasoning(config).reasoningEffort
@@ -266,6 +327,11 @@ test('search reaches the actual worked step or an authored replacement', () => {
   const lines = stepText(unit)[2]
   assert.ok(lines.includes('看刻度线'))
   assert.ok(!lines.some((s) => s.includes(lead)))
+  unit.checks = [
+    { step: 2, question: '有哪些约束？', answer: '两个量必须满足约束。', mistake: '不能把变量当常数。' },
+  ]
+  assert.ok(stepText(unit)[1].includes('不能把变量当常数。'))
+  assert.ok(!stepText(unit)[0].includes('不能把变量当常数。'))
 })
 test('sentence links preserve formulas and stop when a topic changes', () => {
   const a = model(2)

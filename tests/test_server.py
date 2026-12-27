@@ -2605,6 +2605,32 @@ class AtlasTests(TestCase):
 
 
 class Tutor(TestCase):
+    def test_whole_slide_keeps_the_last_example_and_only_the_requested_page(self):
+        page = dict(
+            n=1,
+            title="运算顺序",
+            text="例1.1\n" + "中间结果\n" * 200 + "例1.4\nstudent@example.org",
+            diagram=dict(
+                nodes=[dict(id="a", label="输入"), dict(id="b", label="输出")],
+                edges=[dict(start="a", end="b")],
+            ),
+            ocr="读图时也要检查括号",
+        )
+        book = dict(decks=[dict(id="one", pages=[page, dict(n=2, text="不相关的其他题")])])
+        args = dict(deck="one", page=1, question="讲解本页", wholePage=True, model=dict(name="writer"))
+        with (
+            patch.object(tutor, "snapshot", return_value=json.dumps(book)),
+            patch.object(tutor, "complete", return_value=("讲解", "model")) as send,
+        ):
+            result = tutor.ask("test", args)
+        content = send.call_args.args[2][-1]["content"]
+        self.assertIn("例1.4", content)
+        self.assertIn("输入 → 输出", content)
+        self.assertIn("读图时也要检查括号", content)
+        self.assertNotIn("不相关的其他题", content)
+        self.assertNotIn("student@", content)
+        self.assertEqual([r["page"] for r in result["refs"]], [1])
+
     def test_selected_area_stays_local_or_sends_only_visible_pixels(self):
         c = course()
         d = upload(c)
@@ -2647,7 +2673,18 @@ class Tutor(TestCase):
                 for row in db.execute("SELECT prompt FROM answers WHERE course=?", (c,)):
                     self.assertNotIn("data:image", row[0])
                     self.assertNotIn("上轮讨论", row[0])
-                    self.assertNotIn("缓存", row[0])
+                    # The shared writing example itself mentions a cache. Check
+                    # every cached message, not a word also used by the tutor.
+                    mode, deck, page, box, cached = json.loads(row[0])
+                    self.assertEqual((mode, deck, page), ("region", d, 3))
+                    self.assertIn(box, (selected, [0, 0, 7500, 2500]))
+                    self.assertEqual(
+                        cached,
+                        [
+                            dict(role="system", content=tutor.REGION_PROMPT),
+                            dict(role="user", content=args["question"]),
+                        ],
+                    )
 
     def test_one_request_per_batch_preview_cache_and_apply(self):
         c = course()
@@ -2812,10 +2849,12 @@ class StudioFlow(TestCase):
         return h["jobs"][0]
 
     def test_write_verify_route_and_hide_without_corrupting_the_guide(self):
+        from fixtures import generated_story
+
         raw = store.snapshot(self.course)
         prefix = "/api/course/" + self.course
         initial = tutor.usage()["calls"]
-        with patch.object(tutor, "request_model", return_value=json.dumps(self.story)) as call:
+        with patch.object(tutor, "request_model", return_value=json.dumps(generated_story())) as call:
             plan = self.plan()
             self.assertEqual(plan["calls"], 1)
             self.assertEqual(plan["excluded"][self.did]["other"], [2])
@@ -2834,6 +2873,10 @@ class StudioFlow(TestCase):
             self.assertEqual(store.snapshot(self.course), raw)
             unit = request(prefix).json()["decks"][0]["lessons"][0]
             self.assertEqual(unit["cited"], [3, 4, 5])
+            self.assertEqual(unit["checks"][0]["kind"], "method")
+            more = self.plan()
+            self.assertEqual([p["pages"] for p in more["tasks"] if p["taught"]], [[3, 4, 5]])
+            self.assertEqual([p["pages"] for p in more["tasks"] if not p["taught"]], [[1], [6]])
             self.assertEqual(unit["tables"], self.story["tables"])
             # The first worked step is not necessarily the captioned illustration.
             for i, step in enumerate(unit["steps"], 1):
@@ -2853,6 +2896,7 @@ class StudioFlow(TestCase):
                 ("本讲第 2 步", unit["steps"][1]["why"]),
                 ("替换策略是什么？", unit["terms"][1]["meaning"]),
                 ("总结本讲", unit["takeaway"]),
+                ("本讲有哪些考点？", unit["checks"][0]["mistake"]),
             ]:
                 ans = tutor.ask(self.course, dict(body, question=q))
                 self.assertEqual(ans["mode"], "local")
@@ -2885,7 +2929,8 @@ class StudioFlow(TestCase):
 
         def save(pages):
             return self.studio.save_lesson(
-                self.course, self.did, "api", store.dumps(["prior", pages]), dict(start=pages[0], pages=pages)
+                self.course, self.did, "api", store.dumps(["prior", pages]),
+                dict(start=pages[0], pages=pages, steps=[dict(page=n) for n in pages])
             )
 
         with patch.object(tutor, "request_model") as model:

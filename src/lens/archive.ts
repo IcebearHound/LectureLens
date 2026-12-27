@@ -8,7 +8,7 @@ import {
 } from '@zip.js/zip.js/index-native.js'
 import { type Book, type Hit, type Study, kinds, lessonPlace } from '../model'
 import type { Atlas, Timeline } from '../atlas/model'
-import type { Article, Translation } from '../studio/types'
+import { reviewKinds, type Article, type Translation } from '../studio/types'
 import { validBoard, validPlot } from '../studio/visuals'
 import { checkExperiment } from '../studio/scalar'
 import { isBox } from '../pdfRanges'
@@ -147,6 +147,15 @@ function checkLesson(a: Article, length: number) {
   check(Array.isArray(a.pages) && a.pages.every(page) && Array.isArray(a.cited) && a.cited.every(page))
   check(a.terms.every((t) => [t.name, t.meaning, t.en, t.quote, t.example].every(text) && page(t.page)))
   check(a.steps.every((s) => [s.mark, s.body, s.title, s.why, s.quote].every(text) && page(s.page)))
+  if (a.checks !== undefined) {
+    check(
+      Array.isArray(a.checks) &&
+        a.checks.every(
+          (c) =>
+            at(c.step) && Object.hasOwn(reviewKinds, c.kind) && [c.question, c.answer, c.mistake].every(text),
+        ),
+    )
+  }
   if (a.thread !== undefined) {
     check(text(a.thread.gist))
     for (const links of [a.thread.goals, a.thread.joins])

@@ -157,6 +157,7 @@ def check_local_reader(page, work, endpoint):
     expect(page.get_by_label("个人释义草稿")).to_have_value("模型返回的选文答复")
     prompt = Writer.requests[-1]["messages"][-1]["content"]
     assert f'"页码":{n}' in prompt and "边界条件" in prompt
+    assert "逐道讲全所有例题和分问" in prompt and "自查题" in prompt
     assert "这条选文批注" not in prompt and "独立用例的笔记" not in prompt
     button("保存释义").click()
     expect(page.locator(".ppt-note")).to_contain_text("模型返回的选文答复")

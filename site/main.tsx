@@ -372,20 +372,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   const visiblePlace = { ...place, summary: reading.summary }
   const go = (to: typeof place) => {
     const item = paths.get(to.deck.replace(/^compiler-/, '') + '/' + to.n)
-    if (!item) return
-    if (!to.summary) return jump(item)
-    if (room) {
-      room.go({ ...item.place, summary: to.summary })
-      setTrail([])
-      close()
-      return
-    }
-    const dest = { item, summary: to.summary }
-    const hash = address(dest)
-    if (location.hash !== hash) history.pushState(null, '', hash)
-    move(dest)
-    setTrail([])
-    close()
+    if (item) jump(item, undefined, { summary: to.summary })
   }
   const close = () => open('study')
   const create = () => {
@@ -393,13 +380,13 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     if (hosted) open('new')
     else location.assign('?new')
   }
-  const jump: Jump = (item, highlight, extra) => {
+  const jump: Jump = (item, highlight, { extra, summary } = {}) => {
     if (!item) return
-    if (room) room.go({ ...item.place, note: extra?.anchor })
+    if (room) room.go({ ...item.place, note: extra?.anchor, summary })
     else {
-      const hash = address({ item, extra })
+      const hash = address({ item, extra, summary })
       if (hash !== location.hash) window.history.pushState(null, '', hash)
-      move({ item, extra })
+      move({ item, extra, summary })
     }
     setTrail(highlight ? [highlight] : [])
     close()
@@ -449,7 +436,9 @@ function Reader({ connect, cloudButton }: ReaderProps) {
         ? chapter.title + ' · 本章总结'
         : reading.summary === 'section'
           ? guide.section + ' · 本节总结'
-          : extra?.title || guide.title) +
+          : reading.summary === 'exam'
+            ? guide.title + ' · 考点精讲'
+            : extra?.title || guide.title) +
       ' · ' +
       course.name +
       ' | LectureLens'
@@ -729,7 +718,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
               ) : (
                 <section key={current.path} className="stage-content">
                   <div className="slide-card">
-                    <LessonSurface>
+                    <LessonSurface go={go}>
                       <small className="web-section">
                         第 {place.n} / {chapter.guides.length} 讲
                       </small>

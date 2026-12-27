@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import data from 'virtual:teaching-texts'
 import { placeKey, routeHash, type Guide, type Term, type Place, type SummaryLevel } from '../src/model'
 import { norm } from '../src/termTokens'
+import { chapterOne, goalInRange, goals } from '../src/exam/topics'
 
 export const repo = 'https://github.com/IcebearHound/LectureLens'
 export type Extra = {
@@ -25,23 +26,23 @@ export type Item = {
   search: string
 }
 export type Reading = { item: Item; extra?: Extra; summary?: SummaryLevel }
-export type Jump = (item: Item, highlight?: string, extra?: Extra) => void
+export type Jump = (item: Item, highlight?: string, target?: Pick<Reading, 'summary' | 'extra'>) => void
 export const address = ({ item, extra, summary }: Reading) =>
   item.place.deck === item.chapter.code
     ? '#/' + item.path + (summary ? '/' + summary : extra ? '/note/' + extra.anchor : '')
     : routeHash({ cid: 'compiler', stage: 'study', place: { ...item.place, summary, note: extra?.anchor } })
 export function resolveReading(paths: Map<string, Item>, path: string, fallback: Item): Reading {
   const [base, anchor] = path.split('/note/')
-  const [key, summary] = base.split(/\/(?=chapter$|section$)/)
+  const [key, summary] = base.split(/\/(?=chapter$|section$|exam$)/)
   const item = paths.get(key)
   if (!item) return { item: fallback }
-  if (summary === 'chapter' || summary === 'section') return { item, summary }
+  if (summary === 'chapter' || summary === 'section' || summary === 'exam') return { item, summary }
   return { item, extra: item.guide.extras.find((e) => e.anchor === anchor) }
 }
 type Passage = Reading & { title: string; text: string; search: string }
 
 export function searchPassages(passages: Passage[], query: string) {
-  if (!query) return passages.filter((p) => !p.extra)
+  if (!query) return passages.filter((p) => !p.extra && !p.summary)
   const rank = (p: Passage) => {
     const title = norm(p.title)
     return title === query ? 0 : title.includes(query) ? 1 : 2
@@ -54,6 +55,7 @@ export function catalog(course: Course, packaged = false) {
   const groups = new Map<string, Item[]>()
   const items: Item[] = []
   const passages: Passage[] = []
+  const indexed = new Set<string>()
   const paths = new Map<string, Item>()
   for (const chapter of course.chapters) {
     const { code, guides } = chapter
@@ -80,6 +82,24 @@ export function catalog(course: Course, packaged = false) {
         search: [main, ...notes].join('\n'),
       }
       passages.push({ item: row, title: guide.title, text: guide.summary, search: main })
+      // Index a worked problem once, at a route that opens its solution first.
+      const topic = code === '01' ? chapterOne[i] : undefined
+      const matches = topic ? goals.filter((g) => g.guide === i + 1) : []
+      const goal = topic ? undefined : goalInRange(code, guide.start, guide.end)
+      if (topic || (goal && !indexed.has(goal.title))) {
+        if (goal) matches.push(goal)
+        matches.forEach((g) => indexed.add(g.title))
+        const title = topic?.label ?? goal!.title
+        const text = topic?.cue ?? goal!.question
+        const terms = matches.flatMap((g) => [g.title, g.goal, g.question, ...g.steps, g.mistake])
+        passages.push({
+          item: row,
+          summary: 'exam',
+          title,
+          text,
+          search: ['考点精讲', title, text, ...terms].map(norm).join('\n'),
+        })
+      }
       guide.extras.forEach((extra, j) => {
         passages.push({ item: row, extra, title: extra.title, text: extra.body, search: notes[j] })
       })

@@ -23,7 +23,7 @@ from . import (
     providers,
 )
 from .config import ASSETS
-from .expressions import reading
+from .expressions import grouped_lines
 from .store import database, dumps, snapshot, batch_sources
 from .indexer import Matcher, group_labels
 from .render import strip_private, page_png
@@ -107,7 +107,7 @@ def _table_lookup(page, question):
 
 
 def source_text(p):
-    lines = (line for line in strip_private(reading(p)).splitlines() if len(line) >= 2)
+    lines = (line for line in strip_private("\n".join(grouped_lines(p))).splitlines() if len(line) >= 2)
     quote = " ".join(dict.fromkeys(lines)).strip()
     if p.get("formulas"):
         # The PDF export may lose grouping/choice operators. Use anchored
@@ -121,12 +121,29 @@ def source_text(p):
     return quote.strip()
 
 
-def evidence(data, question, did, n, guide, selected):
+def _slide_excerpt(page):
+    """Keep all examples in reading order instead of deduplicating a line used by two proofs."""
+    parts = grouped_lines(page)
+    if page.get("formulas"):
+        parts.append("PPTX 公式转写：" + "；".join(page["formulas"]))
+    if arrows := diagrams.describe(page.get("diagram")):
+        parts.append("PPTX 中明确连接的图元：\n" + arrows)
+    if page.get("ocr"):
+        parts.append("图片识字（符号需核对）：" + page["ocr"])
+    text = strip_private("\n".join(parts))
+    return text if len(text) <= 4000 else text[:3990] + "…（后文未附）"
+
+
+def evidence(data, question, did, n, guide, selected, *, whole_page=False):
     decks = {d["id"]: d for d in data["decks"]}
     deck = decks.get(did)
     if not deck or not 1 <= n <= len(deck["pages"]):
         raise TutorError("请打开课件后再提问。")
     p = deck["pages"][n - 1]
+    if whole_page:
+        # A page explanation gets the original examples, not a short excerpt
+        # crowded out by earlier commentary, search matches or adjacent pages.
+        return [], [dict(deck=did, page=n, title=p["title"], quote=_slide_excerpt(p))], None, [], []
     g = next((x for x in deck["guides"] if x["anchor"] == n), None) if guide else None
     names = {t["name"]: t for t in data["terms"]}
     match = Matcher(data["terms"])
@@ -805,6 +822,12 @@ def _lesson_context(course, key, deck, n, step=None):
 
 def _lesson_answer(lesson, question, explicit=()):
     quiz = lesson["quiz"]
+    if lesson.get("checks") and re.search(r"考点|复习清单|逐项自查|怎么考", question):
+        return "\n\n".join(
+            f"**{check['question']} · P{lesson['steps'][check['step'] - 1]['page']}**\n\n"
+            f"{check['answer']}\n\n易错：{check['mistake']}"
+            for check in lesson["checks"]
+        )
     if re.search("自测.*(答案|解析|为什么)|这道题.*(答案|为什么|解析)|^答案", question):
         return "**" + quiz["options"][quiz["answer"]] + "**\n\n" + quiz["why"]
     if lookup.QUIZ.search(question):
@@ -921,7 +944,13 @@ def ask(course, body):
     if "region" in body:
         return ask_region(course, body, data, did, n, question)
     terms, refs, guide, explicit, lessons = evidence(
-        data, question, did, n, body.get("guided"), body.get("selected")
+        data,
+        question,
+        did,
+        n,
+        body.get("guided"),
+        body.get("selected"),
+        whole_page=body.get("wholePage") is True and bool(body.get("model")) and not body.get("lesson"),
     )
     config = body.get("model")
     article = None

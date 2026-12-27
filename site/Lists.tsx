@@ -312,7 +312,7 @@ export function Finder({
             aria-label="搜索"
             value={input}
             onChange={(e) => update(e.target.value)}
-            placeholder={glossary ? '搜索中文名、别名、英文或释义' : '搜索主题、推演、补讲和术语'}
+            placeholder={glossary ? '搜索中文名、别名、英文或释义' : '搜索考点、推演、补讲和术语'}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing || e.key !== 'Enter') return
               // The selected passage moves focus to a summary. Don't toggle it shut with this Enter.
@@ -324,7 +324,7 @@ export function Finder({
                     : undefined
                   )?.name || words[0].name,
                 )
-              else if (matches.length) jump(matches[0].item, undefined, matches[0].extra)
+              else if (matches.length) jump(matches[0].item, undefined, matches[0])
             }}
           />
         </div>
@@ -389,15 +389,17 @@ export function Finder({
           )
         ) : (
           matches.map((t) => (
-            <button key={address(t)} onClick={() => jump(t.item, undefined, t.extra)}>
+            <button key={address(t)} onClick={() => jump(t.item, undefined, t)}>
               <span>
                 <small>
                   {chapterLabel(t.item.chapter)} ·{' '}
-                  {t.extra?.sourcePage
-                    ? '原题补讲 · 第 ' + t.extra.sourcePage + ' 页'
-                    : t.extra
-                      ? '补讲'
-                      : t.item.chapter.title}
+                  {t.summary === 'exam'
+                    ? '考点精讲'
+                    : t.extra?.sourcePage
+                      ? '原题补讲 · 第 ' + t.extra.sourcePage + ' 页'
+                      : t.extra
+                        ? '补讲'
+                        : t.item.chapter.title}
                 </small>
                 <b>
                   <Inline text={t.title} />
