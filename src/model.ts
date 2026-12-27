@@ -142,6 +142,7 @@ export type DeckMeta = {
   sourceCode: boolean
 }
 export type Deck = DeckMeta & {
+  pptFirst?: boolean
   pages: Page[]
   guides: Guide[]
   toc: TocItem[]
@@ -160,6 +161,8 @@ export type Place = {
   n: number
   article?: string
   step?: number
+  /** Two presentations of the same page share its bookmark, notes and text selections. */
+  ppt?: true
   summary?: SummaryLevel
   note?: string
 }
@@ -376,15 +379,18 @@ export const chapter = (deck: DeckMeta) =>
         ? '第 ' + Number(deck.code) + ' 章'
         : '课件'
 export const taskKey = (d: DeckMeta, t: Task) => ['task', d.id, t.kind, t.n, t.label].join(':')
+export const pptPlace = (deck: string, n: number): Place => ({ deck, n, mode: 'page', ppt: true })
 export function resume(d: Deck, state: Study): Place {
   const record = state['read:' + d.id] as Place | undefined
   return record &&
     record.deck === d.id &&
     (d.kind === 'lecture' || record.mode === 'page' || record.mode === 'parallel')
     ? record
-    : !d.code && d.lessons?.length
-      ? lessonPlace(d, 1)
-      : { deck: d.id, mode: d.kind === 'lecture' ? 'guide' : 'page', n: 1 }
+    : d.kind === 'lecture' && d.pptFirst
+      ? pptPlace(d.id, 1)
+      : !d.code && d.lessons?.length
+        ? lessonPlace(d, 1)
+        : { deck: d.id, mode: d.kind === 'lecture' ? 'guide' : 'page', n: 1 }
 }
 export const refLabel = (deck: DeckMeta, p: number) =>
   (deck.kind === 'textbook' ? '教材 · ' + deck.title : deck.code ? chapter(deck) : deck.title) +
@@ -405,6 +411,7 @@ export function resolvePlace(book: Book, place?: Place) {
     book.decks.find((d) => d.id === place?.deck) ||
     book.decks.find((d) => d.kind === 'lecture') ||
     book.decks[0]
+  if (!place && deck.kind === 'lecture' && deck.pptFirst) place = pptPlace(deck.id, 1)
   const pos = place?.article ? (deck.lessons?.findIndex((g) => g.id === place.article) ?? -1) : -1
   const mode: Mode =
     place?.mode === 'parallel' && deck.translation
@@ -462,6 +469,7 @@ export function resolvePlace(book: Book, place?: Place) {
       })
   const rendered = mode === 'page' || guide.kind === 'extract'
   const actual: Place = article ? lessonPlace(deck, n) : { deck: deck.id, mode, n }
+  if (mode === 'page' && deck.kind === 'lecture' && place?.ppt === true) actual.ppt = true
   if (mode === 'guide' && place?.note) actual.note = place.note
   if (
     deck.kind === 'lecture' &&
@@ -470,8 +478,14 @@ export function resolvePlace(book: Book, place?: Place) {
   )
     actual.summary = place.summary
   if (article && step > 1) actual.step = step
-  const names =
-    deck.kind !== 'lecture' || mode === 'parallel'
+  const names = actual.ppt
+    ? [
+        ...new Set([
+          ...(deck.lessons || []).flatMap((a) => a.terms.filter((t) => t.page === page.n).map((t) => t.name)),
+          ...page.terms,
+        ]),
+      ]
+    : deck.kind !== 'lecture' || mode === 'parallel'
       ? page.terms
       : mode === 'page' && (page.terms.length || n < guide.start || n > guide.end)
         ? page.terms
@@ -499,7 +513,8 @@ export function readRoute(): Route {
   try {
     if (stage === 'study' && a && b && c) {
       const [, summary, mode] = /^(?:(chapter|section)-)?(guide|lesson|page|parallel)$/.exec(b) || []
-      if (mode === 'lesson') {
+      if (b === 'ppt') base.place = pptPlace(a, Number(c))
+      else if (mode === 'lesson') {
         const [article, index] = c.split('~')
         base.place = { deck: a, mode: 'lesson', article, n: 1 }
         if (Number.isSafeInteger(Number(index)) && Number(index) > 1) base.place.step = Number(index)
@@ -535,7 +550,7 @@ export function routeHash(r: Route) {
     const { deck, mode, n, article, step } = r.place
     segments.push(
       deck,
-      (r.place.summary ? r.place.summary + '-' : '') + mode,
+      r.place.ppt ? 'ppt' : (r.place.summary ? r.place.summary + '-' : '') + mode,
       article ? article + (step && step > 1 ? '~' + step : '') : String(n),
     )
     if (mode === 'guide' && r.place.note && !r.term) segments.push('note', r.place.note)

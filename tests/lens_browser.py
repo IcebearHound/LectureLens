@@ -148,7 +148,19 @@ def check_local_reader(page, work, endpoint):
     text_menu(page, heading).get_by_role("menuitem", name="生成释义").click()
     button("用 AI 生成释义").click()
     expect(page.get_by_label("个人释义草稿")).to_have_value("模型返回的选文答复")
-    print("Local .lens: retained connection, answer, selection, privacy and annotation markers OK")
+    page.keyboard.press("Escape")
+    button("PPT 模式").click()
+    expect(page.locator(".ppt-ink")).to_be_visible(timeout=30000)
+    n = int(page.url.rsplit("/", 1)[-1])
+    button("讲解本页").click()
+    button("用 AI 生成释义").click()
+    expect(page.get_by_label("个人释义草稿")).to_have_value("模型返回的选文答复")
+    prompt = Writer.requests[-1]["messages"][-1]["content"]
+    assert f'"页码":{n}' in prompt and "边界条件" in prompt
+    assert "这条选文批注" not in prompt and "独立用例的笔记" not in prompt
+    button("保存释义").click()
+    expect(page.locator(".ppt-note")).to_contain_text("模型返回的选文答复")
+    print("Local .lens: retained connection, page explanations, privacy and annotations OK")
 
 
 def check_reader(browser, base, work, library):
@@ -237,6 +249,23 @@ def check_reader(browser, base, work, library):
         flag.click()
         page.get_by_role("menuitemradio", name="待复习").click()
         note.fill("这条笔记写在浏览器")
+        note.blur()
+        article = page.url
+        step = int(article.rsplit("~", 1)[1]) if "~" in article else 1
+        button("PPT 模式").click()
+        n = unit["steps"][step - 1]["page"]
+        expect(page).to_have_url(re.compile(f"/ppt/{n}$"))
+        loaded(".image-inner img")
+        loc(".ppt-reading").first.locator("summary").click()
+        expect(loc(".ppt-reading").first).to_contain_text(unit["steps"][step - 1]["why"])
+        button("评论").click()
+        loc(".ppt-ink").click()
+        page.get_by_label("个人评论").fill("原页上的批注")
+        button("保存评论").click()
+        expect(loc(".ppt-pin")).to_have_count(1)
+        button("精讲").click()
+        expect(page).to_have_url(article)
+        expect(note).to_have_value("这条笔记写在浏览器")
         loc(".lens-index-btn").click()
         with page.expect_download() as dl:
             loc(".lens-catalog-body .link-quiet").first.click()
@@ -259,6 +288,7 @@ def check_reader(browser, base, work, library):
                     if name not in ("manifest.json", "study.json"):
                         assert new.read(name) == old.read(name)
                 assert ("这条笔记写在浏览器" in new.read("study.json").decode()) == include
+                assert ("原页上的批注" in new.read("study.json").decode()) == include
                 records = json.loads(new.read("study.json"))
                 assert any(k.startswith("outline-mark:") and v == "review" for k, v in records.items()) == include
                 assert json.loads(new.read("manifest.json"))["personal"] == include
@@ -280,6 +310,9 @@ def check_reader(browser, base, work, library):
         loc(".parallel-reader").wait_for()
         button("收藏与笔记").click()
         expect(loc(".explore")).to_contain_text("这条笔记写在浏览器")
+        button("PPT 批注 1").click()
+        loc(".clip").filter(has_text="原页上的批注").locator("button").click()
+        expect(loc(".ppt-note")).to_contain_text("原页上的批注")
         page.goto(base + "?lens")
         saved.locator(".lens-item .icon-btn").click()
         button("确认移除").click()

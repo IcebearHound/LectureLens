@@ -1,3 +1,5 @@
+import { PptSurface } from './Ppt'
+import { inkKey } from './slideInk'
 import { Inline } from './Prose'
 import { outlineTitle } from './outlineTitles'
 import { PageImage, SourceLink } from './lens/Media'
@@ -48,6 +50,7 @@ import {
   imgUrl,
   pad,
   placeKey,
+  pptPlace,
   useRoom,
   kindNames,
   resume,
@@ -111,11 +114,29 @@ function Sidebar() {
     0,
   )
   const [expanded, setExpanded] = useState(deck.id)
-  const [thumbs, setThumbs] = useState(false)
+  const [thumbs, setThumbs] = useState(!!place.ppt)
+  const [onlyMarked, filter] = useState(false)
+  useEffect(() => {
+    setThumbs(!!place.ppt)
+    filter(false)
+  }, [place.ppt])
+  const annotated = (n: number) => {
+    const key = deck.id + ':page:' + n
+    return !!(
+      state[inkKey(deck.id, n)] ||
+      state['selection:' + key] ||
+      state['note:' + key] ||
+      state['bookmark:' + key] ||
+      state[outlineMarkKey('slide', deck.id, n)]
+    )
+  }
+  const markedPages = thumbs && place.ppt ? deck.pages.filter((p) => annotated(p.n)) : []
+  const filtered = !!(place.ppt && onlyMarked && markedPages.length)
   const lecture = deck.kind === 'lecture'
   const siblings = book.decks.filter((d) => d.kind === deck.kind)
-  const location =
-    place.mode === 'lesson'
+  const location = place.ppt
+    ? { done: page.n, total: deck.count }
+    : place.mode === 'lesson'
       ? {
           done: siblings.reduce(
             (n, d) =>
@@ -143,7 +164,7 @@ function Sidebar() {
     if (r.y < b.y + 8 || r.bottom > b.bottom - 8) {
       parent.scrollTop += r.top - b.top - parent.clientHeight * 0.3
     }
-  }, [expanded, showLeft, thumbs, deck.id, gid, page.n, place.mode, place.n])
+  }, [expanded, showLeft, thumbs, filtered, deck.id, gid, page.n, place.mode, place.n])
   const choose = (d: Deck) => {
     if (d === deck) {
       setExpanded(expanded === d.id ? '' : d.id)
@@ -153,7 +174,7 @@ function Sidebar() {
         lecture
           ? place.mode === 'lesson' && d.lessons?.length
             ? lessonPlace(d, 1)
-            : { deck: d.id, n: 1, mode: place.mode }
+            : { deck: d.id, n: 1, mode: place.mode, ppt: place.ppt }
           : resume(d, state),
       )
     }
@@ -201,7 +222,17 @@ function Sidebar() {
                 ? '教材目录'
                 : kindNames[deck.kind] + '目录'}
         </span>
-        {!thumbs && lecture && <PathEntry />}
+        {thumbs && place.ppt && (
+          <button
+            className="link-quiet ppt-filter"
+            disabled={!markedPages.length}
+            aria-pressed={filtered}
+            onClick={() => filter(!filtered)}
+          >
+            {filtered ? '全部页' : '已标记 ' + markedPages.length}
+          </button>
+        )}
+        {!thumbs && lecture && !place.ppt && <PathEntry />}
         <button
           className="icon-btn"
           onClick={() => setThumbs(!thumbs)}
@@ -220,15 +251,20 @@ function Sidebar() {
                 <Inline text={deck.title} />
               </span>
             </button>
-            {deck.pages.map((p) => (
-              <button
+            {(filtered ? markedPages : deck.pages).map((p) => (
+              <OutlineRow
+                markKey={outlineMarkKey('slide', deck.id, p.n)}
+                title={'第 ' + p.n + ' 页 · ' + p.title}
                 className="thumb"
                 key={p.n}
                 ref={current === p.n ? active : null}
                 data-active={current === p.n}
-                onClick={() => go({ deck: deck.id, n: p.n, mode: 'page' })}
+                onClick={() => go({ deck: deck.id, n: p.n, mode: 'page', ppt: place.ppt })}
               >
-                <span>{pad(p.n)}</span>
+                <span>
+                  {pad(p.n)}
+                  {annotated(p.n) && <i className="ppt-dot" title="有标记" />}
+                </span>
                 <div>
                   <PageImage
                     loading="lazy"
@@ -240,7 +276,7 @@ function Sidebar() {
                     <Inline text={p.title} />
                   </small>
                 </div>
-              </button>
+              </OutlineRow>
             ))}
           </>
         ) : (
@@ -341,6 +377,7 @@ function Sidebar() {
                               go({
                                 deck: d.id,
                                 mode: place.mode,
+                                ppt: place.ppt,
                                 n: place.mode === 'guide' ? indices[0] : start.start,
                               })
                             }}
@@ -366,7 +403,7 @@ function Sidebar() {
           <span>
             {printed > 0
               ? '书内第 ' + printed + ' 页'
-              : !lecture
+              : !lecture || place.ppt
                 ? '当前页'
                 : place.mode === 'lesson'
                   ? '拓展精讲进度'
@@ -548,14 +585,15 @@ function TrailBar() {
   )
 }
 
-function Original({ fitWidth = false }: { fitWidth?: boolean }) {
+function Original({ fitWidth = false, layer }: { fitWidth?: boolean; layer?: ReactNode }) {
+  const ppt = layer !== undefined
   const { course, page, deck, term, selectTerm } = useRoom()
   const { data } = useAtlas()
   const d = data?.decks.find((d) => d.id === deck.id)
   const p = d?.pages[page.n - 1]
   const [original, showOriginal] = useState(!!reader?.online)
   const preview = p && previewStep(p)
-  const step = (!original && preview) || 0
+  const step = (!ppt && !original && preview) || 0
   const [zoom, change] = useState(1)
   const [bad, set] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -574,7 +612,7 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
   }
   return (
     <>
-      {d && p && (p.metrics.steps > 0 || !!p.examplePage) && (
+      {!ppt && d && p && (p.metrics.steps > 0 || !!p.examplePage) && (
         <div className="stage-ribbon">
           <StepButton d={d} p={p} />
           {preview ? (
@@ -653,6 +691,7 @@ function Original({ fitWidth = false }: { fitWidth?: boolean }) {
             {!bad && ready === path && (
               <SlideHits did={deck.id} page={page} step={step} current={term?.name} choose={selectTerm} />
             )}
+            {!bad && ready === path && layer}
           </div>
         </div>
       </div>
@@ -1111,14 +1150,9 @@ export function StudyView() {
     remember((prev) => ({ ...prev, [deck.id]: value }))
   }
   const center = useRef<HTMLElement>(null)
-  const local = placeKey(place) + (place.summary || '')
-  const selection = useSelectionTools({
-    location: placeKey(place),
-    content: center,
-    state,
-    save,
-    notice,
-    definition: (quote) => terms.get(quote)?.meaning,
+  const local = placeKey(place) + (place.summary || '') + (place.ppt ? ':ppt' : '')
+  const assist = {
+    definition: (quote: string) => terms.get(quote)?.meaning,
     unavailable:
       reader && hosted
         ? '询问 AI 需要本机服务。也可以直接引用课内释义或手动填写。'
@@ -1129,7 +1163,7 @@ export function StudyView() {
       : config.enabled
         ? {
             label: modelLabel(config),
-            request: async (question) => {
+            request: async (question: string) => {
               const answer = await api<Answer>('course/' + course.id + '/ask', {
                 deck: deck.id,
                 page: page.n,
@@ -1143,6 +1177,14 @@ export function StudyView() {
             },
           }
         : undefined,
+  }
+  const selection = useSelectionTools({
+    location: placeKey(place),
+    content: center,
+    state,
+    save,
+    notice,
+    ...assist,
   })
   const title = useMemo(() => chapter(deck), [deck])
   useEffect(() => {
@@ -1164,9 +1206,20 @@ export function StudyView() {
       {deck.translation ? '双语' : '翻译'}
     </button>
   ) : null
+  // Multiple lessons (or steps) may cite the same page. Return to the one
+  // the learner left before falling back to the nearest matching lesson.
+  const fromLesson = useRef<typeof place>(undefined)
   const enterLesson = () => {
     if (article) return place.summary ? go({ ...place, summary: undefined }) : undefined
     if (!deck.lessons?.length) return open('studio')
+    const from = fromLesson.current
+    if (
+      place.ppt &&
+      from &&
+      from.deck === deck.id &&
+      deck.lessons.find((a) => a.id === from.article)?.steps[(from.step || 1) - 1]?.page === page.n
+    )
+      return go(from)
     go(lessonPlace(deck, currentLesson(deck, page.n), place.mode === 'page' ? page.n : undefined))
   }
   const switchMode = (mode: 'guide' | 'page') =>
@@ -1217,12 +1270,14 @@ export function StudyView() {
               {selection.button}
               {lecture ? (
                 <div className="segmented study-modes" aria-label="阅读模式">
-                  {!deck.code && (!reader || !!deck.lessons?.length) && (
-                    <button aria-pressed={!!article} onClick={enterLesson}>
-                      <Sparkles size={15} />
-                      {deck.lessons?.length ? '精讲' : 'AI 精讲'}
-                    </button>
-                  )}
+                  {!deck.code &&
+                    (!reader || !!deck.lessons?.length) &&
+                    (!deck.pptFirst || !!deck.lessons?.length) && (
+                      <button aria-pressed={!!article} onClick={enterLesson}>
+                        <Sparkles size={15} />
+                        {deck.lessons?.length ? '精讲' : 'AI 精讲'}
+                      </button>
+                    )}
                   <button
                     aria-pressed={place.mode === 'guide'}
                     onClick={() => {
@@ -1238,14 +1293,27 @@ export function StudyView() {
                     </button>
                   )}
                   <button
-                    aria-pressed={place.mode === 'page'}
+                    aria-pressed={!!place.ppt}
                     onClick={() => {
-                      if (place.mode !== 'page' || place.summary) switchMode('page')
+                      if (place.ppt) return
+                      fromLesson.current = article ? { ...place, summary: undefined } : undefined
+                      go(pptPlace(deck.id, page.n))
                     }}
+                    title="按原页顺序观看，逐页标记或写评论"
                   >
                     <Presentation size={15} />
-                    原课件
+                    PPT 模式
                   </button>
+                  {!place.ppt && (
+                    <button
+                      aria-pressed={place.mode === 'page'}
+                      onClick={() => {
+                        if (place.mode !== 'page' || place.summary) switchMode('page')
+                      }}
+                    >
+                      原课件
+                    </button>
+                  )}
                   {translator}
                 </div>
               ) : (
@@ -1294,8 +1362,10 @@ export function StudyView() {
               )}
             </div>
           </div>
-          {!immersive && lecture && <RecapBar go={go} place={place} />}
-          {place.summary ? (
+          {!place.ppt && !immersive && lecture && <RecapBar go={go} place={place} />}
+          {place.ppt ? (
+            <PptSurface assist={assist}>{(layer) => <Original layer={layer} />}</PptSurface>
+          ) : place.summary ? (
             <div className="slide-card">
               <Recap source={deck} place={place} go={go} />
             </div>
@@ -1352,7 +1422,7 @@ export function StudyView() {
               </button>
             </div>
           )}
-          {!place.summary && (
+          {!place.ppt && !place.summary && (
             <>
               {!immersive && !guided && <PageTasks />}
               {!immersive && lecture && !article && !parallel && <NearbyLessons />}

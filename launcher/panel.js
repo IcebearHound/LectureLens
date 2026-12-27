@@ -6,7 +6,8 @@ const progress = document.querySelector('progress')
 const providers = [...document.querySelectorAll('input[name=provider]')]
 const headers = { 'X-LectureLens': '1', 'Content-Type': 'application/json' }
 function entry() {
-  if (location.pathname === '/new') return '?new'
+  if (location.pathname === '/new')
+    return new URLSearchParams(location.search).get('new') === 'ppt' ? '?new=ppt' : '?new'
   if (location.pathname !== '/open') return
   const query = new URLSearchParams(location.search)
   if (query.has('backend')) return '?backend'
@@ -84,7 +85,8 @@ function finish(skip) {
     query.set('translation', ai ? 'ai' : id('engine').value)
     if (!ai && id('models').checked) query.set('models', 'show')
   }
-  redirect = query.toString() ? '?new&' + query : '?new'
+  const start = preferred === '?new=ppt' ? preferred : '?new'
+  redirect = query.toString() ? start + '&' + query : start
   if (current.operation || !current.installed) show('pending')
   else enter(redirect)
 }

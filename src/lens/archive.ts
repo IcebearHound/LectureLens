@@ -506,7 +506,7 @@ async function openArchive(file: Blob, online?: Online) {
         study[id] = [...saved, ...original.filter((v) => !existing.has(JSON.stringify(v)))]
       }
     }
-    if (compiler && (!study.last || (online && !location.hash))) {
+    if (compiler && (!study.last || (online && !location.hash && !study.last.ppt))) {
       if (study.last?.mode === 'lesson') study.lastDeep = study.last
       const [code, n] = String(previous.position || '').split('/')
       const start = book.decks.find((d) => d.code && d.code === code && d.guides[Number(n) - 1])
@@ -515,7 +515,7 @@ async function openArchive(file: Blob, online?: Online) {
         : study.last?.mode === 'guide'
           ? study.last
           : { deck: 'compiler-01', mode: 'guide', n: 1 }
-    } else if (!study.last) {
+    } else if (!study.last && !book.decks.find((d) => d.kind === 'lecture')?.pptFirst) {
       const start = book.decks.find((d) => d.lessons?.length)
       if (start) study.last = lessonPlace(start, 1)
     }

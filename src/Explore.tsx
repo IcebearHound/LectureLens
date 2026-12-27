@@ -19,6 +19,7 @@ import {
   Layers3,
   LibraryBig,
   NotebookPen,
+  Pencil,
   Plus,
   RotateCcw,
   Search,
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react'
 import { Blank, Modal, SourceLink, StarTerm, NoteEditor } from './common'
 import { TermInfo } from './Details'
+import { inkKey, inkLabels, slideInk } from './slideInk'
 import { exportAnnotations } from './selectionRecords'
 import { termMatch } from './termTokens'
 import { BatchEditor, eligible } from './BatchEditor'
@@ -51,6 +53,7 @@ import {
   norm,
   literal,
   placeKey,
+  pptPlace,
   lessonPlace,
   refLabel,
   reviewTime,
@@ -1197,6 +1200,21 @@ export function NotesView() {
   }
   entries.sort((a, b) => b.stamp - a.stamp)
   const words = book.terms.filter((t) => state['star:' + t.name])
+  const slides = book.decks.flatMap((d) =>
+    d.pages.flatMap((p) => {
+      const key = inkKey(d.id, p.n)
+      if (!state[key]) return []
+      const marks = slideInk(state[key])
+      if (!marks.length) return []
+      const title = d.title + ' · 第 ' + p.n + ' 页'
+      const body = marks
+        .flatMap((m) =>
+          'body' in m ? [inkLabels[m.kind] + (m.quote ? '「' + m.quote + '」' : '') + '：' + m.body] : [],
+        )
+        .join('\n\n')
+      return [{ key, title, pageTitle: p.title, body, count: marks.length, place: pptPlace(d.id, p.n) }]
+    }),
+  )
   const annotations = exportAnnotations(state, (key) => {
     const place = asPlace(key)
     const deck = book.decks.find((d) => d.id === place.deck)
@@ -1207,6 +1225,7 @@ export function NotesView() {
     return title ? deck?.title + ' · ' + title : undefined
   })
   const text = norm(query)
+  const marked = slides.filter((s) => norm(s.title + s.pageTitle + s.body).includes(text))
   const matches = entries.filter(
     (n) => (tab === 1 ? n.starred : n.body) && norm(n.title + n.body + n.deck.title).includes(text),
   )
@@ -1224,6 +1243,7 @@ export function NotesView() {
         '\n\n' +
         n.body,
     )
+    const commentary = slides.filter((s) => s.body).map((s) => '### ' + s.title + '\n\n' + s.body)
     const saved = words.map((t) => '### ' + t.name + '\n\n' + t.meaning + '\n\n' + t.example)
     download(
       course.name + '-学习笔记.md',
@@ -1231,18 +1251,19 @@ export function NotesView() {
         '# ' + course.name,
         ...articles,
         ...saved,
+        ...(commentary.length ? ['## PPT 批注', ...commentary] : []),
         ...(annotations.length ? ['## 选文批注', ...annotations] : []),
       ].join('\n\n'),
     )
   }
-  const labels = ['笔记', '收藏页面', '收藏术语']
+  const labels = ['笔记', '收藏页面', '收藏术语', 'PPT 批注']
   return (
     <main className="explore">
       <div className="view-wrap notes-view">
         <PageTitle title="收藏与笔记">
           <button
             className="outline-btn"
-            disabled={!entries.length && !words.length && !annotations.length}
+            disabled={!entries.length && !words.length && !annotations.length && !slides.some((s) => s.body)}
             onClick={exportNotes}
           >
             <Download size={16} />
@@ -1259,6 +1280,7 @@ export function NotesView() {
                     entries.filter((n) => n.body).length,
                     entries.filter((n) => n.starred).length,
                     words.length,
+                    slides.length,
                   ][i]
                 }
               </button>
@@ -1266,62 +1288,86 @@ export function NotesView() {
           </div>
           <FilterBox query={query} change={change} placeholder="在收藏与笔记中搜索" />
         </div>
-        {tab === 2
-          ? words
-              .filter((t) => termMatch(t, text))
-              .map((t) => (
-                <article className="clip" key={t.name}>
-                  <StarTerm name={t.name} />
-                  <button onClick={() => navigate('terms', t.name)}>
-                    <h3>
-                      <Inline text={t.name} />
-                    </h3>
-                    <p>
-                      <Prose text={t.meaning} terms={false} />
-                    </p>
-                  </button>
-                  <ChevronRight size={18} />
-                </article>
-              ))
-          : matches.map((n) => (
-              <article key={n.key} className="clip">
-                <button
-                  className="icon-btn"
-                  title={n.starred ? '取消收藏' : '收藏页面'}
-                  aria-label={n.starred ? '取消收藏' : '收藏页面'}
-                  onClick={() => {
-                    save({ ['bookmark:' + n.key]: n.starred ? null : Date.now() })
-                    notice(n.starred ? '已取消收藏' : '已收藏页面')
-                  }}
-                >
-                  <Bookmark
-                    size={18}
-                    className={n.starred ? 'starred' : ''}
-                    fill={n.starred ? 'currentColor' : 'none'}
-                  />
-                </button>
-                <button onClick={() => go(n.place)}>
+        {tab === 3
+          ? marked.map((s) => (
+              <article className="clip" key={s.key}>
+                <Pencil size={17} />
+                <button onClick={() => go(s.place)}>
                   <h3>
-                    <Inline text={n.title} />
+                    <Inline text={s.pageTitle} />
                   </h3>
                   <small>
-                    {n.deck.title} ·{' '}
-                    {{ guide: '精讲', lesson: '拓展精讲', page: '原页', parallel: '双语' }[n.place.mode]}{' '}
-                    {n.place.n}　{localDay(n.stamp)}
+                    {s.title} · {s.count} 处批注
                   </small>
-                  {n.body && (
+                  {s.body && (
                     <p>
-                      <Prose text={n.body} terms={false} />
+                      <Prose text={s.body} terms={false} />
                     </p>
                   )}
                 </button>
-                <button className="link-quiet" onClick={() => setEdit(n)}>
-                  <NotebookPen size={15} />
-                  {n.body ? '编辑' : '写笔记'}
-                </button>
+                <ChevronRight size={18} />
               </article>
-            ))}
-        {!(tab === 2 ? words.filter((t) => termMatch(t, text)).length : matches.length) && (
+            ))
+          : tab === 2
+            ? words
+                .filter((t) => termMatch(t, text))
+                .map((t) => (
+                  <article className="clip" key={t.name}>
+                    <StarTerm name={t.name} />
+                    <button onClick={() => navigate('terms', t.name)}>
+                      <h3>
+                        <Inline text={t.name} />
+                      </h3>
+                      <p>
+                        <Prose text={t.meaning} terms={false} />
+                      </p>
+                    </button>
+                    <ChevronRight size={18} />
+                  </article>
+                ))
+            : matches.map((n) => (
+                <article key={n.key} className="clip">
+                  <button
+                    className="icon-btn"
+                    title={n.starred ? '取消收藏' : '收藏页面'}
+                    aria-label={n.starred ? '取消收藏' : '收藏页面'}
+                    onClick={() => {
+                      save({ ['bookmark:' + n.key]: n.starred ? null : Date.now() })
+                      notice(n.starred ? '已取消收藏' : '已收藏页面')
+                    }}
+                  >
+                    <Bookmark
+                      size={18}
+                      className={n.starred ? 'starred' : ''}
+                      fill={n.starred ? 'currentColor' : 'none'}
+                    />
+                  </button>
+                  <button onClick={() => go(n.place)}>
+                    <h3>
+                      <Inline text={n.title} />
+                    </h3>
+                    <small>
+                      {n.deck.title} ·{' '}
+                      {{ guide: '精讲', lesson: '拓展精讲', page: '原页', parallel: '双语' }[n.place.mode]}{' '}
+                      {n.place.n}　{localDay(n.stamp)}
+                    </small>
+                    {n.body && (
+                      <p>
+                        <Prose text={n.body} terms={false} />
+                      </p>
+                    )}
+                  </button>
+                  <button className="link-quiet" onClick={() => setEdit(n)}>
+                    <NotebookPen size={15} />
+                    {n.body ? '编辑' : '写笔记'}
+                  </button>
+                </article>
+              ))}
+        {!(tab === 3
+          ? marked.length
+          : tab === 2
+            ? words.filter((t) => termMatch(t, text)).length
+            : matches.length) && (
           <Blank
             icon={tab === 2 ? <Star /> : tab === 1 ? <Bookmark /> : <NotebookPen />}
             title={query ? '没有匹配的内容' : '暂无' + labels[tab]}
@@ -1332,6 +1378,7 @@ export function NotesView() {
                     '在课件旁的笔记页记录想法，或把助教的回答存为笔记。',
                     '在放映区点书签，就能随时回到那一页。',
                     '在术语旁点星标，把易混淆的词留到这里。',
+                    '在 PPT 模式里画重点、写评论或添加释义，随时回到标过的原页。',
                   ][tab]
             }
           >

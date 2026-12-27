@@ -125,6 +125,10 @@ def init(path: Path | None = None):
           course TEXT REFERENCES courses(id) ON DELETE CASCADE, view TEXT NOT NULL, stamp TEXT NOT NULL,
           payload TEXT NOT NULL, PRIMARY KEY(course,view));
         """)
+        # Reading preference belongs to the material, not the transient import job
+        # or personal study records. Older courses keep their original entry point.
+        if "ppt_first" not in {r["name"] for r in db.execute("PRAGMA table_info(materials)")}:
+            db.execute("ALTER TABLE materials ADD COLUMN ppt_first INTEGER NOT NULL DEFAULT 0")
         db.execute("INSERT OR IGNORE INTO groups VALUES ('default','我的课程')")
         if first_paths:
             learning.freeze_existing(db)
@@ -311,7 +315,7 @@ def rebuild(course, db=None, *, change: Literal["full", "materials", "terms"] = 
     old_decks = {d["id"]: d for d in prior.get("decks", ())}
     decks, archived = [], []
     for row in db.execute(
-        """SELECT d.*, m.detected, m.choice, m.reason, m.toc FROM decks d
+        """SELECT d.*, m.detected, m.choice, m.reason, m.toc, m.ppt_first FROM decks d
               LEFT JOIN materials m ON d.id=m.id WHERE course=? ORDER BY position, d.rowid""",
         (course,),
     ):
@@ -324,6 +328,8 @@ def rebuild(course, db=None, *, change: Literal["full", "materials", "terms"] = 
             basis=row["reason"] or ("课程章节" if row["code"] else "原有课件"),
             sourceCode=Path(row["filename"]).suffix.lower() in SOURCE | {".zip"},
         )
+        if row["ppt_first"] and deck["kind"] == "lecture":
+            deck["pptFirst"] = True
         if row["archived"]:
             archived.append(deck)
             continue

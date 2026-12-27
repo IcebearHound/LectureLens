@@ -368,8 +368,14 @@ export default function Desk({ local = false }: { local?: boolean }) {
           <aside>
             <h2>怎么制作课程包？</h2>
             <ol>
-              <li>在电脑上启动本机版，导入课件、教材、作业或实验。</li>
-              <li>在「精讲工坊」生成讲解或译文，也可以直接使用已有内容。</li>
+              <li>
+                在本机版
+                <a className="link-btn" href="?new=ppt">
+                  导入 PPT 原稿
+                </a>
+                ，保留版式，逐页查词、批注。
+              </li>
+              <li>需要时，再到「精讲工坊」制作讲解或译文。</li>
               <li>点「课程包」导出 .lens，再到这里打开。</li>
             </ol>
             <a className="outline-btn" href="?new">

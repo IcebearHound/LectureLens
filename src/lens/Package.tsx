@@ -14,10 +14,11 @@ import {
   LibraryBig,
   LoaderCircle,
   Search,
+  Presentation,
   ShieldCheck,
 } from 'lucide-react'
 import { Modal, Spinner } from '../common'
-import { api, errorText, kindNames, lessonPlace, useRoom, type Book, type Course } from '../model'
+import { api, errorText, kindNames, lessonPlace, pptPlace, useRoom, type Book, type Course } from '../model'
 import { downloadBlob, fileSize, reader, type Summary } from './portable'
 import { SourceLink } from './Media'
 import { tab } from '../preferences'
@@ -144,7 +145,8 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
                 <label className="lens-personal">
                   <input type="checkbox" checked={personal} onChange={() => toggle(!personal)} />
                   <span>
-                    附带个人笔记和学习记录<small>包括收藏、答题与阅读进度。分享给别人时建议不勾选。</small>
+                    附带个人笔记和学习记录
+                    <small>包括 PPT 批注、收藏、答题与阅读进度。分享给别人时建议不勾选。</small>
                   </span>
                 </label>
                 <div className="lens-privacy">
@@ -264,7 +266,7 @@ function SaveCopy({ close }: { close: () => void }) {
             <small>
               {personal
                 ? '包括刚写的笔记、收藏、答题和阅读进度，适合在别的设备上继续学。'
-                : '新文件将去掉个人记录，包括原课程包带来的笔记。'}
+                : '新文件将去掉个人记录，包括原课程包带来的笔记和 PPT 批注。'}
             </small>
           </span>
         </label>
@@ -349,6 +351,11 @@ export function Contents({ close }: { close: () => void }) {
               {kindNames[d.kind]} · {d.count} 页 · {d.filename}
             </p>
             <div className="lens-buttons">
+              {d.kind === 'lecture' && (
+                <button className="outline-btn" onClick={() => go(pptPlace(d.id, 1))}>
+                  <Presentation size={15} /> PPT 模式
+                </button>
+              )}
               <button className="outline-btn" onClick={() => go({ deck: d.id, mode: 'page', n: 1 })}>
                 <BookOpen size={15} />
                 查看原稿

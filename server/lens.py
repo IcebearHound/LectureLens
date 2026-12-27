@@ -21,7 +21,7 @@ from .kinds import SUPPORTED
 VERSION = 1
 PERSONAL = re.compile(
     r"(?:last|lastLecture|trail)$|"
-    r"(?:read|note|time:note|star|bookmark|quiz|done|wrong|due|task|practice|offset|step|outline-mark|selection):"
+    r"(?:read|note|time:note|star|bookmark|quiz|done|wrong|due|task|practice|offset|step|outline-mark|selection|ink):"
 )
 CHANGED = "课程在打包期间已更新，请重新导出。"
 

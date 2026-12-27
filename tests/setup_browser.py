@@ -32,6 +32,8 @@ def verify(build, output=None):
                     state.update(operation="install", home="D:/LectureLens", percent=24, label="下载基础组件", error="")
                 if path in ("/control", "/state"):
                     return route.fulfill(json=state)
+                if path == "/new":
+                    return route.fulfill(path=ROOT / "launcher/panel.html")
                 if path == "/mark.svg":
                     return route.fulfill(path=ROOT / "public/mark.svg")
                 return route.fulfill(path=ROOT / "launcher" / (path[1:] or "panel.html"))
@@ -149,6 +151,8 @@ def verify(build, output=None):
         page.get_by_text("设为默认并继续").click()
         expect(page.get_by_role("dialog", name="导入资料")).to_be_visible()
         assert page.evaluate("localStorage.getItem('ll:translation')") == "ai"
+        page.goto(PANEL + "/new?new=ppt")
+        expect(page.get_by_role("button", name="PPT 原稿模式")).to_have_attribute("aria-pressed", "true")
         assert not errors, errors
         browser.close()
 

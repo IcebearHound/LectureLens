@@ -25,6 +25,11 @@ export async function askLens(
   const glossary = matches.map((t) => t.name + '：' + t.meaning).join('\n')
   const lesson = [
     glossary,
+    ...(place.ppt
+      ? (deck.lessons || []).flatMap((a) =>
+          a.steps.filter((s) => s.page === page.n).map((s) => [s.title, s.body, s.why].join('\n')),
+        )
+      : []),
     guided && guide.title,
     step && [step.title, step.body, step.why].join('\n'),
     guided && guide.summary,

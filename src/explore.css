@@ -863,6 +863,9 @@
 .notebook-tools {
   margin-bottom: 22px;
 }
+.notebook-tools .segmented {
+  flex-wrap: wrap;
+}
 .notebook-tools .filter {
   background: white;
   max-width: 260px;

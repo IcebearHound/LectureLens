@@ -2,7 +2,9 @@ import { DownloadLink } from '../src/lens/Download'
 import { useContext } from 'react'
 import { RoomContext } from '../src/model'
 import { SourceLink } from '../src/lens/Media'
-import { Download, ExternalLink } from 'lucide-react'
+import { visit } from './visit'
+import { pptPlace } from '../src/model'
+import { Download, ExternalLink, Presentation } from 'lucide-react'
 import { hosted } from '../src/service'
 import type { Item } from './catalog'
 import originals from './compiler-originals.json'
@@ -17,9 +19,21 @@ export function OriginalLinks({ current: { chapter, guide } }: { current: Item }
   const isPpt = original.file.endsWith('.pptx')
   const pdf = sourceBase + encodeURIComponent(original.file.replace(/\.pptx$/, '.pdf'))
   const range = guide.start === guide.end ? guide.start : `${guide.start}–${guide.end}`
+  const slides = (
+    <button
+      className="link-btn"
+      onClick={() =>
+        visit(room, { stage: 'study', place: pptPlace('compiler-' + chapter.code, guide.anchor) })
+      }
+    >
+      <Presentation size={15} />
+      PPT 模式
+    </button>
+  )
   if (room)
     return (
       <nav className="web-originals" aria-label="本讲原课件">
+        {slides}
         <button
           className="link-quiet"
           onClick={() => room.go({ deck: room.deck.id, mode: 'page', n: guide.anchor })}
@@ -36,6 +50,7 @@ export function OriginalLinks({ current: { chapter, guide } }: { current: Item }
 
   return (
     <nav className="web-originals" aria-label="本讲原课件">
+      {slides}
       <a className="link-quiet" href={`${pdf}#page=${guide.anchor}`} target="_blank" rel="noopener">
         <ExternalLink size={15} aria-hidden="true" />
         原稿对照 <span>第 {range} 页</span>

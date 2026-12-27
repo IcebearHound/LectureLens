@@ -310,6 +310,7 @@ class PortableCourses(TestCase):
             self.cid,
             {
                 note: "personal-note",
+                "ink:" + self.did + ":3": [{"id": "sample", "kind": "pen", "color": 1, "points": [10, 12]}],
                 "bookmark:" + self.did + ":page:3": 1,
                 "ll:model": "private-model",
                 "pageMarks": {self.did: {"4": {"kind": "lab", "title": "已核定练习"}}},
@@ -349,6 +350,7 @@ class PortableCourses(TestCase):
                 records = json.loads(z.read("study.json"))
                 self.assertIn(self.did, records["pageMarks"])
                 self.assertEqual(personal, note in records)
+                self.assertEqual(personal, ("ink:" + self.did + ":3") in records)
                 for name in ("document.pdf", "raw.json.gz"):
                     self.assertEqual(z.read(prefix + name), (folder / name).read_bytes())
                 self.assertEqual([n for n in z.namelist() if n.endswith(".pdf")], [prefix + "document.pdf"])
@@ -1145,6 +1147,30 @@ class CoursePack(TestCase):
 
 
 class Library(TestCase):
+    def test_ppt_first_survives_reindex_and_clean_export(self):
+        from server import lens
+
+        c = course()
+        data = teaching_pdf()
+        with self.assertRaisesRegex(ValueError, "PPT"):
+            importer.ingest(c, "test.txt", BytesIO(b"text"), ppt_first=True)
+        did = importer.ingest(c, "作业.pdf", BytesIO(data), ppt_first=True)
+        importer.process(job(did))
+        importer.publish_ready()
+        self.assertEqual("done", job(did)["status"])
+        api.manage("clear-jobs", {})
+        store.rebuild(c)
+        dest = DB.parent / (c + ".lens")
+        lens.write_course(c, dest)
+        with ZipFile(dest) as z:
+            deck = json.loads(z.read("book.json"))["decks"][0]
+            self.assertTrue(deck["pptFirst"])
+            self.assertEqual("lecture", deck["kind"])
+            self.assertFalse(deck.get("lessons"))
+            self.assertEqual([1, 2, 3, 4, 5, 6], [p["n"] for p in deck["pages"]])
+            self.assertEqual(data, z.read("docs/" + did + "/document.pdf"))
+
+
     def test_background_progress_across_courses_and_cleanup(self):
         a, b = course(), course()
         data = teaching_pdf()

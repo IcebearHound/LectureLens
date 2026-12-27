@@ -321,6 +321,9 @@ def receive_file(cid, form):
     parts = form.getlist("part")
     choice, folder = form.get("category", ""), form.get("folder", "")
     batch = form.get("batch", "")
+    ppt_first = form.get("reading") == "ppt"
+    if ppt_first and parts:
+        raise ValueError("PPT 原稿模式不接受项目文件。")
     if parts and not file and all(getattr(p, "filename", None) for p in parts):
         name = text_value(form, "project")
         if not name.lower().endswith(".zip"):
@@ -329,7 +332,7 @@ def receive_file(cid, form):
             return ingest(cid, name, z, choice, folder, batch)
     if not getattr(file, "filename", None) or parts:
         raise ValueError("请先选择一份资料。")
-    return ingest(cid, file.filename, file.file, choice, folder, batch)
+    return ingest(cid, file.filename, file.file, choice, folder, batch, ppt_first=ppt_first)
 
 
 async def upload(req: Request):

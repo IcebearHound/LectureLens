@@ -23,6 +23,7 @@ import {
   LockKeyhole,
   Pencil,
   Plus,
+  Presentation,
   Sparkles,
   TriangleAlert,
   UploadCloud,
@@ -32,6 +33,7 @@ import {
   api,
   errorText,
   isBusy,
+  pptPlace,
   kindNames,
   kinds,
   norm,
@@ -417,8 +419,14 @@ export function ImportDialog({
   switchCourse,
   queueStudio,
   preset = '',
-}: GlobalProps & { preset?: Category; queueStudio: (ids: string[], what: Topic) => void }) {
+  initialPpt = false,
+}: GlobalProps & {
+  preset?: Category
+  initialPpt?: boolean
+  queueStudio: (ids: string[], what: Topic) => void
+}) {
   const booksOnly = preset === 'textbook'
+  const [ppt, setPpt] = useState(initialPpt)
   const [enrich, setEnrich] = useState(false)
   const [target, choose] = useState(course?.id || '')
   const [name, setName] = useState('')
@@ -431,7 +439,7 @@ export function ImportDialog({
   const [skipped, skip] = useState(0)
   useEffect(() => {
     let stale = false
-    if (files.length)
+    if (files.length && !ppt)
       void api<Suggestion[]>('classify', { files: files.map((f) => ({ name: f.name, folder: folderOf(f) })) })
         .then((k) => {
           if (!stale) setGuesses(new Map(files.map((f, i) => [f, k[i]])))
@@ -439,7 +447,7 @@ export function ImportDialog({
         .catch(() => {
           if (!stale) setGuesses(new Map())
         })
-    else {
+    else if (!files.length) {
       setGuesses(new Map())
       assignKind(new Map())
       skip(0)
@@ -447,7 +455,7 @@ export function ImportDialog({
     return () => {
       stale = true
     }
-  }, [files])
+  }, [files, ppt])
   const [mode, changeMode] = useState<FolderMode>('single')
   const [destinations, assigned] = useState<{ id: string; label: string }[]>([])
   const [choices, redirect] = useState<Record<string, string>>({})
@@ -478,9 +486,13 @@ export function ImportDialog({
     folder.current?.setAttribute('webkitdirectory', '')
     return () => scan.current?.abort()
   }, [])
+  const isSlide = (file: File) => /\.(pptx?|pdf)$/i.test(file.name)
+  const incompatible = ppt && files.some((f) => !isSlide(f))
   const add = (input: FileList | File[] | null, discarded = 0, failures: string[] = []) => {
     if (!input || busy) return
-    const { files: eligible, skipped } = prepareFiles(Array.from(input), booksOnly)
+    const prepared = prepareFiles(Array.from(input), booksOnly)
+    const eligible = ppt ? prepared.files.filter(isSlide) : prepared.files
+    const skipped = prepared.skipped + prepared.files.length - eligible.length
     const warning = failures.length
       ? '有 ' +
         failures.length +
@@ -492,13 +504,17 @@ export function ImportDialog({
     if (!eligible.length) {
       error(
         warning ||
-          (booksOnly
-            ? '没有找到教材文件。请选择 PDF、EPUB、Word 或文本文件。'
-            : '未找到可导入的资料。可以点「选择文件夹」重试，实验源码请放在 lab1、实验一等项目目录中。'),
+          (ppt
+            ? '请选择 PPT、PPTX 或 PDF 课件。'
+            : booksOnly
+              ? '没有找到教材文件。请选择 PDF、EPUB、Word 或文本文件。'
+              : '未找到可导入的资料。可以点「选择文件夹」重试，实验源码请放在 lab1、实验一等项目目录中。'),
       )
       return
     }
     if (!target && !files.length) {
+      if (ppt && eligible.length === 1 && !folderOf(eligible[0]))
+        setName((old) => old || eligible[0].name.replace(/\.[^.]+$/, '').slice(0, 80))
       const roots = new Set(eligible.map((f) => folderOf(f).split('/')[0]))
       const root = eligible[0].webkitRelativePath?.split('/')[0]
       if (roots.size === 1 && root && folderOf(eligible[0])) setName((old) => old || root)
@@ -531,7 +547,7 @@ export function ImportDialog({
   }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!plan.count || busy || scan.current || plan.blocked) return
+    if (!plan.count || busy || scan.current || plan.blocked || incompatible) return
     error('')
     wait(true)
     progress(0)
@@ -563,7 +579,8 @@ export function ImportDialog({
         const f = job.file
         const body = new FormData()
         body.append('batch', batch)
-        body.append('category', assignedKinds.get(f) ?? defaultKind)
+        if (ppt) body.append('reading', 'ppt')
+        body.append('category', ppt ? 'lecture' : (assignedKinds.get(f) ?? defaultKind))
         body.append('folder', folderOf(f))
         if (f.project) {
           body.append('project', f.name)
@@ -595,7 +612,7 @@ export function ImportDialog({
       setReceipts(accepted)
       await refresh()
       wait(false)
-      if (enrich && accepted.size) queueStudio([...accepted], booksOnly ? 'translate' : 'lessons')
+      if (!ppt && enrich && accepted.size) queueStudio([...accepted], booksOnly ? 'translate' : 'lessons')
     }
   }
   // A book import should neither show nor clear unrelated course history.
@@ -621,6 +638,13 @@ export function ImportDialog({
     : finished.some((j) => j.kind === 'textbook')
       ? shelf
       : undefined
+  const firstSlide = (cid: string) => {
+    if (!ppt) return
+    const job = records.findLast((j) => receipts.has(j.id) && j.course === cid && j.status === 'done')
+    if (job) return { stage: 'study', place: pptPlace(job.id, 1) } as const
+  }
+  const slide = firstSlide(target)
+  const awaitingSlide = slide && target === course?.id && !book?.decks.some((d) => d.id === slide.place.deck)
   const active = lib.courses.find((c) => c.id === target)
   const fileRow = (f: UploadFile, i: number, loose = false) => (
     <div key={i} className="upload-row">
@@ -640,13 +664,15 @@ export function ImportDialog({
           {f.name}
         </span>
       )}
-      <KindSelect
-        disabled={busy}
-        value={assignedKinds.get(f) ?? defaultKind}
-        label={f.name + ' 的资料类型'}
-        suggestion={guesses.get(f)}
-        change={(k) => assignKind((old) => new Map(old).set(f, k))}
-      />
+      {!ppt && (
+        <KindSelect
+          disabled={busy}
+          value={assignedKinds.get(f) ?? defaultKind}
+          label={f.name + ' 的资料类型'}
+          suggestion={guesses.get(f)}
+          change={(k) => assignKind((old) => new Map(old).set(f, k))}
+        />
+      )}
       <button
         type="button"
         className="icon-btn"
@@ -667,7 +693,9 @@ export function ImportDialog({
       subtitle={
         preset === 'textbook'
           ? '选择 PDF 或 EPUB。保留原书目录，扫描版会尝试本机文字识别。'
-          : '按文件名、所在目录和正文识别课件、作业、实验与教材。'
+          : ppt
+            ? '按原页顺序阅读，批注单独保存。原文件可随时下载。'
+            : '按文件名、所在目录和正文识别课件、作业、实验与教材。'
       }
       className="import-modal"
     >
@@ -689,7 +717,34 @@ export function ImportDialog({
           void drop(e.dataTransfer)
         }}
       >
-        {!course && <BackgroundDownload />}
+        {!booksOnly && (
+          <div className="import-reading segmented" aria-label="导入模式">
+            <button
+              type="button"
+              disabled={busy || reading}
+              aria-pressed={!ppt}
+              onClick={() => setPpt(false)}
+            >
+              <BookOpen size={16} />
+              常规导入
+            </button>
+            <button
+              type="button"
+              disabled={busy || reading}
+              aria-pressed={ppt}
+              onClick={() => {
+                setPpt(true)
+                setEnrich(false)
+                if (!target && files.length === 1 && isSlide(files[0]))
+                  setName((old) => old || files[0].name.replace(/\.[^.]+$/, '').slice(0, 80))
+              }}
+            >
+              <Presentation size={16} />
+              PPT 原稿模式
+            </button>
+          </div>
+        )}
+        {!course && !ppt && <BackgroundDownload />}
         {!busy && <ImportProgress jobs={records} />}
         <div className="spread form-label">
           <label>导入到</label>
@@ -769,7 +824,13 @@ export function ImportDialog({
             )}
           </>
         )}
-        {!!files.length && (
+        {incompatible && (
+          <p role="alert" className="no">
+            请移除非 PPT、PPTX 或 PDF 文件，或切换到常规导入。
+          </p>
+        )}
+        {ppt && skipped > 0 && <p className="subtle">已跳过 {skipped} 个不支持的文件或目录。</p>}
+        {!ppt && !!files.length && (
           <div className="kind-default spread">
             <div>
               <b>批量设置类型</b>
@@ -855,7 +916,12 @@ export function ImportDialog({
                 key={d.id}
                 className="link-btn"
                 type="button"
-                onClick={() => switchCourse(d.id, booksOnly ? shelf : undefined)}
+                disabled={
+                  ppt &&
+                  !firstSlide(d.id) &&
+                  records.some((j) => receipts.has(j.id) && j.course === d.id && isBusy(j))
+                }
+                onClick={() => switchCourse(d.id, booksOnly ? shelf : firstSlide(d.id))}
               >
                 {d.label}
                 <ArrowRight size={14} />
@@ -874,7 +940,7 @@ export function ImportDialog({
             multiple
             ref={file}
             hidden
-            accept={booksOnly ? acceptBooks : acceptFiles}
+            accept={ppt ? '.ppt,.pptx,.pdf' : booksOnly ? acceptBooks : acceptFiles}
             onChange={(e) => {
               add(e.target.files)
               e.target.value = ''
@@ -902,11 +968,19 @@ export function ImportDialog({
               {!files.length && !destinations.length && (
                 <>
                   <UploadCloud size={30} />
-                  <strong>{booksOnly ? '把教材或文件夹拖到这里' : '把文件或文件夹拖到这里'}</strong>
+                  <strong>
+                    {ppt
+                      ? '拖入 PPT、PPTX 或 PDF'
+                      : booksOnly
+                        ? '把教材或文件夹拖到这里'
+                        : '把文件或文件夹拖到这里'}
+                  </strong>
                   <small>
                     {preset === 'textbook'
                       ? 'PDF 保留原版式，EPUB 会在本机分页'
-                      : '会查找子文件夹里的课件、作业、实验和教材，确认后再导入。'}
+                      : ppt
+                        ? '保留原版式，不生成总结。可点词查释义、画重点和写评论。'
+                        : '会查找子文件夹里的课件、作业、实验和教材，确认后再导入。'}
                   </small>
                 </>
               )}
@@ -942,7 +1016,7 @@ export function ImportDialog({
             ? '仅在本机提取源码与说明，不执行程序或脚本，不调用 AI。'
             : '在本机处理，不调用 AI。同一课程的重复文件会自动跳过。'}
         </p>
-        {!!files.length && (
+        {!ppt && !!files.length && (
           <label className="import-enhance">
             <input
               type="checkbox"
@@ -981,6 +1055,15 @@ export function ImportDialog({
                 {single ? '打开教材' : nextBook ? '查看教材' : '进入课程'} <ArrowRight size={15} />
               </button>
             )
+          ) : !files.length && ppt && receipts.size && (running || slide) ? (
+            <button
+              type="button"
+              className="primary-btn"
+              disabled={busy || !slide || awaitingSlide}
+              onClick={() => switchCourse(target, slide)}
+            >
+              {slide ? '打开 PPT' : '正在处理课件…'} <ArrowRight size={15} />
+            </button>
           ) : !files.length && (receipts.size || active?.decks || running) ? (
             <button type="button" className="primary-btn" onClick={() => switchCourse(target)}>
               进入课程 <ArrowRight size={15} />
@@ -992,6 +1075,7 @@ export function ImportDialog({
                 busy ||
                 reading ||
                 !plan.count ||
+                incompatible ||
                 plan.blocked ||
                 (!grouped && !target && (!name.trim() || (!gid && !newGroup.trim())))
               }

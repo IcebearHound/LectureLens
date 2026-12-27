@@ -14,7 +14,7 @@ type Target = { markKey: string; title: string; anchor: HTMLButtonElement; point
 
 // Each entry is its own study-record field, so changing one never overwrites other rows.
 export const outlineMarkKey = (
-  kind: 'chapter' | 'section' | 'lesson' | 'toc',
+  kind: 'chapter' | 'section' | 'lesson' | 'toc' | 'slide',
   deck: string,
   ...entry: (string | number)[]
 ) => 'outline-mark:' + JSON.stringify([kind, deck, ...entry])

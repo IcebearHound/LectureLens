@@ -20,13 +20,17 @@ from .render import render
 log = logging.getLogger(__name__)
 
 
-def ingest(course: str, filename: str, fileobj, choice="", parent="", batch="") -> str:
+def ingest(course: str, filename: str, fileobj, choice="", parent="", batch="", *, ppt_first=False) -> str:
     if not isinstance(batch, str) or (batch and not re.fullmatch("[a-zA-Z0-9_-]{1,64}", batch)):
         raise ValueError("导入批次无效，请重新选择资料。")
     name = Path(filename.replace("\\", "/")).name
     ext = Path(name).suffix.lower()
     if ext not in SUPPORTED or name.startswith("~$"):
         raise ValueError("请选用 PPT、PDF、Word、EPUB、图片、文本或实验源码。")
+    if ppt_first:
+        if ext not in {".ppt", ".pptx", ".pdf"}:
+            raise ValueError("PPT 原稿模式只接受 PPT、PPTX 或 PDF。")
+        choice = "lecture"
     choice = preference(choice)
     hint = folder_hint(parent)
     detected, reason = recognize(name, hint)
@@ -47,8 +51,8 @@ def ingest(course: str, filename: str, fileobj, choice="", parent="", batch="") 
                 (ident, course, name),
             )
             db.execute(
-                "INSERT INTO materials(id, hint, choice, detected, reason) VALUES (?,?,?,?,?)",
-                (ident, hint, choice, detected, reason),
+                "INSERT INTO materials(id, hint, choice, detected, reason, ppt_first) VALUES (?,?,?,?,?,?)",
+                (ident, hint, choice, detected, reason, int(ppt_first)),
             )
             db.execute(
                 "INSERT INTO import_progress(job,batch,bytes) VALUES (?,?,?)",

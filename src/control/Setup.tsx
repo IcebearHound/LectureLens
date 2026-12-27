@@ -27,6 +27,7 @@ export function setupRequest() {
   return {
     setup,
     newCourse: q.has('new'),
+    ppt: q.get('new') === 'ppt',
     engine,
     translateWithAI: translation === 'ai',
     showModels,

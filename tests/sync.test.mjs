@@ -36,6 +36,39 @@ test('only validated study fields and anchor details leave the reader', () => {
   )
 })
 
+test('PPT page marks are projected and reconciled by id, independently from text anchors', () => {
+  const key = 'ink:compiler-01:3'
+  const at = { deck: 'compiler-01', mode: 'page', ppt: true, n: 3 }
+  const line = { id: 'a', kind: 'pen', points: [0, 10000, 9, 5], color: 0 }
+  const pin = { id: 'b', kind: 'comment', points: [44, 88], color: 2, quote: '', body: '说明' }
+  const incoming = { id: 'c', kind: 'box', points: [1000, 100, 2300, 220], color: 1 }
+  assert.deepEqual(
+    studyRecords({
+      last: at,
+      [key]: [
+        { ...pin, secret: 42 },
+        line,
+        { ...line, id: 'd', points: [-1, 8] },
+        { ...pin, id: 'e', color: 9 },
+      ],
+      'ink:bad/path:3': [pin],
+    }),
+    { last: at, [key]: [pin, line] },
+  )
+  const edited = { ...pin, body: '修改' }
+  assert.deepEqual(
+    mergeRecords(
+      { [key]: [pin, line, incoming] },
+      { before: { [key]: [pin, line] }, after: { [key]: [edited] } },
+    ),
+    { [key]: [edited, incoming] },
+  )
+  assert.deepEqual(
+    mergeRecords({ [key]: [pin, line] }, { before: { [key]: [line] }, after: { [key]: null } }),
+    { [key]: [pin] },
+  )
+})
+
 test('public and full compiler readers use the same cloud addresses', () => {
   const local = { 'selection:01:guide:2': [a], 'pin:01:guide:2': 5, 'time:note:01:guide:2': 14 }
   const full = compilerRecords({ ...local, position: '01/2' })

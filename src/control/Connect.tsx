@@ -141,8 +141,9 @@ export function Gateway({
   aiTarget?: string
 }) {
   const manual = new URLSearchParams(location.search).get('backend') === 'pair'
-  const target = aiTarget || (creating ? '?new' : '?backend')
-  const launcherPath = creating ? '/new' : '/open' + target
+  const createPath = new URLSearchParams(location.search).get('new') === 'ppt' ? '?new=ppt' : '?new'
+  const target = aiTarget || (creating ? createPath : '?backend')
+  const launcherPath = creating ? (createPath === '?new=ppt' ? '/new?new=ppt' : '/new') : '/open' + target
   const [status, update] = useState<Awaited<ReturnType<typeof probeLauncher>>>()
   const [checking, wait] = useState(true)
   const [attempt, retry] = useState(0)
@@ -320,12 +321,12 @@ export function Gateway({
           <PairForm
             target={target}
             onConnect={() => {
-              history.replaceState(null, '', location.pathname + (creating ? '?new' : '?backend'))
+              history.replaceState(null, '', location.pathname + (creating ? createPath : '?backend'))
               connect()
             }}
           />
         ) : (
-          <a className="primary-btn" href={creating ? '?new' : '?backend'}>
+          <a className="primary-btn" href={creating ? createPath : '?backend'}>
             {creating ? '用当前服务新建课程' : '打开本机服务面板'}
             <ArrowRight size={16} />
           </a>

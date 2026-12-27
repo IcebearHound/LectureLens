@@ -1,5 +1,6 @@
 import type { Place, Study } from '../model'
 import { annotations, type Annotation } from '../selectionRecords.ts'
+import { slideInk, type Ink } from '../slideInk.ts'
 import { guideRecords } from '../lens/compiler.ts'
 
 export type Changes = { before: Study; after: Study }
@@ -17,6 +18,7 @@ function place(value: Record<string, unknown>): Place | undefined {
   )
     return
   const result: Place = { deck, mode, n }
+  if (mode === 'page' && value.ppt === true) result.ppt = true
   if (typeof article === 'string') result.article = article
   if (integer(step)) result.step = step
   if (typeof note === 'string') result.note = note
@@ -40,6 +42,11 @@ function selection(value: unknown) {
 export function studyRecords(state: Study): Study {
   const result: Study = {}
   for (const [key, value] of Object.entries(state)) {
+    if (/^ink:[a-z0-9-]+:[1-9]\d*$/.test(key)) {
+      if (value == null) result[key] = null
+      else if (Array.isArray(value)) result[key] = slideInk(value)
+      continue
+    }
     if (
       !/^(?:last|lastLecture|lastDeep|trail)$|^(?:read|step|note|time:note|selection|bookmark|star|task|outline-mark|quiz|wrong|done|due):.+/.test(
         key,
@@ -97,9 +104,14 @@ function combine(remote: string, local: string) {
 
 // SelectionTools has one entry per kind and anchored range. Reconcile that
 // range, not the whole array: deleting A must not erase another device's B.
-function mergeSelection(before: unknown, local: unknown, remote: unknown) {
-  const index = (value: unknown) =>
-    new Map(annotations(value).map((a) => [JSON.stringify([a.kind, a.quote, a.anchor?.start]), a]))
+function mergeAnnotations<T extends Ink | Annotation>(
+  before: unknown,
+  local: unknown,
+  remote: unknown,
+  parse: (value: unknown) => T[],
+  key: (a: T) => string,
+) {
+  const index = (value: unknown) => new Map(parse(value).map((a) => [key(a), a]))
   const old = index(before),
     next = index(local),
     merged = index(remote)
@@ -110,7 +122,9 @@ function mergeSelection(before: unknown, local: unknown, remote: unknown) {
     const other = merged.get(id)
     merged.set(
       id,
-      other && !same(previous, other) ? { ...entry, body: combine(other.body, entry.body) } : entry,
+      other && 'body' in other && 'body' in entry && !same(previous, other)
+        ? { ...entry, body: combine(other.body, entry.body) }
+        : entry,
     )
   }
   return merged.size ? [...merged.values()] : null
@@ -123,7 +137,12 @@ export function mergeRecords(remote: Study, { before, after }: Changes, joining 
     // An existing cloud record (including an explicit deletion) takes
     // precedence over stale progress on a newly paired reader.
     if (joining && key in remote && (other == null || value == null)) continue
-    if (key.startsWith('selection:')) result[key] = mergeSelection(before[key], value, other)
+    if (key.startsWith('selection:'))
+      result[key] = mergeAnnotations(before[key], value, other, annotations, (a) =>
+        JSON.stringify([a.kind, a.quote, a.anchor?.start]),
+      )
+    else if (key.startsWith('ink:'))
+      result[key] = mergeAnnotations(before[key], value, other, slideInk, (a) => a.id)
     else if (
       key.startsWith('note:') &&
       typeof value === 'string' &&

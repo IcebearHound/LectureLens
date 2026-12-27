@@ -53,6 +53,7 @@ import {
   placeKey,
   isBusy,
   lessonPlace,
+  resume,
   sequenceSize,
 } from './model'
 import { StudioDialog, useStudio } from './studio/Studio'
@@ -325,9 +326,10 @@ export default function App() {
     reader?.compiler && route.stage === 'study' && here?.place.mode === 'guide' && !!here.deck.code
   const terms = useMemo(() => {
     const base = new Map(activeBook?.terms.map((t) => [t.name, t]) || [])
-    if (here?.place.summary) {
+    if (here?.place.summary || here?.place.ppt) {
       for (const a of here.deck.lessons || [])
         for (const t of a.terms) {
+          if (here.place.ppt && t.page !== here.page.n) continue
           const prior = base.get(t.name)
           if (!prior || (!prior.lesson && ['definition', 'scan', 'excerpt'].includes(prior.source)))
             base.set(t.name, lessonTerm(t, here.deck.id, a.id))
@@ -340,7 +342,7 @@ export default function App() {
           base.set(entry.name, lessonTerm(entry, here.deck.id, here.article.id))
       }
     return base
-  }, [activeBook, here?.article, here?.deck, here?.place.summary, route.stage])
+  }, [activeBook, here?.article, here?.deck, here?.place.summary, here?.place.ppt, here?.page.n, route.stage])
   const progress = useMemo(() => {
     let done = 0,
       total = 0
@@ -371,7 +373,13 @@ export default function App() {
     apply: (patch) => write(cid, patch),
     resume: (place) => {
       const deck = activeBook?.decks.find((d) => d.id === place.deck)
-      if (!deck || (key === placeKey(place) && here?.place.step === place.step && route.stage === 'study'))
+      if (
+        !deck ||
+        (key === placeKey(place) &&
+          here?.place.step === place.step &&
+          here?.place.ppt === place.ppt &&
+          route.stage === 'study')
+      )
         return
       const title =
         place.mode === 'lesson'
@@ -429,6 +437,7 @@ export default function App() {
         !route.place ||
         placeKey(route.place) !== key ||
         route.place.step !== here.place.step ||
+        route.place.ppt !== here.place.ppt ||
         route.place.summary !== here.place.summary
       ) {
         const next: Route = { cid, stage: 'study', place: here.place }
@@ -440,6 +449,7 @@ export default function App() {
         (!state.last ||
           placeKey(state.last) !== key ||
           state.last.step !== here.place.step ||
+          state.last.ppt !== here.place.ppt ||
           !state['read:' + here.deck.id])
       ) {
         const patch: Study = {
@@ -469,7 +479,16 @@ export default function App() {
           ? '本节总结'
           : tabs.find((t) => t.id === route.stage)?.title || '课件学习') +
       ' | LectureLens'
-  }, [key, here?.place.step, here?.place.summary, cid, route.stage, route.term, course?.name])
+  }, [
+    key,
+    here?.place.step,
+    here?.place.ppt,
+    here?.place.summary,
+    cid,
+    route.stage,
+    route.term,
+    course?.name,
+  ])
   useEffect(() => {
     setImmersive(false)
     setDrawer('')
@@ -490,7 +509,7 @@ export default function App() {
       place =
         state.lastLecture && lectures.some((d) => d.id === state.lastLecture?.deck)
           ? state.lastLecture
-          : { deck: lectures[0].id, mode: 'guide', n: 1 }
+          : resume(lectures[0], state)
     }
     if (stage === 'materials' && !term) term = here.deck.kind
     sendRoute({ cid, stage, place: stage === 'study' ? place : undefined, term })
@@ -612,7 +631,7 @@ export default function App() {
     const next = peers[peers.indexOf(deck) + (by > 0 ? 1 : -1)]
     if (next) {
       const to = by > 0 ? 1 : sequenceSize(next, mode)
-      go(mode === 'lesson' ? lessonPlace(next, to) : { deck: next.id, mode, n: to })
+      go(mode === 'lesson' ? lessonPlace(next, to) : { deck: next.id, mode, n: to, ppt: place.ppt })
     }
   }
   const overlay = mobile || immersive
@@ -1108,6 +1127,7 @@ export default function App() {
           course={modal === 'new' ? undefined : course}
           book={modal === 'new' ? undefined : activeBook}
           preset={modal === 'bookImport' ? 'textbook' : ''}
+          initialPpt={modal === 'new' && startup.ppt}
           queueStudio={(ids, what) => prepare({ ids, what })}
         />
       )}
