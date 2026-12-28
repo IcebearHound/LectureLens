@@ -50,7 +50,7 @@ export function ReadText() {
             (page.ocr
               ? '含图片识字，请对照原页'
               : page.mathBlocks?.some((r) => r[2])
-                ? '文字阅读 · 点公式放大'
+                ? '文字阅读 · 点公式放大并查看释义'
                 : '文字阅读 · 图表与公式请看原页')}
         </span>
         <button className="icon-btn" onClick={() => alter(-1)} disabled={offset <= -2} aria-label="缩小字号">

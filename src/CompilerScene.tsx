@@ -1,3 +1,4 @@
+import { useTermClick } from './ReadingLookup'
 import { useTeaching } from './model'
 
 /* A three-part, focusable diagram. Shapes stay vector sharp at full-screen size. */
@@ -295,6 +296,7 @@ function Palette() {
 
 export default function CompilerScene() {
   const { guide, selectTerm, marked } = useTeaching()
+  const lookup = useTermClick(selectTerm)
   return (
     <div className="compiler-scene">
       <svg viewBox="0 0 720 222" aria-hidden="true" focusable="false">
@@ -353,7 +355,7 @@ export default function CompilerScene() {
       </svg>
       <div className="scene-captions">
         {guide.steps.map(([name], i) => (
-          <button key={name} onClick={() => selectTerm(name)} title={'查看释义：' + name}>
+          <button key={name} onClick={(e) => lookup(name, e.currentTarget)} title={'查看释义：' + name}>
             <strong className={marked ? 'marked' : ''}>{name}</strong>
             <span>{['Source program', 'Compiler', 'Target program'][i]}</span>
           </button>

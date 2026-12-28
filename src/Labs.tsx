@@ -1,3 +1,4 @@
+import { useTermClick } from './ReadingLookup'
 import { useId, useMemo, useState } from 'react'
 import { ArrowRight, Check, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
 import { useTeaching } from './model'
@@ -41,6 +42,7 @@ function Walk({
 
 function Trace() {
   const { guide, selectTerm, terms } = useTeaching()
+  const lookup = useTermClick(selectTerm)
   const [index, set] = useState(0)
   const [name, code, why] = guide.steps[index]
   const pipeline = guide.kind === 'pipeline'
@@ -64,7 +66,7 @@ function Trace() {
       </div>
       <div className="spread">
         {terms.has(name) ? (
-          <button className="link-btn" onClick={() => selectTerm(name)}>
+          <button className="link-btn" onClick={(e) => lookup(name, e.currentTarget)}>
             查看「{name}」<ArrowRight size={14} />
           </button>
         ) : (
@@ -98,6 +100,7 @@ function Compare() {
 
 function Lexer() {
   const { guide, selectTerm } = useTeaching()
+  const lookup = useTermClick(selectTerm)
   const sample = guide.start > 100 ? 'if (ifx >= 10) x++;' : 'int count = 42;'
   const [input, setInput] = useState(sample)
   const tokens = useMemo(() => lex(input), [input])
@@ -118,7 +121,12 @@ function Lexer() {
       </div>
       <div className="token-flow">
         {tokens.map(({ value, kind }, i) => (
-          <button key={i} disabled={kind === '未识别'} data-kind={kind} onClick={() => selectTerm(kind)}>
+          <button
+            key={i}
+            disabled={kind === '未识别'}
+            data-kind={kind}
+            onClick={(e) => lookup(kind, e.currentTarget)}
+          >
             <code>{value}</code>
             <small>{kind === '预处理' ? '注释 · 忽略' : kind}</small>
           </button>

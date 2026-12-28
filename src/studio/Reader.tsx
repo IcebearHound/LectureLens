@@ -1,3 +1,4 @@
+import { useTermClick } from '../ReadingLookup'
 import { ServiceDownload } from '../lens/Media'
 import { Clip, TextWithMath } from '../PdfText'
 import { regions } from '../pdfRanges'
@@ -446,6 +447,7 @@ const lessonKindNames = {
 
 export function StudioLesson({ unit, preview = false }: { unit: Article; preview?: boolean }) {
   const { deck, go, selectTerm, ask, config, terms } = useRoom()
+  const lookup = useTermClick(selectTerm)
   const explained = new Set(unit.steps.map((s) => s.page))
   const uncited = unit.pages.filter((p) => !explained.has(p))
   return (
@@ -469,7 +471,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
       <Reasoning unit={unit} />
       <div className="lesson-chips">
         {unit.terms.map((t) => (
-          <button key={t.name} title={t.meaning} onClick={() => selectTerm(t.name)}>
+          <button key={t.name} title={t.meaning} onClick={(e) => lookup(t.name, e.currentTarget)}>
             <Inline text={t.name} />
             {t.basis === 'inferred' && <small>补充</small>}
           </button>
@@ -505,7 +507,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
         </summary>
         {unit.terms.map((t) => (
           <div key={t.name}>
-            <button className="link-btn" onClick={() => selectTerm(t.name)}>
+            <button className="link-btn" onClick={(e) => lookup(t.name, e.currentTarget)}>
               <Inline text={t.name} /> <Inline text={t.en} /> <ChevronRight size={15} />
             </button>
             <small>

@@ -1,3 +1,5 @@
+import { FormulaHits } from '../PdfText'
+import { useTermClick } from '../ReadingLookup'
 import { useEffect, useState } from 'react'
 import { api, useRoom, type Hit, type Page } from '../model'
 import { framePath } from './model'
@@ -18,6 +20,7 @@ export function SlideHits({
   choose: (word: string) => void
 }) {
   const { course, marked } = useRoom()
+  const lookup = useTermClick(choose)
   const url = step ? framePath(course.id, did, page.n, step) + '.json' : ''
   const [layer, set] = useState<Layer & { path: string }>()
   useEffect(() => {
@@ -42,6 +45,7 @@ export function SlideHits({
   const hits = !step ? page.hits : layer?.path === url && layer.revision === course.revision ? layer.hits : []
   return (
     <>
+      {!step && <FormulaHits page={page} />}
       {hits.map(([name, x, y, w, h, light], i) => (
         <button
           key={i}
@@ -52,7 +56,7 @@ export function SlideHits({
             width: w / 100 + '%',
             height: h / 100 + '%',
           }}
-          onClick={() => choose(name)}
+          onClick={(e) => lookup(name, e.currentTarget)}
           title={name + ' · 单击查看解释'}
           aria-label={'解释：' + name}
         />

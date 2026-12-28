@@ -1,3 +1,4 @@
+import { useTermClick } from './ReadingLookup'
 import { PptSurface } from './Ppt'
 import { inkKey } from './slideInk'
 import { Inline } from './Prose'
@@ -46,6 +47,7 @@ import {
 } from 'lucide-react'
 import {
   type Deck,
+  readingText,
   chapter,
   imgUrl,
   pad,
@@ -63,7 +65,7 @@ import {
 import { StudioLesson, NearbyLessons, ParallelView, Prose } from './studio/Reader'
 import { Marked, Modal, Spinner, Toggle } from './common'
 import { OutlineMarks, OutlineRow, outlineMarkKey } from './OutlineMarks'
-import { useSelectionTools } from './SelectionTools'
+import { ReadingArea, useSelectionTools } from './SelectionTools'
 import { modelLabel } from './studio/Connection'
 import { PageTasks, PageMarkEditor, LinkedWork } from './Materials'
 import { ReadText } from './ReadText'
@@ -585,7 +587,15 @@ function TrailBar() {
   )
 }
 
-function Original({ fitWidth = false, layer }: { fitWidth?: boolean; layer?: ReactNode }) {
+function Original({
+  fitWidth = false,
+  layer,
+  events,
+}: {
+  fitWidth?: boolean
+  layer?: ReactNode
+  events?: React.HTMLAttributes<HTMLDivElement>
+}) {
   const ppt = layer !== undefined
   const { course, page, deck, term, selectTerm } = useRoom()
   const { data } = useAtlas()
@@ -669,7 +679,7 @@ function Original({ fitWidth = false, layer }: { fitWidth?: boolean; layer?: Rea
           onPointerUp={() => (pointer.current = null)}
           onPointerCancel={() => (pointer.current = null)}
         >
-          <div className="image-inner">
+          <div className="image-inner" {...events}>
             {bad ? (
               <div className="image-error">
                 原页图片加载失败。
@@ -971,6 +981,7 @@ function Controls({ zoomTools }: { zoomTools?: ReactNode }) {
 
 function LocalCheckpoint() {
   const { guide, place, terms, selectTerm, go, open, navigate } = useRoom()
+  const lookup = useTermClick(selectTerm)
   const repeat = guide.repeatQuiz
   const term = terms.get(guide.terms[0])
   const [reveal, set] = useState(false)
@@ -1007,7 +1018,7 @@ function LocalCheckpoint() {
           {reveal && (
             <div className="quiz-result pass">
               <Prose text={term.meaning} terms={false} />{' '}
-              <button className="link-btn" onClick={() => selectTerm(term.name)}>
+              <button className="link-btn" onClick={(e) => lookup(term.name, e.currentTarget)}>
                 展开词条
               </button>
             </div>
@@ -1179,7 +1190,26 @@ export function StudyView() {
           }
         : undefined,
   }
+  const step = article?.steps[(place.step || 1) - 1]
   const selection = useSelectionTools({
+    terms,
+    context: [
+      ...(step && article
+        ? [
+            step.body,
+            step.why,
+            step.quote,
+            article.title,
+            article.bridge,
+            ...article.terms.map((t) => t.meaning),
+          ]
+        : guided
+          ? [guide.summary, ...guide.steps.flat(), guide.tip]
+          : []),
+      readingText(page),
+      page.ocr,
+    ].join('\n'),
+    follow: showRight && room.panel === 'terms' ? room.selectTerm : undefined,
     location: placeKey(place),
     content: center,
     state,
@@ -1234,7 +1264,7 @@ export function StudyView() {
       <OutlineMarks state={state} save={save}>
         <Sidebar />
       </OutlineMarks>
-      <main className="reading" ref={center} onContextMenu={selection.onContextMenu}>
+      <ReadingArea {...selection.area}>
         <div className="reading-wrap">
           <div className="reader-header">
             <div className="crumb">
@@ -1365,7 +1395,9 @@ export function StudyView() {
           </div>
           {!place.ppt && !immersive && lecture && <RecapBar go={go} place={place} />}
           {place.ppt ? (
-            <PptSurface assist={assist}>{(layer) => <Original layer={layer} />}</PptSurface>
+            <PptSurface assist={assist}>
+              {(layer, events) => <Original layer={layer} events={events} />}
+            </PptSurface>
           ) : place.summary ? (
             <div className="slide-card">
               <Recap source={deck} place={place} go={go} />
@@ -1461,7 +1493,7 @@ export function StudyView() {
             </>
           )}
         </div>
-      </main>
+      </ReadingArea>
       <Inspector />
       {selection.layers}
     </div>

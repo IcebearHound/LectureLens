@@ -1,7 +1,10 @@
-import { memo } from 'react'
+import { Floating, near, type Position } from './Floating'
+import { FormulaNotes } from './ReadingLookup'
+import { memo, useState } from 'react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-export default memo(function Formula({ source, display }: { source: string; display: boolean }) {
+type Props = { source: string; display: boolean; context: string }
+const Equation = memo(function Equation({ source, display }: Omit<Props, 'context'>) {
   let html
   try {
     html = katex.renderToString(source, {
@@ -22,5 +25,48 @@ export default memo(function Formula({ source, display }: { source: string; disp
   }
   return (
     <span className={display ? 'math display-equation' : 'math'} dangerouslySetInnerHTML={{ __html: html }} />
+  )
+})
+
+// A formula can also occur in an answer choice, a navigation button or a link.
+// Do not create a second, competing action inside an existing control.
+function activate(node: HTMLSpanElement | null) {
+  if (!node || node.closest('button,a,summary,[role=button],.definition-card,[contenteditable]')) return
+  node.tabIndex = 0
+  node.role = 'button'
+  node.setAttribute('aria-haspopup', 'dialog')
+  node.title = '查看公式释义'
+}
+
+export default memo(function Formula({ source, display, context }: Props) {
+  const [at, open] = useState<Position>()
+  const close = () => open(undefined)
+  return (
+    <>
+      <span
+        ref={activate}
+        className={'formula-link' + (display ? ' block' : '')}
+        onClick={(e) => {
+          if (e.currentTarget.role === 'button' && (!e.detail || window.getSelection()?.isCollapsed))
+            open(near(e.currentTarget))
+        }}
+        onKeyDown={(e) => {
+          if (e.currentTarget.role === 'button' && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault()
+            open(near(e.currentTarget))
+          }
+        }}
+      >
+        <Equation display={display} source={source} />
+      </span>
+      {at && (
+        <Floating at={at} title="公式释义" close={close}>
+          <div className="formula-original">
+            <Equation display={false} source={source} />
+          </div>
+          <FormulaNotes source={source} context={context} close={close} />
+        </Floating>
+      )}
+    </>
   )
 })

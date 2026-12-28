@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { readGoals } from '../src/exam/goals.ts'
 import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
+import { formulaGloss } from '../src/formulaGloss.ts'
 import { parseMarkup, mathSpans } from '../src/markup.ts'
 import { inlineClips, regions, visualLines } from '../src/pdfRanges.ts'
 import { compile, checkExperiment } from '../src/studio/scalar.ts'
@@ -146,6 +147,61 @@ test('translation uses the chosen session connection without reusing credentials
   assert.equal(translationChoice().local, true)
 })
 
+test('formula definitions preserve indices and case without turning TeX commands into variables', () => {
+  const formula = String.raw`S=\frac{1}{n}\sum_{i=1}^{n} x_i + \alpha_{0}\sin A + a + x_i \text{ points}`
+  const { rows, summary } = formulaGloss(
+    formula,
+    String.raw`其中 $n$ 表示样本量，$x$ 是观测值，$\alpha_0$ 为初始系数，$A$ 代表夹角，$a$ 为修正项。`,
+  )
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['S', 'n', 'i', 'x_i', 'α_0', 'A', 'a'],
+  )
+  assert.deepEqual(
+    rows.slice(3).map((r) => r.description),
+    ['观测值，下标为 i', '初始系数', '夹角', '修正项'],
+  )
+  assert.match(summary, /从 1 取到 n/)
+  assert.match(rows[2].description, /求和/)
+  assert.equal(formulaGloss('x', 'exp(x) is useful.').rows[0].source, '待确认')
+  assert.deepEqual(
+    formulaGloss('F=ma', 'F、m 和 a 分别表示合力、质量和加速度。').rows.map((r) => r.description),
+    ['合力', '质量', '加速度'],
+  )
+  assert.match(formulaGloss('(a|b)*', '正规式').rows[1].description, /匹配输入里的一个 b/)
+  const overridden = formulaGloss('F=ma', 'F 表示费用，m 代表月数，a 表示月费。')
+  assert.equal(overridden.summary, '')
+  assert.deepEqual(
+    overridden.rows.map((r) => r.description),
+    ['费用', '月数', '月费'],
+  )
+  assert.deepEqual(
+    formulaGloss('E=mc^2', '').rows.map((r) => r.name),
+    ['E', 'm', 'c'],
+  )
+  assert.match(formulaGloss('E=mc^2', '').rows.at(-1).description, /光速/)
+  assert.equal(
+    formulaGloss('f(x)', '', (n) => (n === 'x' ? '输入信号' : undefined)).rows[1].description,
+    '输入信号',
+  )
+})
+
+test('lecture notation distinguishes a transpose, indexed samples and a grammar alphabet', () => {
+  const context = '分类超平面，特征向量是 $x^{(i)}$，类别标签是 $y^{(i)}$。'
+  const { rows } = formulaGloss(String.raw`y^{(i)}(\omega^Tx^{(i)}+b)-1\geq0`, context)
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['y', 'i', 'ω', 'T', 'x', 'b'],
+  )
+  assert.match(rows[3].description, /转置/)
+  assert.match(rows[4].description, /特征向量/)
+  assert.match(rows[5].description, /偏置/)
+  assert.match(formulaGloss('Σ={a,b}', '本节讲字母表').rows[0].description, /字母表/)
+  assert.deepEqual(
+    formulaGloss('q₀=K_{ij}', '').rows.map((r) => r.name),
+    ['q_0', 'K_{ij}', 'i', 'j'],
+  )
+})
 const tokens = (s) => (parseMarkup(s) || []).flatMap((t) => t.children || [t])
 test('summary quotes finish a wrapped sentence but do not cross a display or a bullet', () => {
   const lead = 'If there is a leak in the'

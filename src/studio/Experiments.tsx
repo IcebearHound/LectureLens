@@ -302,7 +302,10 @@ export function Curve({
         />
       </div>
       <div className="curve-rule">
-        <Inline text={math(e.equation)} />
+        <Inline
+          text={math(e.equation)}
+          formulaContext={[title, ...e.controls.map((c) => c.symbol + '：' + c.label)].join('\n')}
+        />
       </div>
       <div className="curve-workbench">
         <div>

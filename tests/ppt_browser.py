@@ -1,12 +1,15 @@
 """Check the original-first reader in an isolated library. Use --office for a real PPTX."""
 
 from argparse import ArgumentParser
+import base64
+from io import BytesIO
+from PIL import Image
 from pathlib import Path
 import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from e2e import CHECKS, ROOT, isolated_app
+from e2e import CHECKS, ROOT, Stub, isolated_app
 from fixtures import teaching_pdf
 
 
@@ -77,6 +80,8 @@ def annotate(page):
     page.keyboard.press("Escape")
     expect(layer).to_have_attribute("data-tool", "pointer")
     click("查看释义 2")
+    expect(page.get_by_role("dialog", name="个人释义")).to_contain_text("一次连续使用处理器的时间额度")
+    click("编辑释义")
     click("删除批注")
     expect(loc(".ppt-pin")).to_have_count(1)
     page.set_viewport_size({"width": 375, "height": 812})
@@ -86,14 +91,101 @@ def annotate(page):
     page.set_viewport_size({"width": 1440, "height": 920})
 
 
-def run(page, base, office):
+def select_region(page, endpoint):
+    paper = page.locator(".image-inner")
+    menu = page.get_by_role("menu", name="PPT 选区")
+    item = menu.get_by_role("menuitem")
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).click()
+
+    def drag():
+        rect = paper.bounding_box()
+        x, y = rect["x"], rect["y"]
+        w, h = rect["width"], rect["height"]
+        page.mouse.move(x + 0.48 * w, y + 0.43 * h)
+        page.mouse.down()
+        page.mouse.move(x + 0.05 * w, y + 0.27 * h, steps=10)
+        page.mouse.up()
+        expect(menu).to_be_visible()
+        assert abs(page.locator(".ppt-selection").bounding_box()["width"] / w - 0.43) < 0.01
+
+    drag()
+    expect(item).to_have_text(["高亮", "方框标记", "写评论", "生成释义", "AI 讲解", "复制选区图片"])
+    page.screenshot(path=CHECKS / "ppt-region.png")
+    paper.click(button="right", position={"x": 100, "y": paper.bounding_box()["height"] * 0.35})
+    assert (
+        abs(page.locator(".ppt-selection").bounding_box()["width"] / paper.bounding_box()["width"] - 0.43)
+        < 0.01
+    )
+    item.filter(has_text="高亮").click()
+    expect(page.locator('[data-ink="highlight"]')).to_have_count(1)
+    click("撤销")
+    expect(page.locator('[data-ink="highlight"]')).to_have_count(0)
+    click("框选")
+    drag()
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("Enter")
+    expect(page.locator('[data-ink="box"]')).to_have_count(2)
+    drag()
+    item.filter(has_text="写评论").click()
+    expect(page.locator(".selection-dialog .region-preview")).to_be_visible()
+    page.get_by_label("个人评论").fill("这段文字需要复习")
+    click("保存评论")
+    page.reload()
+    expect(page.locator(".pin-area")).to_have_count(1, timeout=30000)
+    click("查看评论 2")
+    expect(page.get_by_label("个人评论")).to_have_value("这段文字需要复习")
+    page.keyboard.press("Escape")
+    paper.click(button="right", position={"x": 44, "y": 26})
+    expect(menu).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    drag()
+    item.filter(has_text="AI 讲解").click()
+    click("打开服务设置")
+    click("模型 API")
+    for label, value in [
+        ("接口地址", endpoint),
+        ("模型名称", "crop-test"),
+        ("API 密钥", "ephemeral-fixture"),
+    ]:
+        page.get_by_label(label, exact=True).fill(value)
+    click("保存设置")
+    drag()
+    item.filter(has_text="AI 讲解").click()
+    page.get_by_label("选区问题").fill("逐字解释选区")
+    assert not Stub.requests
+    click("发送选区给 AI 讲解")
+    expect(page.locator(".selection-answer")).to_contain_text("本机模拟回答")
+    messages = Stub.requests[-1]["messages"]
+    assert len(messages) == 2
+    text, png = messages[-1]["content"]
+    assert "逐字解释选区" in text["text"] and "需要复习" not in text["text"]
+    with Image.open(BytesIO(base64.b64decode(png["image_url"]["url"].split(",")[1]))) as image:
+        w, h = paper.locator("img").first.evaluate("el=>[el.naturalWidth,el.naturalHeight]")
+        assert abs(image.width / w - 0.43) < 0.01 and abs(image.height / h - 0.16) < 0.01
+    click("保存释义")
+    click("查看选区释义 3")
+    expect(page.locator(".definition-card .region-preview")).to_be_visible()
+    page.keyboard.press("Escape")
+    click("查看释义 3")
+    expect(page.locator(".definition-card")).to_contain_text("本机模拟回答")
+    page.keyboard.press("Escape")
+
+
+def run(page, base, office, endpoint):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.goto(base + "/?new=ppt")
     expect(page.get_by_role("button", name="PPT 原稿模式")).to_have_attribute("aria-pressed", "true")
     data = (ROOT / "public/compiler-originals/题型.pptx").read_bytes() if office else teaching_pdf()
     page.locator(".dropzone input").first.set_input_files(
-        dict(name="课堂讨论.pptx" if office else "课堂讨论.pdf", mimeType="application/octet-stream", buffer=data)
+        dict(
+            name="课堂讨论.pptx" if office else "课堂讨论.pdf",
+            mimeType="application/octet-stream",
+            buffer=data,
+        )
     )
     expect(page.locator(".import-enhance")).to_have_count(0)
     page.screenshot(path=CHECKS / "ppt-import.png")
@@ -108,6 +200,7 @@ def run(page, base, office):
     page.keyboard.press("ArrowRight")
     expect(page).to_have_url(re.compile("/ppt/3$"))
     annotate(page)
+    select_region(page, endpoint)
     page.get_by_role("button", name="收藏与笔记", exact=True).click()
     with page.expect_download() as exported:
         page.get_by_role("button", name="导出 Markdown").click()
@@ -120,11 +213,11 @@ if __name__ == "__main__":
     parser.add_argument("--dist", type=Path, default=ROOT / "dist")
     parser.add_argument("--office", action="store_true")
     args = parser.parse_args()
-    with isolated_app(args.dist, seed=False) as (origin, _, _), sync_playwright() as pw:
+    with isolated_app(args.dist, seed=False) as (origin, endpoint, _), sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 920})
         try:
-            run(page, origin, args.office)
+            run(page, origin, args.office, endpoint)
         except Exception:
             page.screenshot(path=CHECKS / "ppt-error.png")
             raise

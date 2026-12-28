@@ -1,3 +1,4 @@
+import { useTermClick } from '../ReadingLookup'
 import { useMemo } from 'react'
 import {
   ArrowLeft,
@@ -129,6 +130,7 @@ function Passage({
 }
 function Glossary({ sections }: { sections: Section[] }) {
   const { terms, selectTerm } = useTeaching()
+  const lookup = useTermClick(selectTerm)
   const list = sections.flatMap((s) => s.terms)
   const names = words(list).filter((w) => terms.has(w))
   const freq = new Map<string, number>()
@@ -138,7 +140,7 @@ function Glossary({ sections }: { sections: Section[] }) {
   const chips = (rows: string[]) => (
     <div className="recap-terms">
       {rows.map((w) => (
-        <button onClick={() => selectTerm(w)} key={w} title={terms.get(w)?.meaning}>
+        <button onClick={(e) => lookup(w, e.currentTarget)} key={w} title={terms.get(w)?.meaning}>
           <Inline text={w} />
         </button>
       ))}

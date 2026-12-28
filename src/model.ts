@@ -589,7 +589,7 @@ export function reviewTime(value: Review) {
 export async function api<T>(url: string, payload?: unknown): Promise<T> {
   // No implicit fall-through: only explicit local assistant operations
   // may leave a portable reader. Course data always comes from the package.
-  if (reader && (hosted || !['studio/connect', 'lens/ask', 'lens/usage'].includes(url)))
+  if (reader && (hosted || !['studio/connect', 'lens/ask', 'lens/region', 'lens/usage'].includes(url)))
     return (await reader.request(url, payload)) as T
   const form = payload instanceof FormData
   const res = await serviceFetch(

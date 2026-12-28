@@ -72,6 +72,32 @@ def upload(cid, name="01 系统.pdf"):
     return did
 
 
+class PackageRegion(TestCase):
+    def test_region_only_sends_selected_png_and_question(self):
+        headers = {"X-LectureLens": "1"}
+        path = "/api/lens/region"
+        png = BytesIO()
+        Image.new("RGB", (97, 42), "red").save(png, format="PNG")
+        payload = dict(
+            model=dict(enabled=True, image=True),
+            png=base64.b64encode(png.getvalue()).decode(),
+            question="解释选区里的公式",
+            history=[{"role": "user", "content": "个人提问"}],
+            excerpt="其他课件文字",
+        )
+        with patch.object(tutor, "complete", return_value=("讲解", "model")) as complete:
+            for change in [dict(model=dict(enabled=True)), dict(png="bad"), dict(question="")]:
+                self.assertEqual(request(path, headers=headers, json={**payload, **change}).status_code, 400)
+            complete.assert_not_called()
+            self.assertEqual(request(path, headers=headers, json=payload).json()["text"], "讲解")
+            course_id, config, messages = complete.call_args.args
+            self.assertIsNone(course_id)
+            self.assertTrue(config["image"])
+            self.assertEqual([m["content"] for m in messages], [tutor.REGION_PROMPT, payload["question"]])
+            with Image.open(BytesIO(complete.call_args.kwargs["attach"])) as img:
+                self.assertEqual(img.size, (97, 42))
+
+
 class TextRecovery(TestCase):
     def test_read_embedded_cmap_on_rotated_pdf_without_tounicode(self):
         import pymupdf as pdf
@@ -257,6 +283,7 @@ class Pairing(TestCase):
             self.assertEqual(joined.headers.get("Access-Control-Allow-Origin"), control.PAGES)
             grant = {**remote, "X-LectureLens-Link": joined.json()["token"]}
             self.assertEqual(request("/api/lens/ask", json={}, headers=grant).status_code, 403)
+            self.assertEqual(request("/api/lens/region", json={}, headers=grant).status_code, 403)
             self.assertEqual(request(control.JOIN, json={"code": code}, headers=remote).status_code, 400)
             self.assertEqual(request("/api/library", headers=grant).status_code, 200)
             self.assertEqual(request(control.ADMIN, json={"action": "issue"}, headers=grant).status_code, 403)

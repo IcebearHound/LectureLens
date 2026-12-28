@@ -116,7 +116,7 @@
   pointer-events: none;
   user-select: none;
 }
-.ppt-ink:not([data-tool='pointer']) {
+.ppt-ink:not([data-tool='pointer'], [data-tool='select']) {
   pointer-events: auto;
   cursor: crosshair;
   touch-action: none;
@@ -259,4 +259,39 @@
   .ppt-meta .link-quiet {
     font-size: 12px;
   }
+}
+
+.ppt-selection {
+  position: absolute;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: #6446e91c;
+  pointer-events: none;
+}
+.ppt-ink .pin-area {
+  stroke: var(--accent);
+  stroke-width: 1.6px;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  pointer-events: none;
+}
+.ppt-ink .pin-area[data-kind='definition'] {
+  stroke: var(--mint);
+}
+.ppt-card:has(.ppt-ink[data-tool='select']) .hit {
+  pointer-events: none;
+}
+.selection-content .region-preview,
+.definition-card .region-preview {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  margin: 0 auto 8px;
+}
+.ppt-definition-area {
+  position: absolute;
+  padding: 0;
+  border: 0;
+}
+.ppt-definition-area:is(:hover, :focus-visible) {
+  background: #00886813;
 }

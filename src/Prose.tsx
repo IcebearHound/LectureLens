@@ -1,3 +1,4 @@
+import { useTermClick } from './ReadingLookup'
 import { Fragment, Suspense, lazy, createElement, useMemo, type ReactNode } from 'react'
 import type { Token } from 'markdown-it'
 import { useTeaching } from './model'
@@ -21,6 +22,7 @@ export function PlainTerms({
   force?: boolean
 }) {
   const { terms, selectTerm, marked } = useTeaching()
+  const lookup = useTermClick(selectTerm)
   if (!marked && !force) return <>{text}</>
   const pieces: ReactNode[] = []
   let pos = 0
@@ -30,7 +32,7 @@ export function PlainTerms({
       <button
         key={at}
         className="inline-term"
-        onClick={() => (choose || selectTerm)(name)}
+        onClick={(e) => (choose ? choose(name) : lookup(name, e.currentTarget))}
         title={'查看释义：' + name}
       >
         {s}
@@ -44,6 +46,7 @@ export function PlainTerms({
 
 type Options = {
   text: string
+  formulaContext?: string
   terms?: boolean
   only?: string[]
   skip?: string
@@ -168,7 +171,11 @@ function render(tokens: Token[], opts: Options): ReactNode[] {
       ) {
         const formula = (
           <Suspense key={key} fallback={s}>
-            <Formula display={t.type !== 'math_inline'} source={s.trim()} />
+            <Formula
+              display={t.type !== 'math_inline'}
+              source={s.trim()}
+              context={opts.formulaContext || opts.text}
+            />
           </Suspense>
         )
         const next = tokens[pos]

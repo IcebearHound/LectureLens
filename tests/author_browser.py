@@ -136,6 +136,14 @@ def play(p, screens, prefix):
     capture(p, screens, prefix + "-hotspots")
     button(stage, "下一步").click()
     expect(stage.locator(".curve-rule .katex")).to_have_count(1)
+    stage.locator(".curve-rule .math").click()
+    card = p.get_by_role("dialog", name="公式释义")
+    expect(card.locator("dt")).to_have_text(["t", "h", "a", "b"])
+    for label in ("平均耗时", "命中率", "命中耗时", "未命中耗时"):
+        expect(card).to_contain_text(label)
+    capture(p, screens, prefix + "-formula")
+    p.keyboard.press("Escape")
+    expect(card).to_have_count(0)
     output = stage.locator(".graph-control output").last
     expect(output).to_contain_text("= 8")
     stage.get_by_label("h 的值", exact=True).fill("0.5")

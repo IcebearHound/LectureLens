@@ -39,7 +39,7 @@ import {
 } from 'lucide-react'
 import { Gateway, ServiceButton } from '../src/control/Connect'
 import { firstVisit, Tour } from '../src/control/Tour'
-import { useSelectionTools } from '../src/SelectionTools'
+import { ReadingArea, useSelectionTools } from '../src/SelectionTools'
 import { preferences } from '../src/preferences'
 import { hosted } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
@@ -358,6 +358,9 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   }
   const selection = useSelectionTools({
     location: current.id,
+    terms,
+    context: [guide.summary, ...guide.steps.flat(), guide.tip].join('\n'),
+    follow: !mobile && right && tab === 'terms' ? (name) => selectTerm(name) : undefined,
     content: main,
     state,
     save,
@@ -632,7 +635,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
         )}
         <div className={'study-layout' + (!left ? ' no-left' : '') + (!right ? ' no-right' : '')}>
           {!mobile && left && <aside className="side-nav">{directory}</aside>}
-          <main className="reading" ref={main} onContextMenu={selection.onContextMenu}>
+          <ReadingArea {...selection.area}>
             <div className="reading-wrap">
               <div className="reader-header">
                 <div className="crumb">
@@ -763,7 +766,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
                 </section>
               )}
             </div>
-          </main>
+          </ReadingArea>
           {!mobile && right && <aside className="inspector">{inspector}</aside>}
         </div>
         {selection.layers}

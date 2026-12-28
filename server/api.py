@@ -383,13 +383,15 @@ async def ask(req):
 
 
 async def lens_ask(req):
-    from .lens_tutor import ask
+    from .lens_tutor import ask, ask_region
 
     if req.scope.get("lens.remote"):
         return Response(status_code=403)
-    if not 0 < int(req.headers.get("content-length", 0)) <= 128 * 1024:
+    crop = req.url.path == "/api/lens/region"
+    limit = 20 * 1024 * 1024 if crop else 128 * 1024
+    if not 0 < int(req.headers.get("content-length", 0)) <= limit:
         return Response(status_code=413)
-    return JSONResponse(await run_in_threadpool(ask, await req.json()))
+    return JSONResponse(await run_in_threadpool(ask_region if crop else ask, await req.json()))
 
 
 async def suggest(req):
@@ -419,6 +421,7 @@ app = Starlette(
     routes=[
         Route("/probe", lambda req: JSONResponse({"app": "LectureLens", "reader": True})),
         Route("/api/lens/ask", lens_ask, methods=["POST"]),
+        Route("/api/lens/region", lens_ask, methods=["POST"]),
         Route("/api/lens/usage", lambda req: JSONResponse(tutor.usage())),
         Route("/api/health", health),
         Route("/api/library", library),

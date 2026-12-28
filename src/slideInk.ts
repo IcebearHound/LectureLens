@@ -1,3 +1,5 @@
+import type { Region } from './model'
+
 // Geometry is stored in ten-thousandths of the slide, never in viewport pixels.
 export const inkKey = (deck: string, page: number) => 'ink:' + deck + ':' + page
 export const inkLabels = {
@@ -9,7 +11,7 @@ export const inkLabels = {
 }
 export const palette = ['#dc354d', '#2563eb', '#009577', '#ffca16']
 type Base = { id: string; points: number[]; color: number }
-export type Pin = Base & { kind: 'comment' | 'definition'; quote: string; body: string }
+export type Pin = Base & { kind: 'comment' | 'definition'; quote: string; body: string; region?: Region }
 export type Stroke = Base & { kind: 'pen' | 'highlight' | 'box' }
 export type Ink = Pin | Stroke
 
@@ -41,7 +43,14 @@ export function slideInk(value: unknown): Ink[] {
       typeof quote === 'string' &&
       typeof body === 'string'
     ) {
-      marks.push({ id, kind, color, points, quote, body })
+      const region = item.region
+      const valid =
+        Array.isArray(region) &&
+        region.length === 4 &&
+        region.every((n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 10000) &&
+        region[0] < region[2] &&
+        region[1] < region[3]
+      marks.push({ id, kind, color, points, quote, body, ...(valid ? { region } : {}) })
     } else if (kind === 'pen' || ((kind === 'highlight' || kind === 'box') && points.length === 4)) {
       marks.push({ id, kind, color, points })
     } else continue

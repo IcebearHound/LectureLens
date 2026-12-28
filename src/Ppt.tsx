@@ -20,6 +20,7 @@ import {
   Pencil,
   Redo2,
   Square,
+  Scan,
   Undo2,
   Trash2,
   X,
@@ -29,12 +30,18 @@ import { ExamLink } from './exam/ExamLink'
 import { Markdown, Prose } from './Prose'
 import { ExtractedText } from './PdfText'
 import { SourceLink } from './lens/Media'
+import { near, type Position } from './Floating'
+import { DefinitionCard } from './ReadingLookup'
+import { RegionPreview } from './Region'
+import { usePptSelection, regionAssistance, type SlideEvents } from './PptSelection'
+import { FormulaShelf } from './atlas/Formulas'
 import { SelectionEditor } from './SelectionTools'
 import { inkKey, inkLabels, palette, slideInk, type Ink, type Pin, type Stroke } from './slideInk'
 import './ppt.css'
 
 const tools = [
   ['pointer', '浏览', MousePointer2],
+  ['select', '框选', Scan],
   ['pen', '画笔', PenLine],
   ['highlight', '荧光笔', Highlighter],
   ['box', '方框', Square],
@@ -44,6 +51,7 @@ const tools = [
 ] as const
 type Tool = (typeof tools)[number][0]
 const hints = {
+  select: '拖框选中文字、公式或图片，松手选择操作',
   pen: '在原页上书写',
   highlight: '拖过要高亮的内容',
   box: '拖动框出重点',
@@ -52,7 +60,7 @@ const hints = {
   erase: '点一下要删除的标记',
 }
 type Assist = Pick<ComponentProps<typeof SelectionEditor>, 'ai' | 'unavailable' | 'connect' | 'definition'>
-type Props = { assist: Assist; children: (layer: ReactNode) => ReactNode }
+type Props = { assist: Assist; children: (layer: ReactNode, events: SlideEvents) => ReactNode }
 type Options = { tool: Tool; color: number; hidden: boolean }
 const initial: Options = { tool: 'pointer', color: 0, hidden: false }
 
@@ -64,14 +72,19 @@ export function PptSurface(props: Props) {
 }
 
 function Sheet({ assist, children, options, set }: Props & { options: Options; set: (o: Options) => void }) {
-  const { deck, page, state, save, immersive, go } = useRoom()
+  const room = useRoom()
+  const { deck, page, state, save, immersive, go } = room
+  const sheet = useRef<HTMLDivElement>(null)
+  const [card, show] = useState<{ id: string; at: Position }>()
+  const [explain, lecture] = useState(false)
   const { tool, color, hidden } = options
   const key = inkKey(deck.id, page.n)
   const raw = state[key]
   const marks = useMemo(() => slideInk(raw), [raw])
   const [editor, edit] = useState<Pin>()
   const pins = marks.filter((m): m is Pin => 'body' in m)
-  const whole = pins.find((m) => m.kind === 'definition' && !m.quote)
+  const whole = pins.find((m) => m.kind === 'definition' && !m.quote && !m.region)
+  const selected = card && pins.find((p) => p.id === card.id)
   const [history, remember] = useState<{ current: unknown; back: Ink[][]; forward: Ink[][] }>()
   // A sync from another reader invalidates this page's local undo stack.
   const { back, forward } = history && history.current === raw ? history : { back: [], forward: [] }
@@ -112,21 +125,29 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
     window.addEventListener('keydown', keys, true)
     return () => window.removeEventListener('keydown', keys, true)
   })
-  const add = (mark: Ink) => {
+  const add = (mark: Ink, ai = false) => {
+    lecture(ai)
     if ('body' in mark) {
-      browse()
+      set({ ...options, hidden: false, tool: 'pointer' })
       edit(mark)
-    } else apply([...marks, mark])
+    } else {
+      if (hidden || tool === 'select') set({ ...options, hidden: false, tool: 'pointer' })
+      apply([...marks, mark])
+    }
   }
+  const selection = usePptSelection(tool, add)
+  const regionAI =
+    editor?.region &&
+    regionAssistance(room, editor.region, sheet.current?.querySelector('.image-inner > img') || null)
   return (
     <>
-      <div className="slide-card raw-card ppt-card">
+      <div ref={sheet} className="slide-card raw-card ppt-card">
         <div className="ppt-tools" role="group" aria-label="PPT 标记工具">
           {tools.map(([id, label, Icon]) => (
             <button
               key={id}
               aria-pressed={id === tool}
-              title={label}
+              title={id === 'pointer' ? '拖动框选，按住 Alt 拖动平移放大的原页' : label}
               aria-label={label}
               onClick={() => pick(id)}
             >
@@ -177,7 +198,24 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
             </button>
           </div>
         )}
-        {children(!hidden && <Layer marks={marks} options={options} add={add} remove={remove} edit={edit} />)}
+        {children(
+          <>
+            {!hidden && (
+              <Layer
+                marks={marks}
+                options={options}
+                add={add}
+                remove={remove}
+                edit={(p, trigger) =>
+                  p.kind === 'definition' ? show({ id: p.id, at: near(trigger) }) : edit(p)
+                }
+              />
+            )}
+            {selection.overlay}
+          </>,
+          selection.events,
+        )}
+        {selection.menu}
       </div>
       {!immersive && (
         <div className="ppt-below">
@@ -224,6 +262,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
                 <Markdown text={pin.body} />
               </section>
             ))}
+          <FormulaShelf did={deck.id} page={page} />
           <SlideReading page={page} />
           {!hidden && marks.length > 0 && (
             <button
@@ -238,19 +277,41 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
           )}
         </div>
       )}
+      {card && selected && !hidden && (
+        <DefinitionCard
+          at={card.at}
+          quote={selected.quote || (selected.region ? '选区释义' : '本页释义')}
+          body={selected.body}
+          close={() => show(undefined)}
+          edit={() => {
+            show(undefined)
+            edit(selected)
+          }}
+        >
+          {selected.region && <RegionPreview region={selected.region} />}
+        </DefinitionCard>
+      )}
       {editor && (
         <SelectionEditor
           slide={page.n}
           {...assist}
+          preview={editor.region && <RegionPreview region={editor.region} />}
+          lecture={explain}
+          ai={editor.region ? regionAI : assist.ai}
+          unavailable={editor.region ? '选区讲解需要在本机连接支持图片的模型。' : assist.unavailable}
           editor={{ action: editor.kind, quote: editor.quote }}
           existing={pins.find((p) => p.id === editor.id)}
-          close={() => edit(undefined)}
+          close={() => {
+            edit(undefined)
+            lecture(false)
+          }}
           persist={(value) => {
             if (value) {
               const updated = { ...editor, quote: value.quote.trim(), body: value.body }
               if (!pins.some((m) => m.id === editor.id)) apply([...marks, updated])
               else apply(marks.map((m) => (m.id === editor.id ? updated : m)))
             } else remove(editor.id)
+            lecture(false)
             edit(undefined)
           }}
         />
@@ -313,7 +374,7 @@ function Layer({
   options: Options
   add: (m: Ink) => void
   remove: (id: string) => void
-  edit: (m: Pin) => void
+  edit: (m: Pin, trigger: HTMLElement) => void
 }) {
   const { page } = useRoom()
   const active = useRef<Gesture | null>(null)
@@ -324,7 +385,7 @@ function Layer({
     return [scaled((e.clientX - r.left) / r.width), scaled((e.clientY - r.top) / r.height)]
   }
   const start = (e: PointerEvent<SVGSVGElement>) => {
-    if (!e.isPrimary || e.button !== 0 || tool === 'pointer' || tool === 'erase') return
+    if (!e.isPrimary || e.button !== 0 || tool === 'pointer' || tool === 'select' || tool === 'erase') return
     e.stopPropagation()
     const points = point(e)
     const id = crypto.randomUUID()
@@ -382,12 +443,44 @@ function Layer({
         }}
       >
         {marks.map((m) =>
-          'body' in m ? null : (
+          'body' in m ? (
+            m.region && (
+              <rect
+                key={m.id}
+                className="pin-area"
+                data-kind={m.kind}
+                x={m.region[0]}
+                y={m.region[1]}
+                width={m.region[2] - m.region[0]}
+                height={m.region[3] - m.region[1]}
+              />
+            )
+          ) : (
             <Shape key={m.id} stroke={m} erase={erasing ? () => remove(m.id) : undefined} />
           ),
         )}
         {draft && <Shape stroke={draft} />}
       </svg>
+      {tool === 'pointer' &&
+        pins.map((pin, i) => {
+          if (!pin.region || pin.kind !== 'definition') return null
+          const [l, t, r, b] = pin.region
+          return (
+            <button
+              type="button"
+              className="ppt-definition-area"
+              key={pin.id}
+              style={{
+                left: l / 100 + '%',
+                top: t / 100 + '%',
+                width: (r - l) / 100 + '%',
+                height: (b - t) / 100 + '%',
+              }}
+              aria-label={'查看选区释义 ' + (i + 1)}
+              onClick={(e) => edit(pin, e.currentTarget)}
+            />
+          )
+        })}
       {(tool === 'pointer' || erasing) &&
         pins.map((pin, i) => (
           <button
@@ -398,7 +491,7 @@ function Layer({
             style={{ left: pin.points[0] / 100 + '%', top: pin.points[1] / 100 + '%' }}
             aria-label={(erasing ? '删除' : '查看') + inkLabels[pin.kind] + ' ' + (i + 1)}
             onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => (erasing ? remove(pin.id) : edit(pin))}
+            onClick={(e) => (erasing ? remove(pin.id) : edit(pin, e.currentTarget))}
           >
             {i + 1}
           </button>

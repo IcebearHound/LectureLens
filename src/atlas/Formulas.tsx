@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Check, ChevronDown, Copy, Sigma } from 'lucide-react'
+import { OriginalFormula } from '../ReadingLookup'
 import { literal, useRoom, type Book, type Page } from '../model'
 import { pathTo } from './model'
 
@@ -56,7 +57,7 @@ function FormulaList({ did, page, atlas }: { did: string; page: Page; atlas: boo
   }
   return (
     <>
-      <small>从 PPTX 公式对象转写。分步内容可能并列，请对照原图。</small>
+      <small>单击公式查看释义。由 PPTX 转写，分步内容可能并列，请对照原图。</small>
       {page.formulas!.length > 8 && (
         <input
           type="search"
@@ -73,7 +74,7 @@ function FormulaList({ did, page, atlas }: { did: string; page: Page; atlas: boo
           return (
             <div key={s}>
               <div className="expression-line">
-                <code>{s}</code>
+                <OriginalFormula source={s} context={page.text} />
                 <button
                   className="icon-btn"
                   aria-label={s === copied ? '公式已复制' : '复制公式'}

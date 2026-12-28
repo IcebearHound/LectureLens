@@ -132,7 +132,7 @@
 .math-end {
   white-space: nowrap;
 }
-.math-end > .math {
+.math-end > .formula-link > .math {
   max-width: calc(100% - 1.1em);
 }
 .math {

@@ -161,7 +161,38 @@ def check_local_reader(page, work, endpoint):
     assert "这条选文批注" not in prompt and "独立用例的笔记" not in prompt
     button("保存释义").click()
     expect(page.locator(".ppt-note")).to_contain_text("模型返回的选文答复")
-    print("Local .lens: retained connection, page explanations, privacy and annotations OK")
+    button("编辑本页释义").click()
+    page.get_by_label("个人释义草稿").fill(
+        "独立用例的私人批注：$v=d/t$，其中 v 表示平均速度，d 表示路程，t 表示用时。"
+    )
+    button("保存释义").click()
+    page.locator(".ppt-note .math").click()
+    card = page.get_by_role("dialog", name="公式释义")
+    expect(card.locator("dt")).to_have_text(["v", "d", "t"])
+    expect(card).to_contain_text("平均速度")
+    count = len(Writer.requests)
+    card.get_by_role("button", name="AI 逐项讲解").click()
+    expect(card).to_contain_text("模型返回的选文答复")
+    assert len(Writer.requests) == count + 1
+    prompt = Writer.requests[-1]["messages"][-1]["content"]
+    assert "v=d/t" in prompt and "每个字母" in prompt and "独立用例的私人批注" not in prompt
+    page.keyboard.press("Escape")
+    paper = page.locator(".image-inner")
+    rect = paper.bounding_box()
+    page.mouse.move(rect["x"] + 10, rect["y"] + 20)
+    page.mouse.down()
+    page.mouse.move(rect["x"] + 200, rect["y"] + 130, steps=6)
+    page.mouse.up()
+    page.get_by_role("menuitem", name="AI 讲解").click()
+    with page.expect_request("**/api/lens/region") as sent:
+        button("发送选区给 AI 讲解").click()
+    assert set(sent.value.post_data_json) == {"png", "model", "question"}
+    expect(page.locator(".selection-answer")).to_contain_text("模型返回的选区答复")
+    msg = Writer.requests[-1]["messages"]
+    assert len(msg) == 2 and msg[1]["content"][1]["type"] == "image_url"
+    assert "私人批注" not in str(msg)
+    page.keyboard.press("Escape")
+    print("Local .lens: connection, page, formula and cropped-image explanations, privacy and annotations OK")
 
 
 def check_reader(browser, base, work, library):

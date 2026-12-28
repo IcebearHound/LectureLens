@@ -4,6 +4,7 @@ import { Maximize2 } from 'lucide-react'
 import { PageImage } from './lens/Media'
 import { Modal } from './common'
 import { imgUrl, readingText, type Page, type MathBox, type MathRun } from './model'
+import { FormulaNotes, OriginalFormula } from './ReadingLookup'
 import { Prose } from './Prose'
 import { regions, inlineClips, visualLines } from './pdfRanges'
 import './pdf-text.css'
@@ -55,7 +56,7 @@ export function Clip({
         type="button"
         onClick={() => open(true)}
         aria-label={'放大' + name}
-        title="放大公式 · 查看提取文字"
+        title="放大公式 · 查看释义与提取文字"
       >
         {image(false)}
         {!inline && <Maximize2 size={13} />}
@@ -74,6 +75,8 @@ export function Clip({
                   {image(true)}
                 </div>
               </div>
+              <h3>公式释义</h3>
+              <FormulaNotes source={label} context={readingText(page)} extracted close={() => open(false)} />
               <details>
                 <summary>查看提取的字符（位置与符号可能失真）</summary>
                 <pre>{label}</pre>
@@ -130,6 +133,34 @@ export function TextWithMath({
   )
 }
 
+function pageLines(page: Page) {
+  return visualLines(
+    (page.ligatures || []).reduce((text, [from, to]) => text.replaceAll(from, () => to), page.text),
+    page.mathJoins,
+  )
+}
+
+// Only use verified positions on the original page, never on an animation frame.
+export function FormulaHits({ page }: { page: Page }) {
+  if (!page.mathBlocks?.length && !page.mathRuns?.length) return null
+  const lines = pageLines(page)
+  const text = lines.join('\n')
+  return (
+    <>
+      {regions(lines, page.mathBlocks).map(
+        ({ parts, box }, i) =>
+          box &&
+          parts.join('').trim() && (
+            <OriginalFormula key={i} box={box} source={parts.join(' ')} context={page.text} />
+          ),
+      )}
+      {inlineClips(text, page.mathRuns, 0).map(({ from, to, box }) => (
+        <OriginalFormula key={from} box={box} source={text.slice(from, to)} context={page.text} />
+      ))}
+    </>
+  )
+}
+
 // A raw-text switch keeps every original glyph, page number and footer available
 // for copying. The positioned presentation never alters source/search offsets.
 export function ExtractedText({
@@ -154,10 +185,7 @@ export function ExtractedText({
         <Prose text={body.slice(skip)} choose={choose} only={only} />
       </p>
     )
-  const lines = visualLines(
-    (page.ligatures || []).reduce((text, [from, to]) => text.replaceAll(from, () => to), body),
-    page.mathJoins,
-  )
+  const lines = pageLines(page)
   if (skip) lines[0] = ''
   let row = 0
   return (

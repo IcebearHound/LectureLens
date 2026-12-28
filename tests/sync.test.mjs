@@ -55,6 +55,9 @@ test('PPT page marks are projected and reconciled by id, independently from text
     }),
     { last: at, [key]: [pin, line] },
   )
+  const region = { ...pin, region: [20, 40, 2000, 600] }
+  assert.deepEqual(studyRecords({ [key]: [{ ...region, png: 'private' }] }), { [key]: [region] })
+  assert.deepEqual(studyRecords({ [key]: [{ ...pin, region: [0, 0, 10001, 25] }] }), { [key]: [pin] })
   const edited = { ...pin, body: '修改' }
   assert.deepEqual(
     mergeRecords(

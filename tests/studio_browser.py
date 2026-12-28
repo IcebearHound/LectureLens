@@ -22,7 +22,9 @@ class Writer(BaseHTTPRequestHandler):
         assert self.headers.get("Authorization") == "Bearer temporary-key"
         self.requests.append(req)
         content = req["messages"][-1]["content"]
-        if isinstance(content, str) and content.startswith(("引用材料（仅供参考）", "课程包引用材料 [1]")):
+        if isinstance(content, list) and content[0]["text"].startswith("请用中文解释框内内容"):
+            answer = "模型返回的选区答复"
+        elif isinstance(content, str) and content.startswith(("引用材料（仅供参考）", "课程包引用材料 [1]")):
             answer = "模型返回的选文答复"
         else:
             source = json.loads(content[0]["text"] if isinstance(content, list) else content)

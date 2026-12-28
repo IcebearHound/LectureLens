@@ -1065,10 +1065,10 @@
   color: var(--text);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  user-select: all;
+  user-select: text;
   font: 500 14.5px/1.65 var(--code);
 }
-.expression-line button {
+.expression-line .icon-btn {
   flex: none;
   height: 30px;
   width: 30px;
