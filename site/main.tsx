@@ -39,6 +39,7 @@ import {
 } from 'lucide-react'
 import { Gateway, ServiceButton } from '../src/control/Connect'
 import { firstVisit, Tour } from '../src/control/Tour'
+import { ReadingLookup } from '../src/ReadingLookup'
 import { ReadingArea, useSelectionTools } from '../src/SelectionTools'
 import { preferences } from '../src/preferences'
 import { hosted } from '../src/service'
@@ -520,7 +521,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     <Outline key={chapter.code} current={current} jump={jump} history={() => open('records')} />
   )
   const inspector = (
-    <>
+    <ReadingLookup.Provider value={selection.formulas}>
       <div className="pane-tabs">
         <button aria-pressed={tab === 'terms'} onClick={() => choose('terms')}>
           <BookA size={16} />
@@ -558,7 +559,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           glossary={() => open('terms')}
         />
       )}
-    </>
+    </ReadingLookup.Provider>
   )
   const next = items[index + 1]
   const value = { guide, terms, selectTerm, marked: !state.noMarks, state, save, notice, place }

@@ -45,7 +45,7 @@ export function SlideHits({
   const hits = !step ? page.hits : layer?.path === url && layer.revision === course.revision ? layer.hits : []
   return (
     <>
-      {!step && <FormulaHits page={page} />}
+      {!step && <FormulaHits did={did} page={page} />}
       {hits.map(([name, x, y, w, h, light], i) => (
         <button
           key={i}

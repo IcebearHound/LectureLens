@@ -428,12 +428,12 @@ function StepReader({
                     <b>
                       <Inline text={term.name} />
                     </b>
-                    　<Marked text={term.meaning} skip={term.name} choose={lookup} />
+                    　<Marked detectMath text={term.meaning} skip={term.name} choose={lookup} />
                     {term.example && (
                       <>
                         <br />
                         例如：
-                        <Marked text={term.example} skip={term.name} choose={lookup} />
+                        <Marked detectMath text={term.example} skip={term.name} choose={lookup} />
                       </>
                     )}
                   </p>

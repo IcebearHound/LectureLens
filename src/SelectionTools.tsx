@@ -70,12 +70,9 @@ export function useSelectionTools({
   const [editor, edit] = useState<Editor>()
   const [listing, list] = useState(false)
   const [card, show] = useState<{ at: AnchorPoint; term: Term } | { at: AnchorPoint; entry: Annotation }>()
+  const formulas = { definition, context, ai, unavailable, connect }
   const lookup = {
-    definition,
-    context,
-    ai,
-    unavailable,
-    connect,
+    ...formulas,
     term(name: string, trigger: HTMLElement) {
       const term = terms.get(name)
       if (!term) return
@@ -192,6 +189,7 @@ export function useSelectionTools({
     notice(value ? '已保存选文批注' : '已删除选文批注')
   }
   return {
+    formulas,
     area: { ref: content, lookup, onClickCapture, onContextMenu },
     button: entries.length > 0 && (
       <button
@@ -205,7 +203,7 @@ export function useSelectionTools({
       </button>
     ),
     layers: (
-      <>
+      <ReadingLookup.Provider value={formulas}>
         {card &&
           ('term' in card ? (
             <TermCard key={card.term.name} at={card.at} term={card.term} close={() => show(undefined)} />
@@ -325,7 +323,7 @@ export function useSelectionTools({
             close={() => edit(undefined)}
           />
         )}
-      </>
+      </ReadingLookup.Provider>
     ),
   }
 }

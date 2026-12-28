@@ -4,7 +4,9 @@ import {
   PDFDataRangeTransport,
   PDFWorker,
   type PDFDocumentLoadingTask,
+  type PDFPageProxy,
 } from 'pdfjs-dist'
+import { textLines } from '../formulaDetection'
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 GlobalWorkerOptions.workerSrc = worker
@@ -101,15 +103,17 @@ export function renderer(read: (path: string) => Promise<Blob>, onlineBase?: str
       }
     }
   }
-  return async (path: string, n: number, small: boolean, signal: AbortSignal) => {
-    const key = [path, n, small].join(':')
+  async function withPage<T>(
+    path: string,
+    n: number,
+    run: (page: PDFPageProxy) => Promise<T>,
+    signal?: AbortSignal,
+  ) {
     if (busy >= 2) await new Promise<void>((resolve) => queue.push(resolve))
     busy++
     let current = documents.get(path)
     try {
-      signal.throwIfAborted()
-      const cached = images.get(key)
-      if (cached) return cached
+      signal?.throwIfAborted()
       if (!current) current = { task: load(path), uses: 0 }
       current.uses++
       documents.delete(path)
@@ -122,9 +126,50 @@ export function renderer(read: (path: string) => Promise<Blob>, onlineBase?: str
             if (documents.get(path) === current) documents.delete(path)
             throw error
           })
-        signal.throwIfAborted()
+        signal?.throwIfAborted()
         const page = await doc.getPage(n)
-        signal.throwIfAborted()
+        try {
+          signal?.throwIfAborted()
+          return await run(page)
+        } finally {
+          page.cleanup()
+        }
+      } finally {
+        current.uses--
+        prune()
+      }
+    } finally {
+      busy--
+      queue.shift()?.()
+    }
+  }
+
+  // Ask for glyph positions only on original slides with notation. Share the
+  // already opened PDF and worker; a portable package needs no extra files.
+  function lines(path: string, n: number) {
+    return withPage(path, n, async (page) => {
+      const viewport = page.getViewport({ scale: 1 })
+      const { items } = await page.getTextContent()
+      return textLines(
+        items.flatMap((item) => {
+          if (!('str' in item) || !item.str.trim() || !item.width || !item.height) return []
+          const [x, y] = viewport.convertToViewportPoint(item.transform[4], item.transform[5])
+          return [{ text: item.str, x, y, width: item.width, height: item.height }]
+        }),
+        viewport.width,
+        viewport.height,
+      )
+    })
+  }
+  async function image(path: string, n: number, small: boolean, signal: AbortSignal) {
+    const key = [path, n, small].join(':')
+    signal.throwIfAborted()
+    const cached = images.get(key)
+    if (cached) return cached
+    return withPage(
+      path,
+      n,
+      async (page) => {
         const size = page.getViewport({ scale: 1 })
         const zoom = (small ? 360 : 2000) / Math.max(size.width, size.height)
         const viewport = page.getViewport({ scale: zoom })
@@ -150,15 +195,10 @@ export function renderer(read: (path: string) => Promise<Blob>, onlineBase?: str
         } finally {
           signal.removeEventListener('abort', abort)
           canvas.width = canvas.height = 0
-          page.cleanup()
         }
-      } finally {
-        current.uses--
-        prune()
-      }
-    } finally {
-      busy--
-      queue.shift()?.()
-    }
+      },
+      signal,
+    )
   }
+  return { image, lines }
 }

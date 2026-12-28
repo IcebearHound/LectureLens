@@ -71,6 +71,14 @@
   text-align: left;
   min-width: 0;
 }
+.hit.formula-hit {
+  background: linear-gradient(transparent 83%, #0d9c9426);
+  box-shadow: inset 0 -1.5px #088c898f;
+}
+.hit.formula-hit:is(:hover, :focus-visible) {
+  background: #35bda71f;
+  box-shadow: 0 0 0 1.5px #07817d;
+}
 .formula-original {
   display: block;
   text-align: center;
@@ -93,7 +101,7 @@
   grid-template-columns: minmax(48px, 18%) minmax(0, 1fr);
   gap: 10px;
   border-bottom: 1px solid var(--line);
-  padding: 9px 0;
+  padding: 7px 0;
 }
 .formula-notes dt {
   color: var(--accent-ink);
@@ -104,6 +112,8 @@
 }
 .formula-notes dd small {
   margin-left: 8px;
+  font-size: 12px;
+  color: var(--muted);
   white-space: nowrap;
 }
 .formula-assist,

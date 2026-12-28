@@ -3,6 +3,7 @@ import { Fragment, Suspense, lazy, createElement, useMemo, type ReactNode } from
 import type { Token } from 'markdown-it'
 import { useTeaching } from './model'
 import { inlineTerms } from './termTokens'
+import { normalizeScripts, plainFormulas } from './formulaDetection'
 import { parseMarkup } from './markup'
 import './prose.css'
 
@@ -47,6 +48,7 @@ export function PlainTerms({
 type Options = {
   text: string
   formulaContext?: string
+  detectMath?: boolean
   terms?: boolean
   only?: string[]
   skip?: string
@@ -61,7 +63,7 @@ type Options = {
 }
 function words(text: string, opts: Options): ReactNode {
   const { skip, only, choose, force, cite, terms } = opts
-  const plain = (s: string) =>
+  const prose = (s: string) =>
     opts.decorate ? (
       opts.decorate(s)
     ) : terms === false ? (
@@ -69,6 +71,29 @@ function words(text: string, opts: Options): ReactNode {
     ) : (
       <PlainTerms text={s} skip={skip} only={only} choose={choose} force={force} />
     )
+  const plain = (s: string) => {
+    if (!opts.detectMath) return prose(s)
+    const spans = plainFormulas(s)
+    if (!spans.length) return prose(s)
+    const nodes: ReactNode[] = []
+    let pos = 0
+    for (const { start, end, source } of spans) {
+      if (start > pos) nodes.push(<Fragment key={'p' + pos}>{prose(s.slice(pos, start))}</Fragment>)
+      const tex = normalizeScripts(source).replace(/(?<![_^])\{([^{}]*)\}/g, '\\{$1\\}')
+      nodes.push(
+        <Suspense key={start} fallback={source}>
+          <Formula
+            display={false}
+            source={tex}
+            context={opts.formulaContext || [skip, opts.text].join('\n')}
+          />
+        </Suspense>,
+      )
+      pos = end
+    }
+    if (pos < s.length) nodes.push(<Fragment key={'p' + pos}>{prose(s.slice(pos))}</Fragment>)
+    return nodes
+  }
   return !cite
     ? plain(text)
     : text.split(/(\[\d+\])/g).map((s, i) => {

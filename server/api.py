@@ -17,7 +17,7 @@ from starlette.staticfiles import StaticFiles
 
 from . import store, tutor, atlas_routes, studio, studio_routes, lens_routes, author_routes, control
 from .config import STATIC, ASSETS
-from .render import page_png
+from .render import page_png, raw_pages, strip_private
 from .importer import ImportQueue, ingest
 from .kinds import preference, folder_hint, recognize
 from .documents import project_archive
@@ -362,11 +362,20 @@ def asset(req):
             media_type="application/octet-stream",
         )
     if (
-        not re.fullmatch(r"[1-9]\d*\.(?:png|webp|lesson\.png)", file)
+        not re.fullmatch(r"[1-9]\d*\.(?:png|webp|lesson\.png|lines\.json)", file)
         or int(file.split(".")[0]) > deck["count"]
     ):
         return Response(status_code=404)
     headers = {"Cache-Control": "private,max-age=86400,immutable"}
+    if file.endswith(".lines.json"):
+        n = int(file.split(".")[0])
+        page = next((row for row in raw_pages(folder) if row["n"] == n), None)
+        if not page:
+            return Response(status_code=404)
+        return JSONResponse(
+            [[s, boxes] for s, boxes, *_ in page["lines"] if strip_private(s) == s and len(s) == len(boxes)],
+            headers={"Cache-Control": "private, no-cache"},
+        )
     if file.endswith(".lesson.png"):
         from .studio_images import attachment
 

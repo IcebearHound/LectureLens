@@ -1,3 +1,5 @@
+import { normalizeScripts } from './formulaDetection.ts'
+
 // Read the notation, not KaTeX's duplicated visual/accessibility text. Keep
 // case, indices and primes distinct. A structural role is not a subject definition.
 const greek = new Map<string, string>()
@@ -9,9 +11,9 @@ names.split(' ').forEach((name, i) => {
   greek.set(name[0].toUpperCase() + name.slice(1), letter.toUpperCase())
 })
 function notation(text: string) {
-  return text
-    .replace(/[₀-₉]+/g, (s) => '_' + [...s].map((n) => n.charCodeAt(0) - 8320).join(''))
-    .normalize('NFKC')
+  return normalizeScripts(text)
+    .replace(/\\([{}])/g, '$1')
+    .replace(/V_([nt])\b/g, (_, letter: string) => 'V_' + letter.toUpperCase())
     .replace(/\\(?:begin|end|tag|label|text\w*|operatorname|color)\s*\{[^{}]*\}/g, ' ')
     .replace(/\\(?:mathrm|mathbf|mathit|mathcal|mathbb|boldsymbol)\s*\{([^{}]*)\}/g, '$1')
     .replace(
@@ -74,7 +76,7 @@ export function formulaGloss(
   glossary?: (key: string) => string | undefined,
 ) {
   const formula = notation(source).replace(functions, ' ')
-  const tight = formula.replace(/[\s{}*·×]/g, '').replace(/[。；，.]+$/, '')
+  const tight = formula.replace(/[\s{}*·×]/g, '').replace(/[。；，,;.]+$/, '')
   let text = notation(context.slice(0, 16000))
   // “F、m 和 a 分别表示合力、质量和加速度” is three definitions only if both lists agree.
   const paired =
@@ -97,6 +99,10 @@ export function formulaGloss(
       }
     }
   }
+  const grammar = /文法|产生式|非终结符|终结符/.test(text) || /V_N,V_T,P,S|[>〉]→/.test(tight)
+  if (grammar)
+    for (const [name] of formula.matchAll(/[<〈]\s*[\u4e00-\u9fff]{1,12}\s*[>〉]/g))
+      symbols.add(name.trim().replace(/\s/g, ''))
   const standard: Record<string, string> = {}
   const roles: Record<string, string> = {}
   if (/支持向量机|SVM|分类超平面|硬间隔|SMO\s*算法/i.test(text)) {
@@ -177,17 +183,6 @@ export function formulaGloss(
       [tight[2]]: '斜率，x 每增加 1 时 y 的变化量',
       b: '常数项，带符号的常数项是纵截距',
     })
-  } else if (/^G=\(V_?[NT],V_?[NT],P,S\)$/.test(tight)) {
-    summary = '这个四元组给出了文法的符号、替换规则和推导起点。'
-    Object.assign(standard, {
-      G: '文法',
-      V_N: '非终结符集合',
-      V_T: '终结符集合',
-      N: '下标 N 表示非终结符（nonterminal）',
-      T: '下标 T 表示终结符（terminal）',
-      P: '产生式集合',
-      S: '开始符号',
-    })
   } else if (/^M=\([A-Z],Σ,[δf],[a-z]_?0,[A-Z]\)$/.test(tight)) {
     summary = '这个五元组描述了有限自动机如何读入符号并在状态之间转移。'
     const [states, alphabet, delta, start, end] = tight.slice(3, -1).split(',')
@@ -199,6 +194,63 @@ export function formulaGloss(
       [start]: '初始状态',
       [end]: '接受状态集合',
     })
+  }
+  if (grammar && (/^(G(_\d+)?($|=)|L\(G|V_[NT]|[PS]=)/.test(tight) || tight.includes('→'))) {
+    const tuple = /^(G(?:_\d+)?)=\(V_N,V_T,P,S\)$/.exec(tight)
+    const example = /G_\d+/.test(tight) || /[<〈]/.test(tight) || /^V_[NT]=/.test(tight)
+    const definitions = new Map<string, string>()
+    // Use assignments from this slide for its numbered grammar, not for the
+    // independent example that can occur in a dictionary definition.
+    if (example) {
+      for (const m of text.matchAll(/(?:^|[;\n])\s*(V_N|V_T|S)\s*=\s*([^;\n。]{1,90})/g)) {
+        if (!definitions.has(m[1])) definitions.set(m[1], m[2].trim())
+      }
+    }
+    const detail = (key: string) => (definitions.has(key) ? '，本例为 ' + definitions.get(key) : '')
+    Object.assign(standard, {
+      G: '文法，规定能生成哪些串',
+      V_N: '非终结符集合，可继续展开' + detail('V_N'),
+      V_T: '终结符集合，组成最终的串' + detail('V_T'),
+      P: '产生式集合，规定替换规则',
+      S: '开始符号，推导的起点' + detail('S'),
+    })
+    if (symbols.has('V_N')) standard.N = '下标 N 指非终结符'
+    if (symbols.has('V_T')) standard.T = '下标 T 指终结符'
+    for (const name of symbols) {
+      if (/^G_\d+$/.test(name))
+        standard[name] = '文法 G，下标 ' + name.slice(2) + ' 是编号'
+      if (/^[<〈]/.test(name)) {
+        const start = definitions.get('S')?.replace(/\s/g, '') === name
+        standard[name] = start
+          ? '文法的开始符号，也是非终结符，可按产生式展开'
+          : '尖括号中的名称表示一个非终结符，可按产生式继续替换'
+      }
+    }
+    if (tuple)
+      summary = '这个四元组定义了一套文法。从 S 出发，按 P 中的规则展开非终结符，直到只剩终结符。'
+    else if (/^L\(G(?:_\d+)?\)$/.test(tight)) {
+      standard.L = '语言，指这个文法所能生成的全部终结符串的集合'
+      const definition = /L\(G(?:_\d+)?\)\s*(?:表示|为|是)\s*([^。\n；]{1,70})/.exec(text)
+      summary = '括号里是文法，整个式子表示它生成的语言。' + (definition?'本例表示'+definition[1]+'。':'')
+    } else if (tight.includes('→')) {
+      const [left, right] = tight.replace(/^P=/, '').split('→')
+      if (left && right) {
+        summary =
+          '箭头表示可将 ' +
+          left +
+          ' 替换为 ' +
+          right +
+          '。' +
+          (/[|∣]/.test(right) ? '竖线分隔可选的替换方式。' : '')
+        if (right.startsWith(left)) summary += '右部以自身开头，这是左递归。'
+        else if (right.endsWith(left)) summary += '右部以自身结尾，这是右递归。'
+        for (const name of symbols) {
+          if (/^[a-z]$/.test(name)) roles[name] = '终结符，生成的串中会保留字符 ' + name
+          if (/^[A-Z]$/.test(name) && name === left && name !== 'S')
+            roles[name] = '产生式左部的非终结符，可以用箭头右边的串替换'
+        }
+      }
+    }
   }
   const parts = tight.split('=')
   const sum = /([∑∏])_([A-Za-zΑ-Ωα-ω])=([0-9]+)\^([A-Za-zΑ-Ωα-ω]|[0-9]+)/.exec(tight)
@@ -220,7 +272,7 @@ export function formulaGloss(
     if (explicit || known || family) {
       if (standard[name]) conflict = true
       add(explicit || known || family + note, explicit || !known ? '上下文' : '术语库')
-    } else if (standard[name]) add(standard[name], '常用记法')
+    } else if (standard[name]) add(standard[name], standard[name].includes('本例为') ? '上下文' : '常用记法')
     else if (sum && name === sum[2])
       add((sum[1] === '∑' ? '求和' : '连乘') + '下标，从 ' + sum[3] + ' 取到 ' + sum[4], '式中作用')
     else if (sum && name === sum[4]) add((sum[1] === '∑' ? '求和' : '连乘') + '的上限', '式中作用')

@@ -904,7 +904,7 @@ export function ReviewView() {
                   {revealed ? (
                     <div className="flash-answer">
                       <p>
-                        <Prose text={card.term.meaning} terms={false} />
+                        <Prose detectMath text={card.term.meaning} terms={false} />
                       </p>
                       {card.caution && <small>{card.caution}</small>}
                       {!card.caution && card.term.source === 'excerpt' && (
@@ -912,12 +912,12 @@ export function ReviewView() {
                       )}
                       {card.term.example && (
                         <p>
-                          <Prose text={card.term.example} terms={false} />
+                          <Prose detectMath text={card.term.example} terms={false} />
                         </p>
                       )}
                       {card.term.tip && (
                         <p>
-                          <Prose text={card.term.tip} terms={false} />
+                          <Prose detectMath text={card.term.tip} terms={false} />
                         </p>
                       )}
                     </div>
@@ -1319,7 +1319,7 @@ export function NotesView() {
                         <Inline text={t.name} />
                       </h3>
                       <p>
-                        <Prose text={t.meaning} terms={false} />
+                        <Prose detectMath text={t.meaning} terms={false} />
                       </p>
                     </button>
                     <ChevronRight size={18} />

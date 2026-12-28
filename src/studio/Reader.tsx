@@ -515,11 +515,11 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
               {terms.get(t.name)?.lesson ? '' : ' · 可对照课程词条'}
             </small>
             <p>
-              <Prose text={t.meaning} />
+              <Prose detectMath text={t.meaning} />
             </p>
             <p>
               例如：
-              <Prose text={t.example} />
+              <Prose detectMath text={t.example} />
             </p>
             <Cite entry={t} />
           </div>

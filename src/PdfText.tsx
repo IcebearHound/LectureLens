@@ -1,9 +1,10 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, useState, useEffect, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize2 } from 'lucide-react'
 import { PageImage } from './lens/Media'
 import { Modal } from './common'
-import { imgUrl, readingText, type Page, type MathBox, type MathRun } from './model'
+import { api, imgUrl, readingText, type Page, type MathBox, type MathRun } from './model'
+import { formulaRegions, plainFormulas, type FormulaRegion, type GlyphLine } from './formulaDetection'
 import { FormulaNotes, OriginalFormula } from './ReadingLookup'
 import { Prose } from './Prose'
 import { regions, inlineClips, visualLines } from './pdfRanges'
@@ -141,21 +142,49 @@ function pageLines(page: Page) {
 }
 
 // Only use verified positions on the original page, never on an animation frame.
-export function FormulaHits({ page }: { page: Page }) {
-  if (!page.mathBlocks?.length && !page.mathRuns?.length) return null
-  const lines = pageLines(page)
-  const text = lines.join('\n')
+export function FormulaHits({ page, did }: Source) {
+  const positioned = useMemo(() => {
+    const lines = pageLines(page)
+    const text = lines.join('\n')
+    const hits: { box: MathBox; source: string }[] = []
+    for (const { parts, box } of regions(lines, page.mathBlocks))
+      if (box && parts.join('').trim()) hits.push({ box, source: parts.join(' ') })
+    for (const { from, to, box } of inlineClips(text, page.mathRuns, 0))
+      hits.push({ box, source: text.slice(from, to) })
+    return hits
+  }, [page])
+  const [found, setFound] = useState<{ page: Page; hits: FormulaRegion[] }>()
+  useEffect(() => {
+    if (!page.formulas?.length && !plainFormulas(page.text).length) return
+    let active = true
+    api<GlyphLine[]>('files/' + did + '/' + page.n + '.lines.json')
+      .then((lines) => {
+        if (!active) return
+        const hits = formulaRegions(lines, page.formulas).filter(
+          ({ box: [x, y, r, b] }) =>
+            !positioned.some(
+              ({ box }) =>
+                box[0] <= (x + r) / 2 &&
+                box[2] >= (x + r) / 2 &&
+                box[1] <= (y + b) / 2 &&
+                box[3] >= (y + b) / 2,
+            ),
+        )
+        setFound({ page, hits })
+      })
+      .catch(() => {
+        // Older backends still provide positioned PDF runs and the formula list.
+        if (active) setFound(undefined)
+      })
+    return () => {
+      active = false
+    }
+  }, [page, did, positioned])
+  const context = [...(page.formulas || []), page.text].join('\n')
   return (
     <>
-      {regions(lines, page.mathBlocks).map(
-        ({ parts, box }, i) =>
-          box &&
-          parts.join('').trim() && (
-            <OriginalFormula key={i} box={box} source={parts.join(' ')} context={page.text} />
-          ),
-      )}
-      {inlineClips(text, page.mathRuns, 0).map(({ from, to, box }) => (
-        <OriginalFormula key={from} box={box} source={text.slice(from, to)} context={page.text} />
+      {[...positioned, ...(found?.page === page ? found.hits : [])].map(({ source, box }, i) => (
+        <OriginalFormula key={page.n + ':' + i} box={box} source={source} context={context} />
       ))}
     </>
   )

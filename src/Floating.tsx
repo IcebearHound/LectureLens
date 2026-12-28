@@ -30,8 +30,16 @@ export function Floating({
     const place = () => {
       const { clientWidth, clientHeight } = document.documentElement
       const maxTop = clientHeight - node.offsetHeight - 8
-      const top = at.y > maxTop ? (at.above ?? at.y) - node.offsetHeight : at.y
-      node.style.left = Math.max(8, Math.min(at.x, clientWidth - node.offsetWidth - 8)) + 'px'
+      let top = at.y > maxTop ? (at.above ?? at.y) - node.offsetHeight : at.y
+      let left = at.x
+      if (!menu && top < 8 && at.trigger) {
+        const r = (at.trigger.closest('.definition-card') || at.trigger).getBoundingClientRect()
+        if (r.right + node.offsetWidth + 16 <= clientWidth) left = r.right + 8
+        else if (r.left >= node.offsetWidth + 16) left = r.left - node.offsetWidth - 8
+        if (left !== at.x) top = (r.top + r.bottom - node.offsetHeight) / 2
+        else if (clientHeight - at.y >= (at.above || 0)) top = maxTop
+      }
+      node.style.left = Math.max(8, Math.min(left, clientWidth - node.offsetWidth - 8)) + 'px'
       node.style.top = Math.max(8, Math.min(top, maxTop)) + 'px'
     }
     place()
@@ -117,6 +125,8 @@ export function Floating({
       )}
       {children}
     </div>,
-    at.trigger?.closest('dialog') || document.body,
+    // A formula opened from a definition belongs to that card: focusing or
+    // scrolling the child must not dismiss its parent.
+    at.trigger?.closest('.definition-card,dialog') || document.body,
   )
 }

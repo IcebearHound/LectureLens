@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { readGoals } from '../src/exam/goals.ts'
 import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
+import { formulaRegions, plainFormulas, textLines } from '../src/formulaDetection.ts'
 import { formulaGloss } from '../src/formulaGloss.ts'
 import { parseMarkup, mathSpans } from '../src/markup.ts'
 import { inlineClips, regions, visualLines } from '../src/pdfRanges.ts'
@@ -184,6 +185,45 @@ test('formula definitions preserve indices and case without turning TeX commands
     formulaGloss('f(x)', '', (n) => (n === 'x' ? '输入信号' : undefined)).rows[1].description,
     '输入信号',
   )
+})
+
+test('plain terms and original PPT math map to the same grammar symbols, including subscripts', () => {
+  const plain = plainFormulas('通常记为 G=(Vₙ,Vₜ,P,S)。S→aS 或 S→b 可以生成 b、ab、aab 等。')
+  assert.deepEqual(
+    plain.map((s) => s.source),
+    ['G=(Vₙ,Vₜ,P,S)', 'S→aS', 'S→b'],
+  )
+  assert.deepEqual(plainFormulas('请打开 HTTP 链接或使用 Ctrl+C，代价为 50 元。'), [])
+  const tuple = 'G₁=(V_N, V_T,P,S),'
+  const lines = textLines(
+    [
+      { text: '有文法', x: 10, y: 30, width: 30, height: 10 },
+      { text: '𝐺', x: 40, y: 30, width: 8, height: 10 },
+      { text: '1', x: 48, y: 32, width: 5, height: 7 },
+      { text: '=(𝑉𝑁,𝑉𝑇,𝑃,𝑆)', x: 53, y: 30, width: 67, height: 10 },
+      { text: '其中', x: 120, y: 30, width: 20, height: 10 },
+      { text: 'S→aS', x: 40, y: 52, width: 32, height: 10 },
+    ],
+    200,
+    100,
+  )
+  const hits = formulaRegions(lines, [tuple])
+  assert.equal(hits.length, 2)
+  assert.equal(hits[0].source, tuple.slice(0, -1))
+  assert.equal(hits[0].box[0], 2000)
+  assert.equal(hits[0].box[2], 6000)
+  const context = '文法\nV_N={<数字串>,<数字>};V_T={0,1,2};\nS=<数字串>'
+  const { rows, summary } = formulaGloss(hits[0].source, context)
+  assert.match(summary, /四元组/)
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    ['G_1', 'V_N', 'N', 'V_T', 'T', 'P', 'S'],
+  )
+  assert.match(rows.at(-1).description, /开始符号.*数字串/)
+  assert.match(rows[3].description, /终结符集合.*0,1,2/)
+  assert.match(formulaGloss(plain[0].source, '文法').summary, /四元组/)
+  assert.match(formulaGloss(hits[1].source, '文法').summary, /右递归/)
+  assert.match(formulaGloss('L(G₁)', '文法').rows[0].description, /语言/)
 })
 
 test('lecture notation distinguishes a transpose, indexed samples and a grammar alphabet', () => {

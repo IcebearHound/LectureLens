@@ -455,7 +455,7 @@ async function openArchive(file: Blob, online?: Online) {
       n = (await frame(build[2], build[3], Number(build[4]))).n
     } else throw Error(invalid)
     renderer ??= import('./pdf').then((m) => m.renderer(read, online?.base))
-    return (await renderer)(file, n, original?.[3] === 'webp', signal)
+    return (await renderer).image(file, n, original?.[3] === 'webp', signal)
   }
   async function original(did: string) {
     const info = docs.get(did)
@@ -545,6 +545,9 @@ async function openArchive(file: Blob, online?: Online) {
           jobs: [],
           usage: { calls: 0, hits: 0 },
         }
+      const lines = /^files\/([a-z0-9-]+)\/([1-9]\d*)\.lines\.json$/.exec(url)
+      if (lines && docs.has(lines[1]) && renderer)
+        return (await renderer).lines(prefix(lines[1]) + 'document.pdf', Number(lines[2]))
       if (url === root) return book
       if (url === root + '/atlas') return atlas
       check(url.startsWith(root + '/'))

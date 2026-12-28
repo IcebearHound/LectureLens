@@ -259,7 +259,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
                   </strong>
                   <Pencil size={15} />
                 </button>
-                <Markdown text={pin.body} />
+                <Markdown detectMath={pin.kind === 'definition'} text={pin.body} />
               </section>
             ))}
           <FormulaShelf did={deck.id} page={page} />

@@ -74,7 +74,7 @@ function FormulaList({ did, page, atlas }: { did: string; page: Page; atlas: boo
           return (
             <div key={s}>
               <div className="expression-line">
-                <OriginalFormula source={s} context={page.text} />
+                <OriginalFormula source={s} context={[...page.formulas!, page.text].join('\n')} />
                 <button
                   className="icon-btn"
                   aria-label={s === copied ? '公式已复制' : '复制公式'}

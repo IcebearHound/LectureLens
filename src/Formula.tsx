@@ -30,12 +30,14 @@ const Equation = memo(function Equation({ source, display }: Omit<Props, 'contex
 
 // A formula can also occur in an answer choice, a navigation button or a link.
 // Do not create a second, competing action inside an existing control.
-function activate(node: HTMLSpanElement | null) {
-  if (!node || node.closest('button,a,summary,[role=button],.definition-card,[contenteditable]')) return
+function activate(node: HTMLSpanElement | null, source: string) {
+  if (!node || node.parentElement?.closest('button,a,summary,[role=button],.formula-notes,[contenteditable]'))
+    return
   node.tabIndex = 0
   node.role = 'button'
   node.setAttribute('aria-haspopup', 'dialog')
   node.title = '查看公式释义'
+  node.setAttribute('aria-label', '公式释义：' + source)
 }
 
 export default memo(function Formula({ source, display, context }: Props) {
@@ -44,7 +46,7 @@ export default memo(function Formula({ source, display, context }: Props) {
   return (
     <>
       <span
-        ref={activate}
+        ref={(node) => activate(node, source)}
         className={'formula-link' + (display ? ' block' : '')}
         onClick={(e) => {
           if (e.currentTarget.role === 'button' && (!e.detail || window.getSelection()?.isCollapsed))

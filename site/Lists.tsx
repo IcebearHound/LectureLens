@@ -193,7 +193,7 @@ export function TermPane({
             </button>
           </div>
           <p className="term-body">
-            <Marked text={t.meaning} skip={t.name} />
+            <Marked detectMath text={t.meaning} skip={t.name} />
           </p>
           {t.example && (
             <div className="example-box">
@@ -202,7 +202,7 @@ export function TermPane({
                 举个例子
               </h4>
               <p>
-                <Marked text={t.example} skip={t.name} />
+                <Marked detectMath text={t.example} skip={t.name} />
               </p>
             </div>
           )}
@@ -213,7 +213,7 @@ export function TermPane({
                 易混点
               </h4>
               <p>
-                <Marked text={t.tip} skip={t.name} />
+                <Marked detectMath text={t.tip} skip={t.name} />
               </p>
             </div>
           )}
@@ -375,7 +375,7 @@ export function Finder({
                       <Inline text={t.en} />
                     </small>
                     <p>
-                      <Prose text={t.meaning} terms={false} />
+                      <Prose detectMath text={t.meaning} terms={false} />
                     </p>
                   </span>
                   {!!state[starKey(t.name)] && <Star size={15} />}
@@ -543,7 +543,7 @@ export function Records({
                   <Inline text={t.en} />
                 </small>
                 <p>
-                  <Prose text={t.meaning} terms={false} />
+                  <Prose detectMath text={t.meaning} terms={false} />
                 </p>
               </span>
               <ChevronRight size={16} />

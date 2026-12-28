@@ -157,9 +157,9 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
       )}
       <p className="term-body">
         {item.lesson ? (
-          <Prose text={item.meaning} skip={item.name} choose={choose} />
+          <Prose detectMath text={item.meaning} skip={item.name} choose={choose} />
         ) : (
-          <Marked text={item.meaning} skip={item.name} choose={choose} />
+          <Marked detectMath text={item.meaning} skip={item.name} choose={choose} />
         )}
       </p>
       {item.lesson && (
@@ -243,9 +243,9 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
           </h4>
           <p>
             {item.lesson ? (
-              <Prose text={item.example} skip={item.name} choose={choose} />
+              <Prose detectMath text={item.example} skip={item.name} choose={choose} />
             ) : (
-              <Marked text={item.example} skip={item.name} choose={choose} />
+              <Marked detectMath text={item.example} skip={item.name} choose={choose} />
             )}
           </p>
         </div>
@@ -257,7 +257,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
             易混点
           </h4>
           <p>
-            <Marked text={item.tip} skip={item.name} choose={choose} />
+            <Marked detectMath text={item.tip} skip={item.name} choose={choose} />
           </p>
         </div>
       )}

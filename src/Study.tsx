@@ -1,4 +1,4 @@
-import { useTermClick } from './ReadingLookup'
+import { ReadingLookup, useTermClick } from './ReadingLookup'
 import { PptSurface } from './Ppt'
 import { inkKey } from './slideInk'
 import { Inline } from './Prose'
@@ -1494,7 +1494,9 @@ export function StudyView() {
           )}
         </div>
       </ReadingArea>
-      <Inspector />
+      <ReadingLookup.Provider value={selection.formulas}>
+        <Inspector />
+      </ReadingLookup.Provider>
       {selection.layers}
     </div>
   )

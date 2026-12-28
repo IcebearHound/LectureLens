@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { ArrowRight, Pencil, Sparkles } from 'lucide-react'
 import { Floating, near, type Position } from './Floating'
-import { errorText, useTeaching, type MathBox, type Term } from './model'
+import { errorText, useTeaching, type MathBox, type Region, type Term } from './model'
 import { Markdown, Prose } from './Prose'
 import { Spinner } from './common'
 import { formulaGloss } from './formulaGloss'
@@ -15,7 +15,7 @@ export type Assistance = {
 }
 type Lookup = Assistance & {
   context: string
-  term: (name: string, trigger: HTMLElement) => void
+  term?: (name: string, trigger: HTMLElement) => void
 }
 export const ReadingLookup = createContext<Lookup | null>(null)
 
@@ -23,7 +23,7 @@ export const ReadingLookup = createContext<Lookup | null>(null)
 // own navigation. Reading links also work when the inspector is collapsed.
 export function useTermClick(fallback: (name: string) => void) {
   const lookup = useContext(ReadingLookup)
-  return (name: string, trigger: HTMLElement) => (lookup ? lookup.term(name, trigger) : fallback(name))
+  return (name: string, trigger: HTMLElement) => (lookup?.term ? lookup.term(name, trigger) : fallback(name))
 }
 
 export function DefinitionCard({
@@ -45,7 +45,7 @@ export function DefinitionCard({
     <Floating at={at} title="个人释义" close={close}>
       {children}
       {quote && <h3>{quote}</h3>}
-      <Markdown text={body} />
+      <Markdown detectMath text={body} />
       <button type="button" className="link-btn" onClick={edit}>
         <Pencil size={14} />
         编辑释义
@@ -68,11 +68,11 @@ export function TermCard({ at, term, close }: { at: Position; term: Term; close:
         {current.name} {current.en && <small>{current.en}</small>}
       </h3>
       <p>
-        <Prose text={current.meaning} skip={current.name} choose={choose} />
+        <Prose detectMath text={current.meaning} skip={current.name} choose={choose} />
       </p>
       {current.example && (
         <p className="definition-example">
-          <b>例如</b> <Prose text={current.example} skip={current.name} choose={choose} />
+          <b>例如</b> <Prose detectMath text={current.example} skip={current.name} choose={choose} />
         </p>
       )}
       <div className="spread">
@@ -143,7 +143,9 @@ export function FormulaNotes({
           {rows.map(({ name, description, source }) => (
             <div key={name}>
               <dt>
-                <code>{name}</code>
+                <code>
+                  <Scripted text={name} />
+                </code>
               </dt>
               <dd>
                 {description}
@@ -199,6 +201,12 @@ export function FormulaNotes({
   )
 }
 
+function Scripted({ text }: { text: string }) {
+  return text
+    .split(/(_(?:\{[A-Za-z0-9]+\}|[A-Za-z]|\d+))/g)
+    .map((part, i) => (i % 2 ? <sub key={i}>{part.replace(/[_{}]/g, '')}</sub> : part))
+}
+
 export function OriginalFormula({
   source,
   context,
@@ -206,7 +214,7 @@ export function OriginalFormula({
 }: {
   source: string
   context: string
-  box?: MathBox
+  box?: MathBox | Region
 }) {
   const [at, set] = useState<Position>()
   const close = () => set(undefined)
@@ -230,7 +238,9 @@ export function OriginalFormula({
       </button>
       {at && (
         <Floating at={at} title="公式释义" close={close}>
-          <code className="formula-original">{source}</code>
+          <code className="formula-original">
+            <Scripted text={source} />
+          </code>
           <FormulaNotes source={source} context={context} extracted close={close} />
         </Floating>
       )}
