@@ -91,6 +91,50 @@ def annotate(page):
     page.set_viewport_size({"width": 1440, "height": 920})
 
 
+def copy_original(page, office):
+    paper = page.locator(".image-inner")
+    start = page.url
+    for mode in ("ppt", "page"):
+        page.goto(start.replace("/ppt/3", f"/{mode}/3"))
+        expect(paper.locator("img")).to_be_visible(timeout=30000)
+        page.wait_for_function("document.querySelector('.image-inner img')?.naturalWidth > 0")
+        bounds = paper.bounding_box()
+
+        def sweep(a, b, x, y):
+            def at(u, v):
+                return bounds["x"] + u * bounds["width"], bounds["y"] + v * bounds["height"]
+
+            page.mouse.move(*at(a, b))
+            page.mouse.down()
+            page.mouse.move(*at(x, y), steps=8)
+            expect(page.locator(".ppt-selection")).to_be_visible()
+            page.mouse.up()
+            expect(page.get_by_role("menuitem", name="复制文字", exact=True)).to_be_enabled()
+            expect(page.locator(".definition-card")).to_have_count(0)
+            return page.evaluate("String(window.getSelection())")
+
+        if office:
+            chosen = sweep(0.02, 0.02, 0.98, 0.95)
+            assert len(chosen) > 4 and "\ufffd" not in chosen
+        else:
+            # Start over a clickable term, cross a line with no vertical movement.
+            chosen = sweep(127 / 840, 159 / 480, 53 / 840, 159 / 480)
+            assert chosen == "高速缓存", chosen
+        page.keyboard.press("Control+c")
+        assert page.evaluate("navigator.clipboard.readText()").replace("\r\n","\n") == chosen
+        page.keyboard.press("Escape")
+        if not office:
+            chosen = sweep(0.04, 0.28, 0.7, 0.49)
+            assert chosen == "高速缓存（Cache）：存储最近访问的数据副本。\n什么是缓存命中？", chosen
+            page.screenshot(path=CHECKS / f"copy-{mode}.png")
+            page.get_by_role("menuitem", name="复制文字", exact=True).click()
+            expect(page.locator(".ppt-selection")).to_have_count(0)
+            assert page.evaluate("navigator.clipboard.readText()").replace("\r\n","\n") == chosen
+        assert not Stub.requests
+    page.goto(start)
+    expect(page.locator(".ppt-ink")).to_be_visible()
+
+
 def select_region(page, endpoint):
     paper = page.locator(".image-inner")
     menu = page.get_by_role("menu", name="PPT 选区")
@@ -111,7 +155,7 @@ def select_region(page, endpoint):
         assert abs(page.locator(".ppt-selection").bounding_box()["width"] / w - 0.43) < 0.01
 
     drag()
-    expect(item).to_have_text(["高亮", "方框标记", "写评论", "生成释义", "AI 讲解", "复制选区图片"])
+    expect(item).to_have_text([re.compile("^复制文字"), "高亮", "方框标记", "写评论", "生成释义", "AI 讲解", "复制选区图片"])
     page.screenshot(path=CHECKS / "ppt-region.png")
     paper.click(button="right", position={"x": 100, "y": paper.bounding_box()["height"] * 0.35})
     assert (
@@ -124,6 +168,7 @@ def select_region(page, endpoint):
     expect(page.locator('[data-ink="highlight"]')).to_have_count(0)
     click("框选")
     drag()
+    item.filter(has_text="高亮").focus()
     page.keyboard.press("ArrowDown")
     page.keyboard.press("Enter")
     expect(page.locator('[data-ink="box"]')).to_have_count(2)
@@ -199,6 +244,7 @@ def run(page, base, office, endpoint):
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     expect(page).to_have_url(re.compile("/ppt/3$"))
+    copy_original(page, office)
     annotate(page)
     select_region(page, endpoint)
     page.get_by_role("button", name="收藏与笔记", exact=True).click()
@@ -215,7 +261,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with isolated_app(args.dist, seed=False) as (origin, endpoint, _), sync_playwright() as pw:
         browser = pw.chromium.launch()
-        page = browser.new_page(viewport={"width": 1440, "height": 920})
+        page = browser.new_page(viewport={"width": 1440, "height": 920}, permissions=["clipboard-read", "clipboard-write"])
         try:
             run(page, origin, args.office, endpoint)
         except Exception:

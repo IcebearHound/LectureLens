@@ -5,6 +5,9 @@ import { readGoals } from '../src/exam/goals.ts'
 import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
 import { formulaRegions, plainFormulas, textLines } from '../src/formulaDetection.ts'
+import { dragBox, readableLayer, readBox } from '../src/sourceText.ts'
+import { openLayer } from '../src/lens/textLayer.ts'
+import { gzipSync } from 'node:zlib'
 import { formulaGloss } from '../src/formulaGloss.ts'
 import { parseMarkup, mathSpans } from '../src/markup.ts'
 import { inlineClips, regions, visualLines } from '../src/pdfRanges.ts'
@@ -146,6 +149,27 @@ test('translation uses the chosen session connection without reusing credentials
   assert.equal(translationChoice(), undefined)
   saveTranslation()
   assert.equal(translationChoice().local, true)
+})
+
+test('dragging horizontally selects real Unicode glyphs and isolates rows, including local OCR', async () => {
+  const row = (y) => ['甲𝑏 + 乙', [...'甲𝑏 + 乙'].map((_, i) => [i * 200, y, 200 + i * 200, y + 280]), 0, 0]
+  const blob = (data) => new Blob([gzipSync(data)])
+  const first = { n: 1, lines: [] }
+  const second = { n: 2, lines: [row(900), row(900)] }
+  for (const gap of ['', '\r\n']) {
+    const layer = await openLayer(
+      blob('[' + gap + JSON.stringify(first) + ',' + gap + JSON.stringify(second) + gap + ']'),
+      blob(JSON.stringify({ 2: [row(1500)] })),
+    )
+    assert.deepEqual(layer(1), [])
+    const data = readableLayer(layer(2))
+    const box = dragBox([1000, 920], [215, 920], data)
+    assert.deepEqual(box, [215, 900, 1000, 1180])
+    assert.equal(readBox(data, box).text, '𝑏 +')
+    assert.equal(readBox(data, [0, 800, 1300, 1800]).text, '甲𝑏 + 乙\n甲𝑏 + 乙')
+    assert.equal(readBox(data, [0, 2000, 1300, 3000]).text, '')
+  }
+  assert.deepEqual(readableLayer([['X', [[0, 0, NaN, 4]]], null]), [])
 })
 
 test('formula definitions preserve indices and case without turning TeX commands into variables', () => {

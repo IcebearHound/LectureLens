@@ -1,21 +1,25 @@
-import { useRef, useState, type HTMLAttributes, type PointerEvent } from 'react'
-import { BookOpenText, Copy, Highlighter, MessageSquare, Sparkles, Square } from 'lucide-react'
+import { useEffect, useRef, useState, type HTMLAttributes, type PointerEvent } from 'react'
+import { BookOpenText, Copy, Highlighter, Image, MessageSquare, Sparkles, Square } from 'lucide-react'
 import { Floating, type Position } from './Floating'
 import { api, errorText, useRoom, type Answer, type Region, type Room } from './model'
 import { reader } from './lens/portable'
 import { hosted } from './service'
 import { modelLabel } from './studio/Connection'
 import type { Ink, Pin } from './slideInk'
+import { dragBox, limit, readBox, type Point } from './sourceText'
+import { copyText, useSourceText } from './useSourceText'
+import { PageImage } from './lens/Media'
 
-export type SlideEvents = HTMLAttributes<HTMLDivElement>
+export type SlideTools = { tool: string; add: (mark: Ink, explain?: boolean) => void }
 type Selected = { box: Region; at: Position; image: HTMLImageElement }
-type Drag = { id: number; x: number; y: number; moved: boolean }
-const limit = (n: number) => Math.round(Math.min(10000, Math.max(0, n)))
-function point(el: HTMLElement, x: number, y: number) {
+type Drag = { id: number; start: Point; x: number; y: number }
+function point(el: HTMLElement, x: number, y: number): Point {
   const r = el.getBoundingClientRect()
   return [limit(((x - r.left) * 10000) / r.width), limit(((y - r.top) * 10000) / r.height)]
 }
-const valid = ([x, y, r, b]: Region) => r - x >= 60 && b - y >= 60
+function position([x, y, r, b]: Region) {
+  return { left: x / 100 + '%', top: y / 100 + '%', width: (r - x) / 100 + '%', height: (b - y) / 100 + '%' }
+}
 
 // Draw only source pixels (never overlays, annotations or the surrounding page).
 function crop(image: HTMLImageElement, [l, t, r, b]: Region) {
@@ -59,20 +63,27 @@ export function regionAssistance(room: Room, region: Region, image: HTMLImageEle
   }
 }
 
-export function usePptSelection(tool: string, add: (mark: Ink, explain?: boolean) => void) {
+export function usePageSelection(src: string, tool: string, add?: SlideTools['add']) {
   const { page, notice } = useRoom()
+  const { lines, hint } = useSourceText(src)
   const drag = useRef<Drag | null>(null)
+  const moved = useRef(false)
+  const plain = useRef<HTMLSpanElement>(null)
   const [draft, preview] = useState<Region>()
   const [selection, show] = useState<Selected>()
   const select = tool === 'select'
   const active = select || tool === 'pointer'
+  useEffect(() => {
+    show(undefined)
+    cancel()
+  }, [src, tool])
   const cancel = () => {
     drag.current = null
     preview(undefined)
   }
   function finish(el: HTMLDivElement, box: Region, x: number) {
     const image = el.querySelector('img')
-    if (!image?.naturalWidth || !valid(box)) return
+    if (!image?.naturalWidth || box[0] >= box[2] || box[1] >= box[3]) return
     const r = el.getBoundingClientRect()
     const top = r.top + (r.height * box[1]) / 10000
     const bottom = r.top + (r.height * box[3]) / 10000
@@ -81,36 +92,45 @@ export function usePptSelection(tool: string, add: (mark: Ink, explain?: boolean
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const origin = drag.current
     if (!origin || origin.id !== e.pointerId) return
-    const [x, y] = point(e.currentTarget, e.clientX, e.clientY)
-    const box: Region = [
-      Math.min(origin.x, x),
-      Math.min(origin.y, y),
-      Math.max(origin.x, x),
-      Math.max(origin.y, y),
-    ]
+    if (Math.hypot(e.clientX - origin.x, e.clientY - origin.y) < 3) {
+      if (e.type === 'pointerup') cancel()
+      return
+    }
+    moved.current = true
+    const end = point(e.currentTarget, e.clientX, e.clientY)
+    const box = dragBox(origin.start, end, lines)
     if (e.type === 'pointerup') {
       cancel()
-      if (valid(box)) finish(e.currentTarget, box, e.clientX)
-    } else if (valid(box) || origin.moved) {
-      if (!origin.moved) e.currentTarget.setPointerCapture(e.pointerId)
-      origin.moved = true
-      preview(box)
-    }
+      finish(e.currentTarget, box, e.clientX)
+    } else preview(box)
   }
-  const events: SlideEvents = active
+  const events: HTMLAttributes<HTMLDivElement> = active
     ? {
         onPointerDown(e) {
+          moved.current = false
           if (!e.isPrimary || e.button !== 0 || e.altKey || (!select && e.pointerType === 'touch')) return
           e.stopPropagation()
-          const [x, y] = point(e.currentTarget, e.clientX, e.clientY)
-          drag.current = { id: e.pointerId, x, y, moved: false }
-          if (select) e.currentTarget.setPointerCapture(e.pointerId)
+          const start = point(e.currentTarget, e.clientX, e.clientY)
+          drag.current = { id: e.pointerId, start, x: e.clientX, y: e.clientY }
+          // Capture at press (even if the next sample is outside the page).
+          // Keep the original hit button as the target for an ordinary click.
+          const target = (e.target as Element).closest('button') || e.currentTarget
+          target.setPointerCapture(e.pointerId)
+        },
+        onClickCapture(e) {
+          if (!moved.current || !e.detail) return
+          e.stopPropagation()
+          e.preventDefault()
+        },
+        onDragStart: (e) => e.preventDefault(),
+        onCopy(e) {
+          if (!selection || !text || !plain.current?.contains(window.getSelection()?.anchorNode ?? null))
+            return
+          e.preventDefault()
+          e.clipboardData.setData('text/plain', text)
         },
         onPointerMove: move,
         onPointerUp: move,
-        onPointerLeave(e) {
-          if (!e.currentTarget.hasPointerCapture(e.pointerId)) cancel()
-        },
         onPointerCancel: cancel,
         onLostPointerCapture: cancel,
         onContextMenu(e) {
@@ -136,25 +156,43 @@ export function usePptSelection(tool: string, add: (mark: Ink, explain?: boolean
         },
         style: {
           touchAction: select ? 'none' : undefined,
-          cursor: select ? 'crosshair' : undefined,
+          cursor: select || !lines.length ? 'crosshair' : 'text',
           userSelect: 'none',
         },
       }
     : {}
   const box = draft || selection?.box
+  const { text, highlights } = box ? readBox(lines, box) : { text: '', highlights: [] }
+  useEffect(() => {
+    const node = plain.current
+    if (!selection || !node || !text) return
+    // Use a real browser selection so Ctrl/Cmd+C and system Copy work even
+    // without granting a web page clipboard-write permission.
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    const selected = window.getSelection()
+    selected?.removeAllRanges()
+    selected?.addRange(range)
+    return () => {
+      if (selected?.anchorNode && node.contains(selected.anchorNode)) selected.removeAllRanges()
+    }
+  }, [selection, text])
   const overlay = box && (
-    <div
-      className="ppt-selection"
-      style={{
-        left: box[0] / 100 + '%',
-        top: box[1] / 100 + '%',
-        width: (box[2] - box[0]) / 100 + '%',
-        height: (box[3] - box[1]) / 100 + '%',
-      }}
-    />
+    <>
+      {highlights.map((rect, i) => (
+        <i key={i} className="source-highlight" style={position(rect)} />
+      ))}
+      <div className="ppt-selection" style={position(box)}>
+        {selection && text && (
+          <span className="source-copy" ref={plain}>
+            {text}
+          </span>
+        )}
+      </div>
+    </>
   )
   const mark = (kind: 'highlight' | 'box' | 'comment' | 'definition' | 'ai') => {
-    if (!selection) return
+    if (!selection || !add) return
     const region = selection.box
     const [x, y, r, b] = region
     const id = crypto.randomUUID()
@@ -172,7 +210,7 @@ export function usePptSelection(tool: string, add: (mark: Ink, explain?: boolean
       color: 2,
       points: [r, y],
       region,
-      quote: kind === 'comment' ? '' : [...new Set(names)].join('、').slice(0, 2000),
+      quote: kind === 'comment' ? '' : (text || [...new Set(names)].join('、')).slice(0, 2000),
       body: '',
     }
     add(pin, kind === 'ai')
@@ -192,30 +230,70 @@ export function usePptSelection(tool: string, add: (mark: Ink, explain?: boolean
     }
   }
   const menu = selection && (
-    <Floating at={selection.at} title="PPT 选区" menu close={() => show(undefined)}>
-      {(
-        [
-          ['highlight', '高亮', Highlighter],
-          ['box', '方框标记', Square],
-          ['comment', '写评论', MessageSquare],
-          ['definition', '生成释义', BookOpenText],
-          ['ai', 'AI 讲解', Sparkles],
-          ['copy', '复制选区图片', Copy],
-        ] as const
-      ).map(([action, label, Icon]) => (
-        <button
-          key={action}
-          role="menuitem"
-          type="button"
-          tabIndex={-1}
-          className={'selection-action selection-' + action}
-          onClick={() => (action === 'copy' ? void copy() : mark(action))}
-        >
-          <Icon size={16} />
-          {label}
-        </button>
-      ))}
+    <Floating at={selection.at} title={add ? 'PPT 选区' : '原稿选区'} menu close={() => show(undefined)}>
+      <button
+        role="menuitem"
+        type="button"
+        tabIndex={-1}
+        disabled={!text}
+        className="selection-action selection-text"
+        aria-label="复制文字"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={async () => {
+          if (await copyText(text, notice)) show(undefined)
+        }}
+      >
+        <Copy size={16} />
+        复制文字
+        {text && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'}</kbd>}
+      </button>
+      {!text && <small className="source-empty">{hint}</small>}
+      {add &&
+        (
+          [
+            ['highlight', '高亮', Highlighter],
+            ['box', '方框标记', Square],
+            ['comment', '写评论', MessageSquare],
+            ['definition', '生成释义', BookOpenText],
+            ['ai', 'AI 讲解', Sparkles],
+          ] as const
+        ).map(([action, label, Icon]) => (
+          <button
+            key={action}
+            role="menuitem"
+            type="button"
+            tabIndex={-1}
+            className={'selection-action selection-' + action}
+            onClick={() => mark(action)}
+          >
+            <Icon size={16} />
+            {label}
+          </button>
+        ))}
+      <button
+        role="menuitem"
+        type="button"
+        tabIndex={-1}
+        className="selection-action selection-copy"
+        onClick={copy}
+      >
+        <Image size={16} />
+        复制选区图片
+      </button>
     </Floating>
   )
   return { events, overlay, menu }
+}
+
+export function SelectableImage({ src, alt }: { src: string; alt: string }) {
+  const selection = usePageSelection(src, 'pointer')
+  return (
+    <>
+      <div className="source-enlarged" {...selection.events}>
+        <PageImage src={src} alt={alt} draggable={false} />
+        {selection.overlay}
+      </div>
+      {selection.menu}
+    </>
+  )
 }

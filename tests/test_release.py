@@ -128,7 +128,10 @@ class BackendRelease(unittest.TestCase):
                             if re.fullmatch(r"docs/[a-z0-9-]+/(?:source\.[a-z]+|document\.pdf|frames\.pdf|steps\.json|translation\.json)", key)
                         }
                         self.assertEqual(set(resources["files"]), doc_files)
-                        for key, size in resources["files"].items():
+                        self.assertEqual(set(resources["layers"]), {
+                            key for key in full.namelist() if key.endswith(("/raw.json.gz", "/scan.json.gz"))
+                        })
+                        for key, size in (resources["files"] | resources["layers"]).items():
                             target = base + re.sub(r"/source\.[a-z]+$", "/source.bin", key)
                             inventory.add(target)
                             self.assertEqual(size, full.getinfo(key).file_size)

@@ -51,6 +51,7 @@ def stage(path):
     root = path.with_suffix("")
     root.mkdir(exist_ok=True)
     resources = {}
+    layers = {}
     previews = {}
     with ZipFile(path) as archive:
         book = json.loads(archive.read("book.json"))
@@ -76,6 +77,13 @@ def stage(path):
                 key = f"docs/{did}/{name}"
                 resources[key] = target.write_bytes(archive.read(key))
 
+            # Only the active original needs glyph positions. Keep these out of
+            # core.zip and out of the (backwards-compatible) document inventory.
+            for name in ("raw.json.gz", "scan.json.gz"):
+                key = f"docs/{did}/{name}"
+                if name == "raw.json.gz" or doc["scan"]:
+                    layers[key] = (folder / name).write_bytes(archive.read(key))
+
             # Lesson illustrations must not trigger a full chapter PDF download.
             pages = {1}
             for lesson in deck.get("lessons", []):
@@ -94,7 +102,7 @@ def stage(path):
         with ZipFile(root / "core.zip", "w", ZIP_DEFLATED) as core:
             for name in CORE:
                 core.writestr(name, archive.read(name))
-            core.writestr("resources.json", json.dumps({"files": resources, "previews": previews}))
+            core.writestr("resources.json", json.dumps({"files": resources, "previews": previews, "layers": layers}))
     print(f"{path.stem}: {(root / 'core.zip').stat().st_size:,} bytes core, {len(previews)} previews")
 
 

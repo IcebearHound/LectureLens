@@ -1,6 +1,7 @@
 import { Inline } from '../Prose'
 import { ExtractedText } from '../PdfText'
 import { PageImage } from '../lens/Media'
+import { SelectableImage } from '../PptSelection'
 import { reader } from '../lens/portable'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -180,7 +181,7 @@ function SourcePreview({ d, p, raw }: Selected & { raw: Page }) {
           subtitle={refName(d) + ' · P' + p.n + (shown ? ' · 第 ' + shown + ' 步' : '')}
           close={() => expand(false)}
         >
-          <PageImage src={url} alt={'原稿 P' + p.n} />
+          <SelectableImage src={url} alt={'原稿 P' + p.n} />
         </Modal>
       )}
       <div className="figure-actions">

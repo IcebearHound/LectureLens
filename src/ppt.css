@@ -261,11 +261,49 @@
   }
 }
 
+.source-enlarged {
+  position: relative;
+}
+.source-select-tool[aria-pressed='true'] {
+  color: var(--accent-ink);
+  background: var(--light);
+}
+.source-highlight {
+  position: absolute;
+  background: #8668f548;
+  pointer-events: none;
+}
 .ppt-selection {
   position: absolute;
   box-shadow: inset 0 0 0 2px var(--accent);
-  background: #6446e91c;
+  background: #6446e910;
   pointer-events: none;
+}
+.source-copy {
+  display: block;
+  white-space: pre;
+  user-select: text;
+  -webkit-user-select: text;
+  opacity: 0;
+  overflow: hidden;
+  height: 100%;
+}
+.selection-menu:has(.selection-text) {
+  width: 202px;
+}
+.selection-menu button.selection-text {
+  grid-template-columns: 17px 1fr auto;
+  color: var(--accent-ink);
+  white-space: nowrap;
+}
+.selection-text kbd {
+  font: 12px var(--sans, sans-serif);
+  color: var(--dim);
+}
+.source-empty {
+  display: block;
+  color: var(--dim);
+  padding: 0 9px 5px;
 }
 .ppt-ink .pin-area {
   stroke: var(--accent);

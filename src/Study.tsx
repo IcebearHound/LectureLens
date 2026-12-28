@@ -1,5 +1,6 @@
 import { ReadingLookup, useTermClick } from './ReadingLookup'
 import { PptSurface } from './Ppt'
+import { usePageSelection, type SlideTools } from './PptSelection'
 import { inkKey } from './slideInk'
 import { Inline } from './Prose'
 import { outlineTitle } from './outlineTitles'
@@ -38,6 +39,7 @@ import {
   PanelRight,
   PencilLine,
   Presentation,
+  ScanText,
   Sparkles,
   X,
   ZoomIn,
@@ -590,11 +592,11 @@ function TrailBar() {
 function Original({
   fitWidth = false,
   layer,
-  events,
+  tools,
 }: {
   fitWidth?: boolean
   layer?: ReactNode
-  events?: React.HTMLAttributes<HTMLDivElement>
+  tools?: SlideTools
 }) {
   const ppt = layer !== undefined
   const { course, page, deck, term, selectTerm } = useRoom()
@@ -608,6 +610,8 @@ function Original({
   const [bad, set] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const path = step ? frameSrc(course.id, deck.id, page.n, step, p!.frames!) : imgUrl(deck.id, page.n)
+  const [select, toggleSelect] = useState(false)
+  const selection = usePageSelection(path, tools?.tool ?? (select ? 'select' : 'pointer'), tools?.add)
   const [ready, loaded] = useState('')
   const pointer = useRef<{ x: number; y: number; top: number; left: number; dragging: boolean } | null>(null)
   const onZoom = (next: number) => {
@@ -679,7 +683,7 @@ function Original({
           onPointerUp={() => (pointer.current = null)}
           onPointerCancel={() => (pointer.current = null)}
         >
-          <div className="image-inner" {...events}>
+          <div className="image-inner" {...selection.events}>
             {bad ? (
               <div className="image-error">
                 原页图片加载失败。
@@ -702,12 +706,25 @@ function Original({
               <SlideHits did={deck.id} page={page} step={step} current={term?.name} choose={selectTerm} />
             )}
             {!bad && ready === path && layer}
+            {!bad && ready === path && selection.overlay}
           </div>
         </div>
       </div>
+      {selection.menu}
       <Controls
         zoomTools={
           <div className="zoom-tools">
+            {!ppt && (
+              <button
+                className="icon-btn source-select-tool"
+                aria-label="框选"
+                title="拖动框选并复制文字，按住 Alt 拖动平移"
+                aria-pressed={select}
+                onClick={() => toggleSelect(!select)}
+              >
+                <ScanText size={16} />
+              </button>
+            )}
             <button
               className="icon-btn"
               disabled={zoom <= 1}
@@ -1396,7 +1413,7 @@ export function StudyView() {
           {!place.ppt && !immersive && lecture && <RecapBar go={go} place={place} />}
           {place.ppt ? (
             <PptSurface assist={assist}>
-              {(layer, events) => <Original layer={layer} events={events} />}
+              {(layer, tools) => <Original layer={layer} tools={tools} />}
             </PptSurface>
           ) : place.summary ? (
             <div className="slide-card">

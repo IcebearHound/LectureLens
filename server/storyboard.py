@@ -47,7 +47,7 @@ def image(folder, n, i):
         return page.get_pixmap(matrix=pdf.Matrix(scale, scale), alpha=False).tobytes("png")
 
 
-def hits(folder, n, i, matcher):
+def hits(folder, n, i, matcher=None):
     """Use only the visible glyphs in this frame, not the flattened slide."""
     path = location(folder, n)
     if i < 1 or not path.is_file():
@@ -55,6 +55,8 @@ def hits(folder, n, i, matcher):
     with render.PDF_LOCK, pdf.open(path) as doc:
         if i > len(doc):
             return None
+        if matcher is None:
+            return render.text_layer(render.extract(doc[i - 1], n))
         return page_hits(doc[i - 1], n, matcher)
 
 

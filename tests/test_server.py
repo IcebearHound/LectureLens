@@ -1365,6 +1365,10 @@ class Library(TestCase):
         c = course()
         d = upload(c)
         self.assertEqual(request(f"/api/files/{d}/source").status_code, 200)
+        layer = request(f"/api/files/{d}/3.lines.json").json()
+        self.assertEqual(layer[1][0], "高速缓存（Cache）：存储最近访问的数据副本。")
+        self.assertEqual(len(layer[1][0]), len(layer[1][1]))
+        self.assertEqual(request(f"/api/files/{d}/7.lines.json").status_code, 404)
         other = course()
         store.save(c, {"note": "note", "rating": 2})
         store.save(c, {"rating": None})
@@ -1396,6 +1400,7 @@ class Library(TestCase):
             store.define(c, dict(term, name="Cache"))
         api.manage("archive", dict(id=d, type="deck", archived=True))
         self.assertEqual(request(f"/api/files/{d}/1.png").status_code, 404)
+        self.assertEqual(request(f"/api/files/{d}/3.lines.json").status_code, 404)
         self.assertEqual(json.loads(store.snapshot(c))["decks"], [])
         api.manage("archive", dict(id=d, type="deck", archived=False))
         self.assertEqual(request(f"/api/files/{d}/1.png").status_code, 200)
@@ -2422,6 +2427,8 @@ class AtlasTests(TestCase):
         with Image.open(BytesIO(image.content)) as png:
             self.assertEqual(max(png.size), 1650)
         self.assertEqual(request(path + f"/frame/{did}/3/7.png").status_code, 404)
+        self.assertEqual(request(path + f"/frame/{did}/3/2.lines.json").json()[0][0], "目录")
+        self.assertEqual(request(path + f"/frame/{did}/3/7.lines.json").status_code, 404)
         hit_path = path + f"/frame/{did}/3/3.json"
         layer = request(hit_path).json()
         self.assertEqual(layer["revision"], data["revision"])

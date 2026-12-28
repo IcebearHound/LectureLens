@@ -1,10 +1,11 @@
-import { Fragment, useState, useEffect, useMemo, type ReactNode } from 'react'
+import { Fragment, useState, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Maximize2 } from 'lucide-react'
 import { PageImage } from './lens/Media'
 import { Modal } from './common'
-import { api, imgUrl, readingText, type Page, type MathBox, type MathRun } from './model'
-import { formulaRegions, plainFormulas, type FormulaRegion, type GlyphLine } from './formulaDetection'
+import { imgUrl, readingText, type Page, type MathBox, type MathRun } from './model'
+import { formulaRegions, plainFormulas } from './formulaDetection'
+import { useSourceText } from './useSourceText'
 import { FormulaNotes, OriginalFormula } from './ReadingLookup'
 import { Prose } from './Prose'
 import { regions, inlineClips, visualLines } from './pdfRanges'
@@ -153,37 +154,26 @@ export function FormulaHits({ page, did }: Source) {
       hits.push({ box, source: text.slice(from, to) })
     return hits
   }, [page])
-  const [found, setFound] = useState<{ page: Page; hits: FormulaRegion[] }>()
-  useEffect(() => {
-    if (!page.formulas?.length && !plainFormulas(page.text).length) return
-    let active = true
-    api<GlyphLine[]>('files/' + did + '/' + page.n + '.lines.json')
-      .then((lines) => {
-        if (!active) return
-        const hits = formulaRegions(lines, page.formulas).filter(
-          ({ box: [x, y, r, b] }) =>
-            !positioned.some(
-              ({ box }) =>
-                box[0] <= (x + r) / 2 &&
-                box[2] >= (x + r) / 2 &&
-                box[1] <= (y + b) / 2 &&
-                box[3] >= (y + b) / 2,
-            ),
-        )
-        setFound({ page, hits })
-      })
-      .catch(() => {
-        // Older backends still provide positioned PDF runs and the formula list.
-        if (active) setFound(undefined)
-      })
-    return () => {
-      active = false
-    }
-  }, [page, did, positioned])
+  const needLayer = useMemo(() => page.formulas?.length || plainFormulas(page.text).length, [page])
+  const { lines } = useSourceText(needLayer ? imgUrl(did, page.n) : '')
+  const found = useMemo(
+    () =>
+      formulaRegions(lines, page.formulas).filter(
+        ({ box: [x, y, r, b] }) =>
+          !positioned.some(
+            ({ box }) =>
+              box[0] <= (x + r) / 2 &&
+              box[2] >= (x + r) / 2 &&
+              box[1] <= (y + b) / 2 &&
+              box[3] >= (y + b) / 2,
+          ),
+      ),
+    [lines, page, positioned],
+  )
   const context = [...(page.formulas || []), page.text].join('\n')
   return (
     <>
-      {[...positioned, ...(found?.page === page ? found.hits : [])].map(({ source, box }, i) => (
+      {[...positioned, ...found].map(({ source, box }, i) => (
         <OriginalFormula key={page.n + ':' + i} box={box} source={source} context={context} />
       ))}
     </>

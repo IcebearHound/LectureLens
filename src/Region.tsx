@@ -1,9 +1,11 @@
 import { ModelSwitch } from './studio/Connection'
 import { PageImage } from './lens/Media'
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { BookOpen, RotateCcw, ScanText, Sparkles } from 'lucide-react'
+import { BookOpen, Copy, RotateCcw, ScanText, Sparkles } from 'lucide-react'
 import { Modal, Spinner } from './common'
 import { type Region, imgUrl, refLabel, useRoom } from './model'
+import { dragBox, readBox } from './sourceText'
+import { copyText, useSourceText } from './useSourceText'
 
 type Point = [number, number]
 type Drag = { id: number; origin: Point; move?: Region; before?: Region }
@@ -78,7 +80,8 @@ export function RegionDialog({
   close: () => void
   submitted?: (remote: boolean) => void
 }) {
-  const { deck, page, chat, config, ask } = useRoom()
+  const { deck, page, chat, config, ask, notice } = useRoom()
+  const { lines, hint } = useSourceText(imgUrl(deck.id, page.n))
   const vision = config.enabled && config.provider !== 'mcp'
   const [box, set] = useState<Region | undefined>(initial?.region)
   const [ready, loaded] = useState(false)
@@ -86,6 +89,7 @@ export function RegionDialog({
   const [query, edit] = useState(initial?.q || '')
   const drag = useRef<Drag | null>(null)
   const valid = box && box[2] - box[0] >= 60 && box[3] - box[1] >= 60
+  const text = valid && box ? readBox(lines, box).text : ''
   const pending = chat.some((c) => c.pending)
   const disabled = !valid || !ready || pending
   const begin = (e: PointerEvent<HTMLDivElement>) => {
@@ -105,7 +109,14 @@ export function RegionDialog({
   const update = (e: PointerEvent<HTMLDivElement>) => {
     const current = drag.current
     if (!current || e.pointerId !== current.id) return
-    const area = rectangle(current, pointer(e))
+    const end = pointer(e)
+    const [x, y] = current.origin
+    const area =
+      !current.move &&
+      Math.hypot(end[0] - x, end[1] - y) > 60 &&
+      (Math.abs(end[0] - x) < 60 || Math.abs(end[1] - y) < 60)
+        ? dragBox(current.origin, end, lines)
+        : rectangle(current, end)
     if (e.type === 'pointerup') {
       drag.current = null
       if (area[2] - area[0] < 60 || area[3] - area[1] < 60) {
@@ -170,6 +181,11 @@ export function RegionDialog({
             drag.current = null
           }}
           onKeyDown={key}
+          onCopy={(event) => {
+            if (!text) return
+            event.clipboardData.setData('text/plain', text)
+            event.preventDefault()
+          }}
         >
           {error ? (
             <p>无法加载原稿，请关闭后重试。</p>
@@ -215,6 +231,15 @@ export function RegionDialog({
                 : '框选一段文字、公式或图表'}
             </span>
           </div>
+          <button
+            className="link-quiet"
+            disabled={!text}
+            title={text ? '复制文字 (Ctrl+C)' : hint}
+            onClick={() => void copyText(text, notice)}
+          >
+            <Copy size={13} />
+            复制文字
+          </button>
           <button className="link-quiet" disabled={!box} onClick={() => set(undefined)}>
             <RotateCcw size={13} />
             重选

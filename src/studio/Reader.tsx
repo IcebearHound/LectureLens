@@ -3,6 +3,7 @@ import { ServiceDownload } from '../lens/Media'
 import { Clip, TextWithMath } from '../PdfText'
 import { regions } from '../pdfRanges'
 import { PageImage } from '../lens/Media'
+import { SelectableImage } from '../PptSelection'
 import { reader } from '../lens/portable'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -93,7 +94,7 @@ function SourceImage({ n, caption }: { n: number; caption?: string }) {
             </button>
           }
         >
-          <PageImage src={imgUrl(deck.id, n)} alt={'原稿 ' + n} />
+          <SelectableImage src={imgUrl(deck.id, n)} alt={'原稿 ' + n} />
         </Modal>
       )}
     </figure>

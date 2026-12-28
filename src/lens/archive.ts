@@ -15,6 +15,7 @@ import { isBox } from '../pdfRanges'
 import type { MathBlock, MathRun } from '../model'
 import type { LensReader, Summary } from './portable'
 import { loadProgress, updateProgress } from './shelf'
+import { openLayer } from './textLayer'
 import { compilerEdition, guideRecords, publicStudy } from './compiler'
 
 type Doc = {
@@ -353,7 +354,11 @@ function verify(m: Manifest, book: Book, atlas: Atlas, entries: Set<string>, onl
 }
 
 type Online = { base: string; size: number }
-type Resources = { files: Record<string, number>; previews: Record<string, number> }
+type Resources = {
+  files: Record<string, number>
+  previews: Record<string, number>
+  layers?: Record<string, number>
+}
 
 async function fetchFile(url: string, size?: number, signal?: AbortSignal) {
   const response = await fetch(url, { signal })
@@ -385,8 +390,8 @@ async function openArchive(file: Blob, online?: Online) {
   }
   async function read(name: string, max = Number.MAX_SAFE_INTEGER) {
     if (!online || !resources || !name.startsWith('docs/')) return local(name, max)
-    const size = resources.files[name]
-    check(size && size <= max)
+    const size = resources.files[name] ?? resources.layers?.[name]
+    check(size && Number.isSafeInteger(size) && size > 0 && size <= max)
     return fetchFile(online.base + '/' + name.replace(/\/source\.[a-z]+$/, '/source.bin'), size)
   }
   const json = jsonReader(read)
@@ -438,6 +443,34 @@ async function openArchive(file: Blob, online?: Online) {
     return { n: t.offset + i, hits: t.hits[i - 1] }
   }
   let renderer: Promise<ReturnType<typeof import('./pdf').renderer>> | undefined
+  function pdf() {
+    return (renderer ??= import('./pdf').then((m) => m.renderer(read, online?.base)))
+  }
+  // Keep a single document's positions, not a second copy of the entire course.
+  let current: { did: string; layer: ReturnType<typeof openLayer> } | undefined
+  async function loadLayer(doc: Doc) {
+    const root = prefix(doc.id),
+      max = 48 * 1024 * 1024
+    const [raw, scan] = await Promise.all([
+      read(root + 'raw.json.gz', max),
+      doc.scan ? read(root + 'scan.json.gz', max) : undefined,
+    ])
+    return openLayer(raw, scan)
+  }
+  async function pageText(did: string, n: number) {
+    const doc = docs.get(did)
+    check(doc && book.decks.find((d) => d.id === did)?.pages[n - 1])
+    if (!online || resources?.layers) {
+      if (current?.did !== did) current = { did, layer: loadLayer(doc) }
+      const entry = current
+      try {
+        return (await entry.layer)(n)
+      } catch {
+        if (current === entry) current = undefined
+      }
+    }
+    return (await pdf()).lines(prefix(did) + 'document.pdf', n)
+  }
   async function image(path: string, signal: AbortSignal) {
     const original = /^\/api\/files\/([a-z0-9-]+)\/(\d+)\.(png|webp)$/.exec(path)
     const build = /^\/api\/course\/([a-z0-9-]+)\/atlas\/frame\/([a-z0-9-]+)\/(\d+)\/(\d+)\.png\?v=\d+$/.exec(
@@ -454,8 +487,7 @@ async function openArchive(file: Blob, online?: Online) {
       file = prefix(build[2]) + 'frames.pdf'
       n = (await frame(build[2], build[3], Number(build[4]))).n
     } else throw Error(invalid)
-    renderer ??= import('./pdf').then((m) => m.renderer(read, online?.base))
-    return (await renderer).image(file, n, original?.[3] === 'webp', signal)
+    return (await pdf()).image(file, n, original?.[3] === 'webp', signal)
   }
   async function original(did: string) {
     const info = docs.get(did)
@@ -546,8 +578,7 @@ async function openArchive(file: Blob, online?: Online) {
           usage: { calls: 0, hits: 0 },
         }
       const lines = /^files\/([a-z0-9-]+)\/([1-9]\d*)\.lines\.json$/.exec(url)
-      if (lines && docs.has(lines[1]) && renderer)
-        return (await renderer).lines(prefix(lines[1]) + 'document.pdf', Number(lines[2]))
+      if (lines) return pageText(lines[1], Number(lines[2]))
       if (url === root) return book
       if (url === root + '/atlas') return atlas
       check(url.startsWith(root + '/'))
@@ -573,6 +604,11 @@ async function openArchive(file: Blob, online?: Online) {
       }
       const step = /^atlas\/steps\/([a-z0-9-]+)\/(\d+)$/.exec(tail)
       if (step) return timeline(step[1], step[2])
+      const visible = /^atlas\/frame\/([a-z0-9-]+)\/(\d+)\/(\d+)\.lines\.json$/.exec(tail)
+      if (visible) {
+        const info = await frame(visible[1], visible[2], Number(visible[3]))
+        return (await pdf()).lines(prefix(visible[1]) + 'frames.pdf', info.n)
+      }
       const hit = /^atlas\/frame\/([a-z0-9-]+)\/(\d+)\/(\d+)\.json$/.exec(tail)
       if (hit) return { hits: (await frame(hit[1], hit[2], Number(hit[3]))).hits, revision: course.revision }
       throw Error('此操作需要本机版。')

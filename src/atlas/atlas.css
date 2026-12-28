@@ -1474,11 +1474,14 @@
   max-width: 96vw;
   max-height: 96dvh;
 }
-.atlas-preview > img {
+.atlas-preview .source-enlarged img {
   display: block;
-  width: 100%;
+  max-width: 100%;
   max-height: calc(96dvh - 105px);
-  object-fit: contain;
+}
+.atlas-preview .source-enlarged {
+  width: fit-content;
+  margin: auto;
 }
 
 /* Always keep the original course usable while analysis is running. */

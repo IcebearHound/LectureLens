@@ -348,13 +348,39 @@ def render(
     return items
 
 
-def native_pages(folder: Path):
+def native_pages(folder: Path, start=1):
     with gzip.open(folder / "raw.json.gz", "rt", encoding="utf-8") as f:
         if f.read(2) == "[\n":
-            yield from (json.loads(line.rstrip(",\n")) for line in f if not line.startswith("]"))
+            # One row per page. A jump into a large book needn't parse earlier glyphs.
+            for n, line in enumerate(f, 1):
+                if n >= start and not line.startswith("]"):
+                    yield json.loads(line.rstrip(",\n"))
         else:
             f.seek(0)
-            yield from json.load(f)
+            yield from json.load(f)[start - 1:]
+
+
+def text_layer(row):
+    return [
+        [s, boxes]
+        for s, boxes, *_ in [*row.get("banner", []), *row["lines"]]
+        if strip_private(s) == s and len(s) == len(boxes)
+    ]
+
+
+def page_layer(folder: Path, n: int):
+    """Reuse the original glyphs and any local OCR, not the rewritten reading text."""
+    from .ocr import scan_pages, merge_page
+
+    row = next(native_pages(folder, n), None)
+    if not row or row["n"] != n:
+        return None
+    for number, lines in scan_pages(folder):
+        if number >= n:
+            if number == n:
+                merge_page(row, lines)
+            break
+    return text_layer(row)
 
 
 def raw_pages(folder: Path):

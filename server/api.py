@@ -17,7 +17,7 @@ from starlette.staticfiles import StaticFiles
 
 from . import store, tutor, atlas_routes, studio, studio_routes, lens_routes, author_routes, control
 from .config import STATIC, ASSETS
-from .render import page_png, raw_pages, strip_private
+from .render import page_layer, page_png
 from .importer import ImportQueue, ingest
 from .kinds import preference, folder_hint, recognize
 from .documents import project_archive
@@ -368,14 +368,10 @@ def asset(req):
         return Response(status_code=404)
     headers = {"Cache-Control": "private,max-age=86400,immutable"}
     if file.endswith(".lines.json"):
-        n = int(file.split(".")[0])
-        page = next((row for row in raw_pages(folder) if row["n"] == n), None)
-        if not page:
+        lines = page_layer(folder, int(file.split(".")[0]))
+        if lines is None:
             return Response(status_code=404)
-        return JSONResponse(
-            [[s, boxes] for s, boxes, *_ in page["lines"] if strip_private(s) == s and len(s) == len(boxes)],
-            headers={"Cache-Control": "private, no-cache"},
-        )
+        return JSONResponse(lines, headers={"Cache-Control": "private, no-cache"})
     if file.endswith(".lesson.png"):
         from .studio_images import attachment
 

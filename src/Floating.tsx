@@ -67,7 +67,7 @@ export function Floating({
     document.addEventListener('focusin', dismiss)
     document.addEventListener('scroll', dismiss, true)
     window.addEventListener('resize', close)
-    const focus = menu ? node.querySelector('button') : node
+    const focus = menu ? node.querySelector<HTMLButtonElement>('button:enabled') : node
     focus?.focus({ preventScroll: true })
     return () => {
       observer.disconnect()

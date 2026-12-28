@@ -33,7 +33,7 @@ import { SourceLink } from './lens/Media'
 import { near, type Position } from './Floating'
 import { DefinitionCard } from './ReadingLookup'
 import { RegionPreview } from './Region'
-import { usePptSelection, regionAssistance, type SlideEvents } from './PptSelection'
+import { regionAssistance, type SlideTools } from './PptSelection'
 import { FormulaShelf } from './atlas/Formulas'
 import { SelectionEditor } from './SelectionTools'
 import { inkKey, inkLabels, palette, slideInk, type Ink, type Pin, type Stroke } from './slideInk'
@@ -51,7 +51,7 @@ const tools = [
 ] as const
 type Tool = (typeof tools)[number][0]
 const hints = {
-  select: '拖框选中文字、公式或图片，松手选择操作',
+  select: '拖动框选，按 Ctrl+C 复制文字，或在菜单中选择操作',
   pen: '在原页上书写',
   highlight: '拖过要高亮的内容',
   box: '拖动框出重点',
@@ -60,7 +60,7 @@ const hints = {
   erase: '点一下要删除的标记',
 }
 type Assist = Pick<ComponentProps<typeof SelectionEditor>, 'ai' | 'unavailable' | 'connect' | 'definition'>
-type Props = { assist: Assist; children: (layer: ReactNode, events: SlideEvents) => ReactNode }
+type Props = { assist: Assist; children: (layer: ReactNode, tools: SlideTools) => ReactNode }
 type Options = { tool: Tool; color: number; hidden: boolean }
 const initial: Options = { tool: 'pointer', color: 0, hidden: false }
 
@@ -135,7 +135,6 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
       apply([...marks, mark])
     }
   }
-  const selection = usePptSelection(tool, add)
   const regionAI =
     editor?.region &&
     regionAssistance(room, editor.region, sheet.current?.querySelector('.image-inner > img') || null)
@@ -147,7 +146,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
             <button
               key={id}
               aria-pressed={id === tool}
-              title={id === 'pointer' ? '拖动框选，按住 Alt 拖动平移放大的原页' : label}
+              title={id === 'pointer' ? '拖选文字后按 Ctrl+C 复制，按住 Alt 拖动平移放大的原页' : label}
               aria-label={label}
               onClick={() => pick(id)}
             >
@@ -211,11 +210,9 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
                 }
               />
             )}
-            {selection.overlay}
           </>,
-          selection.events,
+          { tool, add },
         )}
-        {selection.menu}
       </div>
       {!immersive && (
         <div className="ppt-below">

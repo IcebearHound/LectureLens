@@ -196,6 +196,9 @@ def frame(req):
         ).fetchone()
     if not row:
         return Response(status_code=404)
+    if req.url.path.endswith(".lines.json"):
+        layer = storyboard.hits(ASSETS / did, n, i)
+        return JSONResponse(layer) if layer is not None else Response(status_code=404)
     if req.url.path.endswith(".json"):
         matcher = _glossary(args["cid"], row["revision"])
         hits = storyboard.hits(ASSETS / did, n, i, matcher)
@@ -242,6 +245,7 @@ routes = [
     Route(BASE + "/steps/{did}/{n:int}", steps),
     Route(BASE + "/frame/{did}/{n:int}/{i:int}.png", frame),
     Route(BASE + "/frame/{did}/{n:int}/{i:int}.json", frame),
+    Route(BASE + "/frame/{did}/{n:int}/{i:int}.lines.json", frame),
     Route(BASE + "/build", post, methods=["POST"]),
     Route(BASE + "/edit", post, methods=["POST"]),
     Route(BASE + "/inspect", post, methods=["POST"]),
