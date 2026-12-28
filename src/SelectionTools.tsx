@@ -15,11 +15,12 @@ import { DefinitionCard, ReadingLookup, TermCard, type Assistance } from './Read
 import { errorText, type Study, type Term } from './model'
 import { annotationKey, annotationLabel, annotations, type Annotation } from './selectionRecords'
 import { captureAnchor, locate, selectionRanges } from './selectionAnchors'
+import { controls, definitionTarget, rangeText, type Box } from './definitionRanges'
 import './selection-tools.css'
 
 type Action = Exclude<Annotation['kind'], 'highlight'> | 'ask'
 type Excerpt = Pick<Annotation, 'quote' | 'anchor'>
-type Position = Excerpt & { x: number; y: number }
+type Position = Excerpt & AnchorPoint & { ranges?: Range[]; box?: Box }
 type Editor = Excerpt & { action: Action }
 type AI = Assistance['ai']
 const MAX_QUOTE = 2000
@@ -36,8 +37,31 @@ const definitionName = 'lecture-definition'
 const atPoint = (range: Range, x: number, y: number) =>
   [...range.getClientRects()].some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)
 
+// A page, its inspector and several nested cards may all have live highlights.
+// Each observer owns only its ranges, never the whole document registry.
+function paintRanges(ranges: [string, Range][]) {
+  if (!CSS.highlights) return () => {}
+  for (const [name, range] of ranges) {
+    let group = CSS.highlights.get(name)
+    if (!group) {
+      group = new Highlight()
+      group.priority = name === highlightName ? 0 : name === commentName ? 1 : name === definitionName ? 2 : 3
+      CSS.highlights.set(name, group)
+    }
+    group.add(range)
+  }
+  return () => {
+    for (const [name, range] of ranges) {
+      const group = CSS.highlights.get(name)
+      group?.delete(range)
+      if (!group?.size) CSS.highlights.delete(name)
+    }
+  }
+}
+
 export function useSelectionTools({
   location,
+  inDefinition = false,
   context,
   terms,
   follow,
@@ -51,6 +75,7 @@ export function useSelectionTools({
   notice,
 }: {
   location: string
+  inDefinition?: boolean
   context: string
   terms: Map<string, Term>
   follow?: (name: string) => void
@@ -83,7 +108,13 @@ export function useSelectionTools({
   const onClickCapture = (e: MouseEvent<HTMLElement>) => {
     if (e.defaultPrevented || !e.detail || !window.getSelection()?.isCollapsed) return
     const target = e.target as Element
-    if (target.closest('input,textarea,select,[contenteditable],dialog,.image-inner')) return
+    if (
+      !e.currentTarget.contains(target) ||
+      target.closest('input,textarea,select,[contenteditable],.image-inner')
+    )
+      return
+    if (target.closest('.definition-text') && target.closest('.definition-text') !== e.currentTarget) return
+    if (!inDefinition && target.closest('dialog')) return
     const hit = painted.current.find(
       ({ entry, range }) => entry.kind === 'definition' && atPoint(range, e.clientX, e.clientY),
     )
@@ -95,7 +126,7 @@ export function useSelectionTools({
         x: e.clientX,
         y: e.clientY + 15,
         above: e.clientY - 15,
-        trigger: target.closest('button') || undefined,
+        trigger: inDefinition ? e.currentTarget : target.closest('button') || undefined,
       },
       entry: hit.entry,
     })
@@ -104,16 +135,12 @@ export function useSelectionTools({
   useLayoutEffect(() => {
     const root = content.current
     if (!root || !entries.length) return
+    let clear = () => {}
     const paint = () => {
+      clear()
       painted.current = selectionRanges(root, entries)
-      if (!CSS.highlights) return
-      const groups = { highlight: new Highlight(), comment: new Highlight(), definition: new Highlight() }
-      groups.comment.priority = 1
-      groups.definition.priority = 2
-      for (const { entry, range } of painted.current) groups[entry.kind].add(range)
-      CSS.highlights.set(highlightName, groups.highlight)
-      CSS.highlights.set(commentName, groups.comment)
-      CSS.highlights.set(definitionName, groups.definition)
+      const names = { highlight: highlightName, comment: commentName, definition: definitionName }
+      clear = paintRanges(painted.current.map(({ entry, range }) => [names[entry.kind], range]))
     }
     paint()
     const observer = new MutationObserver(paint)
@@ -121,19 +148,58 @@ export function useSelectionTools({
     return () => {
       observer.disconnect()
       painted.current = []
-      CSS.highlights?.delete(highlightName)
-      CSS.highlights?.delete(commentName)
-      CSS.highlights?.delete(definitionName)
+      clear()
     }
   }, [content, entries, key])
+  useLayoutEffect(() => {
+    if (!point?.ranges) return
+    return paintRanges(point.ranges.map((range) => ['definition-selected', range]))
+  }, [point])
+  const activeSelection = !!(point || editor || listing)
+  const wasActive = useRef(false)
+  useLayoutEffect(() => {
+    // The browser otherwise focuses <body> when the nested editor unmounts.
+    if (inDefinition && wasActive.current && !activeSelection && document.activeElement === document.body)
+      content.current?.closest<HTMLElement>('.definition-card')?.focus({ preventScroll: true })
+    wasActive.current = activeSelection
+  }, [activeSelection, inDefinition, content])
+  const selectDefinition = (ranges: Range[], at: AnchorPoint, box?: Box) => {
+    const root = content.current
+    if (!root || !ranges.length) return
+    const quote = ranges.map(rangeText).join('\n').trim()
+    if (!quote) return
+    const [anchor, ...parts] = ranges.map((range) => captureAnchor(root, range))
+    if (parts.length) anchor.parts = parts
+    setPoint({ ...at, trigger: root, anchor, quote, ranges, box })
+  }
   const start = (value: Editor) => {
     list(false)
     edit(value)
     setPoint(undefined)
   }
   const onContextMenu = (e: MouseEvent<HTMLElement>) => {
-    if (e.defaultPrevented || (e.target as HTMLElement).closest('input, textarea, select, [contenteditable]'))
+    const target = e.target as Element
+    if (
+      e.defaultPrevented ||
+      !e.currentTarget.contains(target) ||
+      target.closest(inDefinition ? controls : 'input, textarea, select, [contenteditable]')
+    )
       return
+    if (inDefinition) {
+      e.stopPropagation()
+      const b = point?.box
+      const inside =
+        b &&
+        b.left <= e.clientX &&
+        e.clientX <= b.left + b.width &&
+        b.top <= e.clientY &&
+        e.clientY <= b.top + b.height
+      if (point && (inside || point.ranges?.some((r) => atPoint(r, e.clientX, e.clientY)))) {
+        e.preventDefault()
+        setPoint({ ...point, x: e.clientX, y: e.clientY, above: e.clientY })
+        return
+      }
+    }
     const s = window.getSelection()
     const quote = s?.toString().trim()
     const root = e.currentTarget
@@ -145,18 +211,32 @@ export function useSelectionTools({
     if (range && quote && (keyboard || atPoint(range, e.clientX, e.clientY))) {
       e.preventDefault()
       const box = range.getBoundingClientRect()
-      setPoint({
-        quote,
-        anchor: captureAnchor(root, range),
-        x: keyboard ? box.left : e.clientX,
-        y: keyboard ? box.bottom : e.clientY,
-      })
+      const at = { x: keyboard ? box.left : e.clientX, y: keyboard ? box.bottom : e.clientY }
+      if (inDefinition) selectDefinition([range], at)
+      else setPoint({ ...at, quote, anchor: captureAnchor(root, range) })
       return
     }
     const hit = !keyboard && painted.current.find(({ range }) => atPoint(range, e.clientX, e.clientY))
-    if (!hit) return
-    e.preventDefault()
-    setPoint({ quote: hit.entry.quote, anchor: hit.entry.anchor, x: e.clientX, y: e.clientY })
+    if (hit) {
+      e.preventDefault()
+      const ranges = inDefinition
+        ? painted.current.filter((p) => p.entry === hit.entry).map((p) => p.range)
+        : undefined
+      setPoint({
+        quote: hit.entry.quote,
+        anchor: hit.entry.anchor,
+        x: e.clientX,
+        y: e.clientY,
+        trigger: inDefinition ? root : undefined,
+        ranges,
+      })
+    } else if (inDefinition) {
+      const part = definitionTarget(root, target)
+      if (!part) return
+      e.preventDefault()
+      const box = part.getBoundingClientRect()
+      selectDefinition([part], { x: keyboard ? box.left : e.clientX, y: keyboard ? box.bottom : e.clientY })
+    }
   }
   useLayoutEffect(() => show(undefined), [key, record])
   useLayoutEffect(() => {
@@ -168,7 +248,7 @@ export function useSelectionTools({
     const text = content.current?.textContent || ''
     const place = locate(text, excerpt)
     return entries.find((a) => {
-      if (a.kind !== kind) return false
+      if (a.kind !== kind || (inDefinition && a.quote !== excerpt.quote)) return false
       if (a.anchor === excerpt.anchor && a.quote === excerpt.quote) return true
       const candidate = locate(text, a)
       return !!place && candidate?.start === place.start && candidate.length === place.length
@@ -190,16 +270,19 @@ export function useSelectionTools({
   }
   return {
     formulas,
+    selectDefinition,
+    box: point?.box,
     area: { ref: content, lookup, onClickCapture, onContextMenu },
     button: entries.length > 0 && (
       <button
         type="button"
-        className="icon-btn"
-        aria-label="查看选文批注"
-        title="查看选文批注"
+        className={inDefinition ? 'link-btn definition-annotations' : 'icon-btn'}
+        aria-label={inDefinition ? '查看释义批注' : '查看选文批注'}
+        title={inDefinition ? '查看释义批注' : '查看选文批注'}
         onClick={() => list(true)}
       >
-        <MessageSquareQuote size={18} />
+        <MessageSquareQuote size={inDefinition ? 15 : 18} />
+        {inDefinition && <>释义批注 · {entries.length}</>}
       </button>
     ),
     layers: (
@@ -210,6 +293,7 @@ export function useSelectionTools({
           ) : (
             <DefinitionCard
               at={card.at}
+              identity={location + ' · ' + (card.entry.anchor?.start ?? '') + ' · ' + card.entry.quote}
               quote={card.entry.quote}
               body={card.entry.body}
               close={() => show(undefined)}
@@ -220,7 +304,13 @@ export function useSelectionTools({
             />
           ))}
         {point && (
-          <Floating at={point} title="选中文字" menu close={() => setPoint(undefined)}>
+          <Floating
+            at={point}
+            title="选中文字"
+            menu
+            copy={inDefinition ? point.quote : undefined}
+            close={() => setPoint(undefined)}
+          >
             {(CSS.highlights || marked) && (
               <button
                 className="selection-action selection-highlight"
@@ -264,7 +354,9 @@ export function useSelectionTools({
                 <Icon size={16} />
                 {action !== 'ask' && itemFor(action, point)
                   ? '编辑' + annotationLabel[action]
-                  : titles[action]}
+                  : action === 'ask' && inDefinition
+                    ? 'AI 讲解'
+                    : titles[action]}
               </button>
             ))}
             <button
@@ -278,6 +370,7 @@ export function useSelectionTools({
                   notice('已复制选中文字')
                 } catch {
                   notice('请按 Ctrl+C 或 ⌘C 复制选中文字')
+                  if (inDefinition) return
                 }
                 setPoint(undefined)
               }}
@@ -314,6 +407,7 @@ export function useSelectionTools({
         {editor && (
           <SelectionEditor
             editor={editor}
+            explainSelection={inDefinition && editor.action === 'ask'}
             existing={selected}
             ai={ai}
             connect={connect}
@@ -344,6 +438,7 @@ export function ReadingArea({
 
 export function SelectionEditor({
   editor,
+  explainSelection = false,
   slide,
   preview,
   lecture,
@@ -356,6 +451,7 @@ export function SelectionEditor({
   close,
 }: {
   editor: Editor
+  explainSelection?: boolean
   slide?: number
   preview?: ReactNode
   lecture?: boolean
@@ -370,7 +466,9 @@ export function SelectionEditor({
   const { action } = editor
   const [quote, setQuote] = useState(editor.quote)
   const [body, write] = useState(existing?.body || '')
-  const [question, ask] = useState('')
+  const [question, ask] = useState(
+    explainSelection ? '请结合上下文解释选中的内容，遇到公式请逐个说明符号的含义。' : '',
+  )
   const [answer, reply] = useState('')
   const [pending, wait] = useState(false)
   const [error, fail] = useState('')
@@ -411,7 +509,7 @@ export function SelectionEditor({
   return (
     <Modal
       title={
-        lecture
+        lecture || explainSelection
           ? '选区 · AI 讲解'
           : slide
             ? '第 ' + slide + ' 页 · ' + (action === 'comment' ? '评论' : '释义')

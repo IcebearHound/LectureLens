@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Blank, Marked, Modal } from '../src/common'
 import { OutlineMarks, OutlineRow, outlineMarkKey } from '../src/OutlineMarks'
+import { DefinitionText } from '../src/DefinitionText'
 import { exportAnnotations } from '../src/selectionRecords'
 import { download, useTeaching, type Activity } from '../src/model'
 import { norm, termMatch } from '../src/termTokens'
@@ -174,49 +175,51 @@ export function TermPane({
               ← 上一个词条
             </button>
           )}
-          <div className="spread term-title">
-            <div>
-              <h2>
-                <Inline text={t.name} />
-              </h2>
-              <span>
-                <Inline text={t.en} />
-              </span>
+          <DefinitionText label={'术语 · ' + t.name}>
+            <div className="spread term-title">
+              <div>
+                <h2>
+                  <Inline text={t.name} />
+                </h2>
+                <span>
+                  <Inline text={t.en} />
+                </span>
+              </div>
+              <button
+                className={'icon-btn' + (starred ? ' favorited' : '')}
+                aria-label={starred ? '取消收藏术语' : '收藏术语'}
+                aria-pressed={starred}
+                onClick={() => save({ [key]: starred ? null : Date.now() })}
+              >
+                <Star size={18} fill={starred ? 'currentColor' : 'none'} />
+              </button>
             </div>
-            <button
-              className={'icon-btn' + (starred ? ' favorited' : '')}
-              aria-label={starred ? '取消收藏术语' : '收藏术语'}
-              aria-pressed={starred}
-              onClick={() => save({ [key]: starred ? null : Date.now() })}
-            >
-              <Star size={18} fill={starred ? 'currentColor' : 'none'} />
-            </button>
-          </div>
-          <p className="term-body">
-            <Marked detectMath text={t.meaning} skip={t.name} />
-          </p>
-          {t.example && (
-            <div className="example-box">
-              <h4>
-                <Lightbulb size={16} />
-                举个例子
-              </h4>
-              <p>
-                <Marked detectMath text={t.example} skip={t.name} />
-              </p>
-            </div>
-          )}
-          {t.tip && (
-            <div className="trap">
-              <h4>
-                <CircleAlert size={15} />
-                易混点
-              </h4>
-              <p>
-                <Marked detectMath text={t.tip} skip={t.name} />
-              </p>
-            </div>
-          )}
+            <p className="term-body">
+              <Marked detectMath text={t.meaning} skip={t.name} />
+            </p>
+            {t.example && (
+              <div className="example-box">
+                <h4>
+                  <Lightbulb size={16} />
+                  举个例子
+                </h4>
+                <p>
+                  <Marked detectMath text={t.example} skip={t.name} />
+                </p>
+              </div>
+            )}
+            {t.tip && (
+              <div className="trap">
+                <h4>
+                  <CircleAlert size={15} />
+                  易混点
+                </h4>
+                <p>
+                  <Marked detectMath text={t.tip} skip={t.name} />
+                </p>
+              </div>
+            )}
+          </DefinitionText>
           {!!see?.length && (
             <div className="term-ref">
               <h4>

@@ -1,6 +1,16 @@
 import type { Study } from './model'
 
-export type TextAnchor = { text: string; start: number; before: string; after: string }
+type Fragment = { text: string; start: number; before: string; after: string }
+// A rectangular selection can skip the end of one line and the start of the next.
+export type TextAnchor = Fragment & { parts?: Fragment[] }
+const validFragment = (v: Fragment) =>
+  v &&
+  Number.isSafeInteger(v.start) &&
+  v.start >= 0 &&
+  typeof v.text === 'string' &&
+  typeof v.before === 'string' &&
+  typeof v.after === 'string'
+
 export type Annotation = {
   kind: 'comment' | 'definition' | 'highlight'
   quote: string
@@ -23,11 +33,9 @@ export function annotations(value: unknown): Annotation[] {
     const anchor = a.anchor
     if (
       !anchor ||
-      (Number.isSafeInteger(anchor.start) &&
-        anchor.start >= 0 &&
-        typeof anchor.text === 'string' &&
-        typeof anchor.before === 'string' &&
-        typeof anchor.after === 'string')
+      (validFragment(anchor) &&
+        (anchor.parts === undefined ||
+          (Array.isArray(anchor.parts) && anchor.parts.length <= 2000 && anchor.parts.every(validFragment))))
     )
       return a
     return { ...a, anchor: undefined }
@@ -36,7 +44,8 @@ export function annotations(value: unknown): Annotation[] {
 export function exportAnnotations(state: Study, label: (place: string) => string | undefined) {
   return Object.keys(state).flatMap((key) => {
     if (!key.startsWith(prefix)) return []
-    const title = label(key.slice(prefix.length))
+    const scope = key.slice(prefix.length)
+    const title = scope.startsWith('lookup:') ? scope.slice('lookup:'.length) : label(scope)
     if (!title) return []
     return annotations(state[key]).map(({ kind, quote, body }) =>
       [

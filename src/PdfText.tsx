@@ -6,6 +6,7 @@ import { Modal } from './common'
 import { imgUrl, readingText, type Page, type MathBox, type MathRun } from './model'
 import { formulaRegions, plainFormulas } from './formulaDetection'
 import { useSourceText } from './useSourceText'
+import { DefinitionText } from './DefinitionText'
 import { FormulaNotes, OriginalFormula } from './ReadingLookup'
 import { Prose } from './Prose'
 import { regions, inlineClips, visualLines } from './pdfRanges'
@@ -78,7 +79,14 @@ export function Clip({
                 </div>
               </div>
               <h3>公式释义</h3>
-              <FormulaNotes source={label} context={readingText(page)} extracted close={() => open(false)} />
+              <DefinitionText label={'公式 · ' + label}>
+                <FormulaNotes
+                  source={label}
+                  context={readingText(page)}
+                  extracted
+                  close={() => open(false)}
+                />
+              </DefinitionText>
               <details>
                 <summary>查看提取的字符（位置与符号可能失真）</summary>
                 <pre>{label}</pre>

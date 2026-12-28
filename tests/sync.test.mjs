@@ -36,6 +36,19 @@ test('only validated study fields and anchor details leave the reader', () => {
   )
 })
 
+test('a definition rectangle keeps separate lines in both readers without exposing extra fields', () => {
+  const key = 'selection:lookup:术语 · 文法'
+  const line = { text: '开始符号', start: 20, before: '从', after: '生成' }
+  const entry = {
+    ...b,
+    quote: '输入\n开始符号',
+    anchor: { ...b.anchor, parts: [{ ...line, private: true }] },
+  }
+  const records = studyRecords({ [key]: [entry] })
+  assert.deepEqual(records[key][0].anchor.parts, [line])
+  assert.deepEqual(guideRecords(guideRecords(records, true), false), records)
+})
+
 test('an omitted slide syncs its mark, not a reader’s temporary confirmation', () => {
   const key = 'outline-mark:["slide","compiler-04",59]'
   assert.deepEqual(studyRecords({ [key]: 'omit', 'll:revealed:compiler': 'compiler-04:59' }), {

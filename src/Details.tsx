@@ -1,3 +1,4 @@
+import { DefinitionText } from './DefinitionText'
 import { ModelSwitch, modelLabel } from './studio/Connection'
 import { reader } from './lens/portable'
 import { hosted } from './service'
@@ -106,161 +107,163 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
   const choose = full ? (term: string) => navigate('terms', term) : selectTerm
   return (
     <section className="term-info">
-      <div className="spread term-title">
-        <div>
-          <h2>
-            <Inline text={item.name} />
-          </h2>
-          {item.en && (
-            <span lang="en">
-              <Inline text={item.en} />
-            </span>
-          )}
-        </div>
-        <div className="row">
-          {!reader && !formal && (
-            <button
-              className="icon-btn edit-term"
-              title="编辑术语"
-              aria-label="编辑术语"
-              onClick={() => open('custom', item)}
-            >
-              <Pencil size={15} />
-            </button>
-          )}
-          {!item.lesson && <StarTerm name={item.name} />}
-        </div>
-      </div>
-      {item.source !== 'course' && (
-        <small className="origin">
-          {item.lesson
-            ? item.lesson.basis === 'inferred'
-              ? '精讲补充 · 原文未命名'
-              : '精讲释义 · 原文有此名称'
-            : item.source === 'user'
-              ? '我的词条'
-              : item.source === 'assist'
-                ? 'AI 辅助 · 已确认'
-                : item.source === 'definition'
-                  ? src?.kind === 'textbook'
-                    ? '教材定义'
-                    : '课件定义'
-                  : item.source === 'scan'
-                    ? '图片识字 · 请对照原稿'
-                    : item.support === 'fragment'
-                      ? '原文片段可能不完整 · 请核对原图'
-                      : item.support === 'mention'
-                        ? '课件仅提及 · 未找到独立定义'
-                        : '相关原文 · 需结合上下文'}
-          {item.aligned && ' · 对照 PPTX 原段落'}
-        </small>
-      )}
-      <p className="term-body">
-        {item.lesson ? (
-          <Prose detectMath text={item.meaning} skip={item.name} choose={choose} />
-        ) : (
-          <Marked detectMath text={item.meaning} skip={item.name} choose={choose} />
-        )}
-      </p>
-      {item.lesson && (
-        <>
-          {item.lesson.quote && (
-            <blockquote className="lesson-quote">
-              P{item.page} · <Inline text={item.lesson.quote} />
-            </blockquote>
-          )}
-          <div className="lesson-terms-actions">
-            {full && item.article && (
-              <button
-                className="link-btn"
-                onClick={() =>
-                  go({ deck: item.deck, article: item.article, mode: 'lesson', n: 1 }, item.name)
-                }
-              >
-                回到这节精讲 <ArrowRight size={14} />
-              </button>
-            )}
-            {!reader && !formal && (
-              <button className="link-btn" onClick={() => open('custom', item)}>
-                核对后加入术语库
-              </button>
+      <DefinitionText label={'术语 · ' + item.name}>
+        <div className="spread term-title">
+          <div>
+            <h2>
+              <Inline text={item.name} />
+            </h2>
+            {item.en && (
+              <span lang="en">
+                <Inline text={item.en} />
+              </span>
             )}
           </div>
-        </>
-      )}
-      {origin?.contrasts?.length && (
-        <button
-          className="link-btn"
-          onClick={() => {
-            close?.()
-            navigate('map', pathTo(item.deck, item.page))
-          }}
-        >
-          <ScanText size={16} /> 对照原稿的{origin.variant || '限定词'} <ArrowRight size={15} />
-        </button>
-      )}
-      {first?.length ? (
-        <div className="first-look">
-          <Lightbulb size={16} /> <b>建议先学</b> <span>{first.join(' · ')}</span>
+          <div className="row">
+            {!reader && !formal && (
+              <button
+                className="icon-btn edit-term"
+                title="编辑术语"
+                aria-label="编辑术语"
+                onClick={() => open('custom', item)}
+              >
+                <Pencil size={15} />
+              </button>
+            )}
+            {!item.lesson && <StarTerm name={item.name} />}
+          </div>
         </div>
-      ) : null}
-      {clue && src && (
-        <div className="term-clue">
-          <h4>
-            <ScanText size={16} />
-            隐含概念 · {clue.kind}
-          </h4>
-          <p>
-            <Marked text={clue.reason} skip={item.name} choose={choose} />
-          </p>
+        {item.source !== 'course' && (
+          <small className="origin">
+            {item.lesson
+              ? item.lesson.basis === 'inferred'
+                ? '精讲补充 · 原文未命名'
+                : '精讲释义 · 原文有此名称'
+              : item.source === 'user'
+                ? '我的词条'
+                : item.source === 'assist'
+                  ? 'AI 辅助 · 已确认'
+                  : item.source === 'definition'
+                    ? src?.kind === 'textbook'
+                      ? '教材定义'
+                      : '课件定义'
+                    : item.source === 'scan'
+                      ? '图片识字 · 请对照原稿'
+                      : item.support === 'fragment'
+                        ? '原文片段可能不完整 · 请核对原图'
+                        : item.support === 'mention'
+                          ? '课件仅提及 · 未找到独立定义'
+                          : '相关原文 · 需结合上下文'}
+            {item.aligned && ' · 对照 PPTX 原段落'}
+          </small>
+        )}
+        <p className="term-body">
+          {item.lesson ? (
+            <Prose detectMath text={item.meaning} skip={item.name} choose={choose} />
+          ) : (
+            <Marked detectMath text={item.meaning} skip={item.name} choose={choose} />
+          )}
+        </p>
+        {item.lesson && (
+          <>
+            {item.lesson.quote && (
+              <blockquote className="lesson-quote">
+                P{item.page} · <Inline text={item.lesson.quote} />
+              </blockquote>
+            )}
+            <div className="lesson-terms-actions">
+              {full && item.article && (
+                <button
+                  className="link-btn"
+                  onClick={() =>
+                    go({ deck: item.deck, article: item.article, mode: 'lesson', n: 1 }, item.name)
+                  }
+                >
+                  回到这节精讲 <ArrowRight size={14} />
+                </button>
+              )}
+              {!reader && !formal && (
+                <button className="link-btn" onClick={() => open('custom', item)}>
+                  核对后加入术语库
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        {origin?.contrasts?.length && (
           <button
             className="link-btn"
             onClick={() => {
               close?.()
-              navigate('map', pathTo(clue.deck, clue.n) + (clue.step ? '/' + clue.step : ''))
+              navigate('map', pathTo(item.deck, item.page))
             }}
           >
-            对照第 {Number(src.code)} 章 · P{clue.n}
-            {clue.step ? ' · 第 ' + clue.step + ' 步' : ''}
-            <ArrowRight size={14} />
+            <ScanText size={16} /> 对照原稿的{origin.variant || '限定词'} <ArrowRight size={15} />
           </button>
-          <details key={item.name}>
-            <summary>
-              <ChevronDown size={15} />
-              <Inline text={clue.question} />
-            </summary>
+        )}
+        {first?.length ? (
+          <div className="first-look">
+            <Lightbulb size={16} /> <b>建议先学</b> <span>{first.join(' · ')}</span>
+          </div>
+        ) : null}
+        {clue && src && (
+          <div className="term-clue">
+            <h4>
+              <ScanText size={16} />
+              隐含概念 · {clue.kind}
+            </h4>
             <p>
-              <Marked text={clue.answer} skip={item.name} choose={choose} />
+              <Marked text={clue.reason} skip={item.name} choose={choose} />
             </p>
-          </details>
-        </div>
-      )}
-      {item.example && (
-        <div className="example-box">
-          <h4>
-            <Lightbulb size={16} />
-            举个例子
-          </h4>
-          <p>
-            {item.lesson ? (
-              <Prose detectMath text={item.example} skip={item.name} choose={choose} />
-            ) : (
-              <Marked detectMath text={item.example} skip={item.name} choose={choose} />
-            )}
-          </p>
-        </div>
-      )}
-      {item.tip && (
-        <div className="trap">
-          <h4>
-            <CircleHelp size={16} />
-            易混点
-          </h4>
-          <p>
-            <Marked detectMath text={item.tip} skip={item.name} choose={choose} />
-          </p>
-        </div>
-      )}
+            <button
+              className="link-btn"
+              onClick={() => {
+                close?.()
+                navigate('map', pathTo(clue.deck, clue.n) + (clue.step ? '/' + clue.step : ''))
+              }}
+            >
+              对照第 {Number(src.code)} 章 · P{clue.n}
+              {clue.step ? ' · 第 ' + clue.step + ' 步' : ''}
+              <ArrowRight size={14} />
+            </button>
+            <details key={item.name}>
+              <summary>
+                <ChevronDown size={15} />
+                <Inline text={clue.question} />
+              </summary>
+              <p>
+                <Marked text={clue.answer} skip={item.name} choose={choose} />
+              </p>
+            </details>
+          </div>
+        )}
+        {item.example && (
+          <div className="example-box">
+            <h4>
+              <Lightbulb size={16} />
+              举个例子
+            </h4>
+            <p>
+              {item.lesson ? (
+                <Prose detectMath text={item.example} skip={item.name} choose={choose} />
+              ) : (
+                <Marked detectMath text={item.example} skip={item.name} choose={choose} />
+              )}
+            </p>
+          </div>
+        )}
+        {item.tip && (
+          <div className="trap">
+            <h4>
+              <CircleHelp size={16} />
+              易混点
+            </h4>
+            <p>
+              <Marked detectMath text={item.tip} skip={item.name} choose={choose} />
+            </p>
+          </div>
+        )}
+      </DefinitionText>
       {(src || related.length > 0) && (
         <div className="term-ref">
           <div className="spread">

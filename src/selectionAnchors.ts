@@ -57,15 +57,18 @@ export function selectionRanges(root: HTMLElement, entries: Annotation[]) {
     offset += node.length
   }
   return entries.flatMap((entry) => {
-    const match = locate(text, entry)
-    if (!match) return []
-    const end = match.start + match.length
-    const first = nodes.find((n) => n.end > match.start)
-    const last = nodes.find((n) => n.end >= end)
-    if (!first || !last) return []
-    const range = document.createRange()
-    range.setStart(first.node, match.start - first.start)
-    range.setEnd(last.node, end - last.start)
-    return [{ entry, range }]
+    const { anchor } = entry
+    return [anchor, ...(anchor?.parts || [])].flatMap((part) => {
+      const match = locate(text, { quote: entry.quote, anchor: part })
+      if (!match) return []
+      const end = match.start + match.length
+      const first = nodes.find((n) => n.end > match.start)
+      const last = nodes.find((n) => n.end >= end)
+      if (!first || !last) return []
+      const range = document.createRange()
+      range.setStart(first.node, match.start - first.start)
+      range.setEnd(last.node, end - last.start)
+      return [{ entry, range }]
+    })
   })
 }

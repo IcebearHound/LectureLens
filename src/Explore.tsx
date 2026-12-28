@@ -32,6 +32,7 @@ import {
 import { Blank, Modal, SourceLink, StarTerm, NoteEditor } from './common'
 import { TermInfo } from './Details'
 import { inkKey, inkLabels, slideInk } from './slideInk'
+import { DefinitionText } from './DefinitionText'
 import { exportAnnotations } from './selectionRecords'
 import { termMatch } from './termTokens'
 import { BatchEditor, eligible } from './BatchEditor'
@@ -903,23 +904,25 @@ export function ReviewView() {
                   )}
                   {revealed ? (
                     <div className="flash-answer">
-                      <p>
-                        <Prose detectMath text={card.term.meaning} terms={false} />
-                      </p>
-                      {card.caution && <small>{card.caution}</small>}
-                      {!card.caution && card.term.source === 'excerpt' && (
-                        <small>原文摘录 · 请结合上下文理解</small>
-                      )}
-                      {card.term.example && (
+                      <DefinitionText label={'术语 · ' + card.term.name}>
                         <p>
-                          <Prose detectMath text={card.term.example} terms={false} />
+                          <Prose detectMath text={card.term.meaning} terms={false} />
                         </p>
-                      )}
-                      {card.term.tip && (
-                        <p>
-                          <Prose detectMath text={card.term.tip} terms={false} />
-                        </p>
-                      )}
+                        {card.caution && <small>{card.caution}</small>}
+                        {!card.caution && card.term.source === 'excerpt' && (
+                          <small>原文摘录 · 请结合上下文理解</small>
+                        )}
+                        {card.term.example && (
+                          <p>
+                            <Prose detectMath text={card.term.example} terms={false} />
+                          </p>
+                        )}
+                        {card.term.tip && (
+                          <p>
+                            <Prose detectMath text={card.term.tip} terms={false} />
+                          </p>
+                        )}
+                      </DefinitionText>
                     </div>
                   ) : (
                     <button className="primary-btn" onClick={() => show(true)}>

@@ -31,6 +31,13 @@ function selection(value: unknown) {
     if (anchor) {
       const { start, text, before, after } = anchor
       entry.anchor = { start, text, before, after }
+      if (anchor.parts)
+        entry.anchor.parts = anchor.parts.map(({ start, text, before, after }) => ({
+          start,
+          text,
+          before,
+          after,
+        }))
     }
     return entry
   })

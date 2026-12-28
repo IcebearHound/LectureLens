@@ -31,6 +31,7 @@ import { Markdown, Prose } from './Prose'
 import { ExtractedText } from './PdfText'
 import { SourceLink } from './lens/Media'
 import { near, type Position } from './Floating'
+import { DefinitionText } from './DefinitionText'
 import { DefinitionCard } from './ReadingLookup'
 import { RegionPreview } from './Region'
 import { regionAssistance, type SlideTools } from './PptSelection'
@@ -85,6 +86,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
   const marks = useMemo(() => slideInk(raw), [raw])
   const [editor, edit] = useState<Pin>()
   const pins = marks.filter((m): m is Pin => 'body' in m)
+  const identity = (pin: Pin) => deck.title + ' · 第 ' + page.n + ' 页 · ' + pin.id
   const whole = pins.find((m) => m.kind === 'definition' && !m.quote && !m.region)
   const selected = card && pins.find((p) => p.id === card.id)
   const [history, remember] = useState<{ current: unknown; back: Ink[][]; forward: Ink[][] }>()
@@ -269,7 +271,13 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
                   </strong>
                   <Pencil size={15} />
                 </button>
-                <Markdown detectMath={pin.kind === 'definition'} text={pin.body} />
+                {pin.kind === 'definition' ? (
+                  <DefinitionText label={'个人释义 · ' + identity(pin)}>
+                    <Markdown detectMath text={pin.body} />
+                  </DefinitionText>
+                ) : (
+                  <Markdown text={pin.body} />
+                )}
               </section>
             ))}
           <FormulaShelf did={deck.id} page={page} />
@@ -290,6 +298,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
       {card && selected && !hidden && (
         <DefinitionCard
           at={card.at}
+          identity={identity(selected)}
           quote={selected.quote || (selected.region ? '选区释义' : '本页释义')}
           body={selected.body}
           close={() => show(undefined)}

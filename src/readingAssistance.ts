@@ -1,0 +1,37 @@
+import { api, type Answer, type Room } from './model'
+import { reader } from './lens/portable'
+import { lensSelection } from './lens/assistant'
+import { hosted } from './service'
+import { modelLabel } from './studio/Connection'
+
+export function readingAssistance(room: Room) {
+  const { terms, open, config, course, deck, page, guided, article, place } = room
+  return {
+    definition: (quote: string) => terms.get(quote)?.meaning,
+    unavailable:
+      reader && hosted
+        ? '询问 AI 需要本机服务。也可以直接引用课内释义或手动填写。'
+        : '请先在本机服务设置中连接 AI 模型。',
+    connect: () => open('settings'),
+    ai: reader
+      ? lensSelection(room)
+      : config.enabled
+        ? {
+            label: modelLabel(config),
+            request: async (question: string, wholePage?: boolean) => {
+              const answer = await api<Answer>('course/' + course.id + '/ask', {
+                deck: deck.id,
+                page: page.n,
+                wholePage,
+                guided: guided && !article,
+                lesson: article?.id,
+                lessonStep: article ? place.step || 1 : undefined,
+                question,
+                model: { ...config, image: false },
+              })
+              return answer.text
+            },
+          }
+        : undefined,
+  }
+}

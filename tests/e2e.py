@@ -170,6 +170,57 @@ def check_slide_fit(page):
     assert 0 < w <= width + 1 and 0 < h <= height + 1 and min(width - w, height - h) < 1, sizes
 
 
+def check_definition_selection(page):
+    card = page.get_by_role("dialog", name="术语释义")
+    formula = page.get_by_role("dialog", name="公式释义")
+    menu = page.get_by_role("menu", name="选中文字")
+    sidebar = page.locator(".term-info")
+
+    def choose(name):
+        menu.get_by_role("menuitem", name=name, exact=True).click()
+
+    def drag(target, start, end):
+        r = target.bounding_box()
+        x, y, w, h = r["x"], r["y"], r["width"], r["height"]
+        page.mouse.move(x + start[0] * w, y + start[1] * h)
+        page.mouse.down()
+        page.mouse.move(x + end[0] * w, y + end[1] * h, steps=8)
+        page.mouse.up()
+        expect(menu).to_be_visible()
+
+    page.get_by_role("button", name="解释：文法", exact=True).click()
+    expect(card).to_be_visible()
+    page.evaluate("document.fonts.ready")
+    drag(card.locator("p").first, (0.02, 0.15), (0.87, 0.85))
+    expect(menu.get_by_role("menuitem")).to_have_text(["高亮", "AI 讲解", "写评论", "生成释义", "复制"])
+    choose("高亮")
+    expect(card.get_by_role("button", name="查看释义批注")).to_be_visible()
+    expect(sidebar.get_by_role("button", name="查看释义批注")).to_be_visible()
+    card.locator(".formula-link").first.click()
+    expect(formula).to_be_visible()
+    desc = formula.locator("dd").first
+    drag(desc, (0.5, 0.5), (0.01, 0.5))
+    desc.click(button="right", position={"x": 10, "y": 8})
+    choose("写评论")
+    expect(page.locator(".selection-dialog blockquote")).to_contain_text("规定")
+    field = page.get_by_role("textbox", name="个人评论")
+    field.fill("复习符号含义")
+    page.get_by_role("button", name="保存评论").click()
+    desc.click(button="right", position={"x": 10, "y": 8})
+    choose("编辑评论")
+    expect(field).to_have_value("复习符号含义")
+    page.keyboard.press("Escape")
+    expect(formula).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(card).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(card).to_have_count(0)
+    sidebar.locator(".example-box .formula-link").first.click(button="right")
+    choose("生成释义")
+    expect(page.locator(".selection-dialog blockquote")).to_have_text("S→aS")
+    page.keyboard.press("Escape")
+
+
 def check_slide_cover(page, base):
     loc = page.locator
     cover = loc(".slide-cover")
@@ -335,6 +386,7 @@ def run(page, base, model, home, *, atlas_only=False):
     loc(".example-box .formula-link").first.click()
     expect(card).to_contain_text("右递归")
     press("Escape")
+    check_definition_selection(page)
     goto("study/compiler-03/page/6")
     expect(loc(".image-inner img")).to_have_js_property("naturalWidth", 1920)
     check_slide_fit(page)

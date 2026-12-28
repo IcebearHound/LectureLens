@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { DefinitionText } from './DefinitionText'
 import { ArrowRight, Pencil, Sparkles } from 'lucide-react'
 import { Floating, near, type Position } from './Floating'
 import { errorText, useTeaching, type MathBox, type Region, type Term } from './model'
@@ -29,6 +30,7 @@ export function useTermClick(fallback: (name: string) => void) {
 export function DefinitionCard({
   at,
   quote,
+  identity,
   body,
   edit,
   close,
@@ -36,6 +38,7 @@ export function DefinitionCard({
 }: {
   at: Position
   quote: string
+  identity: string
   body: string
   edit: () => void
   close: () => void
@@ -44,8 +47,10 @@ export function DefinitionCard({
   return (
     <Floating at={at} title="个人释义" close={close}>
       {children}
-      {quote && <h3>{quote}</h3>}
-      <Markdown detectMath text={body} />
+      <DefinitionText label={'个人释义 · ' + identity}>
+        {quote && <h3>{quote}</h3>}
+        <Markdown detectMath text={body} />
+      </DefinitionText>
       <button type="button" className="link-btn" onClick={edit}>
         <Pencil size={14} />
         编辑释义
@@ -64,17 +69,19 @@ export function TermCard({ at, term, close }: { at: Position; term: Term; close:
   }
   return (
     <Floating at={at} title="术语释义" close={close}>
-      <h3>
-        {current.name} {current.en && <small>{current.en}</small>}
-      </h3>
-      <p>
-        <Prose detectMath text={current.meaning} skip={current.name} choose={choose} />
-      </p>
-      {current.example && (
-        <p className="definition-example">
-          <b>例如</b> <Prose detectMath text={current.example} skip={current.name} choose={choose} />
+      <DefinitionText label={'术语 · ' + current.name}>
+        <h3>
+          {current.name} {current.en && <small>{current.en}</small>}
+        </h3>
+        <p>
+          <Prose detectMath text={current.meaning} skip={current.name} choose={choose} />
         </p>
-      )}
+        {current.example && (
+          <p className="definition-example">
+            <b>例如</b> <Prose detectMath text={current.example} skip={current.name} choose={choose} />
+          </p>
+        )}
+      </DefinitionText>
       <div className="spread">
         {history.length > 1 && (
           <button className="link-quiet" onClick={() => change(history.slice(0, -1))}>
@@ -238,10 +245,12 @@ export function OriginalFormula({
       </button>
       {at && (
         <Floating at={at} title="公式释义" close={close}>
-          <code className="formula-original">
-            <Scripted text={source} />
-          </code>
-          <FormulaNotes source={source} context={context} extracted close={close} />
+          <DefinitionText label={'公式 · ' + source}>
+            <code className="formula-original" data-equation={source}>
+              <Scripted text={source} />
+            </code>
+            <FormulaNotes source={source} context={context} extracted close={close} />
+          </DefinitionText>
         </Floating>
       )}
     </>

@@ -1,4 +1,5 @@
 import { Floating, near, type Position } from './Floating'
+import { DefinitionText } from './DefinitionText'
 import { FormulaNotes } from './ReadingLookup'
 import { memo, useState } from 'react'
 import katex from 'katex'
@@ -46,6 +47,7 @@ export default memo(function Formula({ source, display, context }: Props) {
   return (
     <>
       <span
+        data-equation={source}
         ref={(node) => activate(node, source)}
         className={'formula-link' + (display ? ' block' : '')}
         onClick={(e) => {
@@ -63,10 +65,12 @@ export default memo(function Formula({ source, display, context }: Props) {
       </span>
       {at && (
         <Floating at={at} title="公式释义" close={close}>
-          <div className="formula-original">
-            <Equation display={false} source={source} />
-          </div>
-          <FormulaNotes source={source} context={context} close={close} />
+          <DefinitionText label={'公式 · ' + source}>
+            <div className="formula-original" data-equation={source}>
+              <Equation display={false} source={source} />
+            </div>
+            <FormulaNotes source={source} context={context} close={close} />
+          </DefinitionText>
         </Floating>
       )}
     </>

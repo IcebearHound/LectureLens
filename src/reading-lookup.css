@@ -33,11 +33,11 @@
   color: var(--accent-ink);
   font-size: 13px;
 }
-.definition-card > h3 {
+.definition-card > .definition-text > h3 {
   font-size: 18px;
   margin-bottom: 6px;
 }
-.definition-card > h3 small {
+.definition-card > .definition-text > h3 small {
   font-size: 13px;
   font-weight: 500;
 }

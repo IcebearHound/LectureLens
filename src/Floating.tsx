@@ -14,12 +14,14 @@ export function Floating({
   at,
   title,
   menu,
+  copy,
   children,
   close,
 }: {
   at: Position
   title: string
   menu?: boolean
+  copy?: string
   children: ReactNode
   close: () => void
 }) {
@@ -45,12 +47,14 @@ export function Floating({
     place()
     const observer = new ResizeObserver(place)
     observer.observe(node)
-    const origin = at.trigger?.getBoundingClientRect()
+    // A display:contents wrapper has no box; track the first rendered block instead.
+    const tracked = at.trigger?.getClientRects().length ? at.trigger : at.trigger?.firstElementChild
+    const origin = tracked?.getBoundingClientRect()
     const dismiss = (e: Event) => {
       if (node.contains(e.target as Node)) return
-      if (at.trigger && origin && e.type === 'scroll') {
+      if (tracked && origin && e.type === 'scroll') {
         // A native scroll event can be delivered after the click that followed it.
-        const current = at.trigger.getBoundingClientRect()
+        const current = tracked.getBoundingClientRect()
         if (current.left === origin.left && current.top === origin.top) return
       }
       // Right-clicking a term inside a selected rectangle can focus the term
@@ -90,7 +94,17 @@ export function Floating({
       tabIndex={-1}
       className={menu ? 'outline-mark-menu selection-menu' : 'definition-card'}
       aria-label={title}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
+      onCopy={(e) => {
+        if (!copy) return
+        e.stopPropagation()
+        e.preventDefault()
+        e.clipboardData.setData('text/plain', copy)
+      }}
       onKeyDown={(e) => {
+        if (e.currentTarget.contains((e.target as Element).closest('dialog'))) return
         if (!menu && e.key !== 'Escape') {
           // Leave the reader's shortcuts (search, term visibility, etc.) usable.
           if (['PageDown', 'PageUp'].includes(e.key)) e.stopPropagation()

@@ -8,7 +8,7 @@ import { outlineTitle } from './outlineTitles'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader, preload } from './lens/portable'
 import { hosted } from './service'
-import { lensSelection } from './lens/assistant'
+import { readingAssistance } from './readingAssistance'
 import { preferences as settings } from './preferences'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -62,14 +62,11 @@ import {
   sequenceSize,
   currentLesson,
   lessonPlace,
-  api,
-  type Answer,
 } from './model'
 import { StudioLesson, NearbyLessons, ParallelView, Prose } from './studio/Reader'
 import { Marked, Modal, Spinner, Toggle } from './common'
 import { OutlineMarks, OutlineRow, outlineMarkKey } from './OutlineMarks'
 import { ReadingArea, useSelectionTools } from './SelectionTools'
-import { modelLabel } from './studio/Connection'
 import { PageTasks, PageMarkEditor, LinkedWork } from './Materials'
 import { ReadText } from './ReadText'
 import { Inspector } from './Details'
@@ -1140,8 +1137,6 @@ function OriginalExtras() {
 export function StudyView() {
   const room = useRoom()
   const {
-    course,
-    config,
     terms,
     notice,
     article,
@@ -1182,34 +1177,7 @@ export function StudyView() {
   }
   const center = useRef<HTMLElement>(null)
   const local = placeKey(place) + (place.summary || '') + (place.ppt ? ':ppt' : '')
-  const assist = {
-    definition: (quote: string) => terms.get(quote)?.meaning,
-    unavailable:
-      reader && hosted
-        ? '询问 AI 需要本机服务。也可以直接引用课内释义或手动填写。'
-        : '请先在本机服务设置中连接 AI 模型。',
-    connect: () => open('settings'),
-    ai: reader
-      ? lensSelection(room)
-      : config.enabled
-        ? {
-            label: modelLabel(config),
-            request: async (question: string, wholePage?: boolean) => {
-              const answer = await api<Answer>('course/' + course.id + '/ask', {
-                deck: deck.id,
-                page: page.n,
-                wholePage,
-                guided: guided && !article,
-                lesson: article?.id,
-                lessonStep: article ? place.step || 1 : undefined,
-                question,
-                model: { ...config, image: false },
-              })
-              return answer.text
-            },
-          }
-        : undefined,
-  }
+  const assist = readingAssistance(room)
   const step = article?.steps[(place.step || 1) - 1]
   const selection = useSelectionTools({
     terms,

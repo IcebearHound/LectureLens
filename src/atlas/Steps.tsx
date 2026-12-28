@@ -1,3 +1,4 @@
+import { DefinitionText } from '../DefinitionText'
 import { Inline } from '../Prose'
 import { PageImage } from '../lens/Media'
 import { reader, preload } from '../lens/portable'
@@ -424,19 +425,21 @@ function StepReader({
             <div className="staged-changes" ref={scroll} aria-live="polite" tabIndex={-1}>
               {term ? (
                 <div className="step-meaning">
-                  <p>
-                    <b>
-                      <Inline text={term.name} />
-                    </b>
-                    　<Marked detectMath text={term.meaning} skip={term.name} choose={lookup} />
-                    {term.example && (
-                      <>
-                        <br />
-                        例如：
-                        <Marked detectMath text={term.example} skip={term.name} choose={lookup} />
-                      </>
-                    )}
-                  </p>
+                  <DefinitionText label={'术语 · ' + term.name}>
+                    <p>
+                      <b>
+                        <Inline text={term.name} />
+                      </b>
+                      　<Marked detectMath text={term.meaning} skip={term.name} choose={lookup} />
+                      {term.example && (
+                        <>
+                          <br />
+                          例如：
+                          <Marked detectMath text={term.example} skip={term.name} choose={lookup} />
+                        </>
+                      )}
+                    </p>
+                  </DefinitionText>
                   <button
                     className="icon-btn"
                     aria-label="返回步骤变化"
