@@ -4,7 +4,11 @@ export const hosted =
   typeof location !== 'undefined' &&
   (!['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) ||
     location.pathname.startsWith('/LectureLens/'))
-export const publicBase = hosted ? './' : 'https://icebearhound.github.io/LectureLens/'
+export const officialSite = 'https://icebearhound.github.io/LectureLens/'
+export const publicBase = hosted ? './' : officialSite
+// A launch hint can prefill a port only. Never pass a code, course or capability in a URL.
+const hint = hosted && /^#local=(\d{1,5})$/.exec(location.hash)
+export const launchPort = hint && address(hint[1]) ? hint[1] : ''
 export const downloadKit = publicBase + 'LectureLens-Backend.zip'
 export const downloadLauncher = downloadKit.replace('Backend.zip', 'Launcher.exe')
 export const launcherOrigin = 'http://127.0.0.1:7314'

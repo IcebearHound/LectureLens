@@ -517,9 +517,6 @@
     padding: 6px 9px;
     font-size: 12px;
   }
-  .top-actions .settings-open {
-    width: 31px;
-  }
   .reader-header {
     height: 57px;
   }
@@ -565,11 +562,6 @@
   .brand {
     font-size: 17px;
   }
-  .top-actions .import-btn {
-    width: 32px;
-    height: 32px;
-  }
-  .import-btn span,
   .crumb > div span,
   .crumb > div svg {
     display: none;

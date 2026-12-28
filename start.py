@@ -101,10 +101,11 @@ def main():
     if not 1 <= args.port <= 65535:
         parser.error("端口需在 1 到 65535 之间。")
     url = f"http://{HOST}:{args.port}/?backend"
+    launch_url = url + "&launch"
     if running(args.port):
         print("LectureLens 正在运行：", url)
         if not args.no_open:
-            webbrowser.open(url)
+            webbrowser.open(launch_url)
         return
     if sys.version_info < (3, 11):
         raise RuntimeError("请使用 Python 3.11 或更高版本启动。")
@@ -133,7 +134,7 @@ def main():
         for _ in range(80):
             try:
                 if running(args.port):
-                    webbrowser.open(url)
+                    webbrowser.open(launch_url)
                     return
             except RuntimeError:
                 pass

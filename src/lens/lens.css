@@ -502,16 +502,6 @@
 .app img[aria-busy='true'] {
   background: linear-gradient(110deg, #f0f1f6, #fafbfe, #f0f1f6);
 }
-@media (max-width: 900px) {
-  .top-actions .lens-export-btn span {
-    display: none;
-  }
-}
-@media (max-width: 1160px) {
-  .app:not(.web-app) .top-actions .lens-shelf-link span {
-    display: none;
-  }
-}
 @media (max-width: 800px) {
   .lens-intro {
     grid-template-columns: minmax(0, 1fr);
@@ -594,19 +584,5 @@
   }
   .lens-catalog-head {
     padding: 14px 16px;
-  }
-  .top-actions .lens-index-btn {
-    font-size: 13px;
-    min-height: 33px;
-    padding: 6px 10px;
-  }
-  .lens-export-btn {
-    width: 30px;
-    height: 32px;
-  }
-}
-@media (max-width: 375px) {
-  .top-actions .lens-index-btn svg {
-    display: none;
   }
 }

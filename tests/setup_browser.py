@@ -20,6 +20,7 @@ def verify(build, output=None):
         page.on("pageerror", lambda error: errors.append(str(error)))
         state = dict(site=SITE, installed=False, running=False, drives=[], operation="", home="")
         actions = []
+        control = []
         model = dict(id="hy-mt3-1.8b", label="Hy-MT3-1.8B", bytes=100000000, done=0, state="missing")
 
         def respond(route):
@@ -28,16 +29,27 @@ def verify(build, output=None):
             path = url.path
             if url.port == 47314:
                 if path == "/control":
-                    assert request.post_data_json["action"] == "install"
-                    state.update(operation="install", home="D:/LectureLens", percent=24, label="下载基础组件", error="")
+                    action = request.post_data_json["action"]
+                    control.append(action)
+                    if action == "install":
+                        state.update(operation="install", home="D:/LectureLens", percent=24, label="下载基础组件", error="")
+                    elif action == "check":
+                        state.update(available="bbcafe000002", size=12345678, summary="测试更新")
+                    elif action == "start":
+                        state.update(running=True)
+                    else:
+                        raise AssertionError(action)
                 if path in ("/control", "/state"):
                     return route.fulfill(json=state)
-                if path == "/new":
+                if path in ("/new", "/open"):
                     return route.fulfill(path=ROOT / "launcher/panel.html")
                 if path == "/mark.svg":
                     return route.fulfill(path=ROOT / "public/mark.svg")
                 return route.fulfill(path=ROOT / "launcher" / (path[1:] or "panel.html"))
             assert url.port == 47316
+            if path == "/" and url.query in ("launch", "backend"):
+                # launch_browser exercises the reader's Pages/loopback decision.
+                return route.fulfill(body="ready", content_type="text/html")
             if path == "/api/library":
                 return route.fulfill(json=dict(groups=[dict(id="default", name="默认")], courses=[], jobs=[]))
             if path == "/api/studio/offline-models":
@@ -153,6 +165,31 @@ def verify(build, output=None):
         assert page.evaluate("localStorage.getItem('ll:translation')") == "ai"
         page.goto(PANEL + "/new?new=ppt")
         expect(page.get_by_role("button", name="PPT 原稿模式")).to_have_attribute("aria-pressed", "true")
+
+        state.update(automatic=False, version="aabbcc000001", idle=15, home="D:/LectureLens")
+        control.clear()
+        page.goto(PANEL + "/")
+        expect(page.locator("#version")).to_contain_text(state["version"])
+        page.get_by_role("button", name="检查更新").click()
+        expect(page.locator("#offer")).to_contain_text("bbcafe000002")
+        assert control == ["check"]
+        shot("updates-phone")
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        state.update(available="")
+        page.set_viewport_size({"width": 1200, "height": 970})
+        page.goto(PANEL + "/?updates")
+        expect(page.locator("#offer")).to_contain_text("bbcafe000002")
+        assert control == ["check", "check"]
+        shot("updates")
+        page.click("#direct")
+        page.wait_for_url(SITE + "/?backend")
+        page.goto(PANEL + "/open")
+        page.wait_for_url(SITE + "/?launch")
+        state.update(running=False)
+        page.goto(PANEL + "/")
+        page.click("#power")
+        page.wait_for_url(SITE + "/?launch")
+        assert control == ["check", "check", "start"]
         assert not errors, errors
         browser.close()
 

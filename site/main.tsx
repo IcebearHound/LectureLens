@@ -17,7 +17,6 @@ import {
   BookOpenCheck,
   ChevronLeft,
   ChevronRight,
-  CircleHelp,
   ChevronsUpDown,
   FlaskConical,
   FileArchive,
@@ -38,11 +37,12 @@ import {
   X,
 } from 'lucide-react'
 import { Gateway, ServiceButton } from '../src/control/Connect'
+import { WorkspaceTools } from '../src/control/WorkspaceTools'
 import { firstVisit, Tour } from '../src/control/Tour'
 import { ReadingLookup } from '../src/ReadingLookup'
 import { ReadingArea, useSelectionTools } from '../src/SelectionTools'
 import { preferences } from '../src/preferences'
-import { hosted } from '../src/service'
+import { hosted, launchPort } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
 import {
   RoomContext,
@@ -278,6 +278,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     const query = new URLSearchParams(location.search)
     if (query.has('backend')) return 'about'
     if (query.has('new')) return 'new'
+    if (launchPort) return 'study'
     return firstVisit(preferences.get(storage) || '') ? 'tour' : 'study'
   })
   const [mobile, setMobile] = useState(mobileQuery.matches)
@@ -583,24 +584,30 @@ function Reader({ connect, cloudButton }: ReaderProps) {
             ))}
           </nav>
           <div className="top-actions">
-            {room ? cloudButton : cloud.button}
             <button
-              className="icon-btn web-tour"
-              title="使用导览"
-              aria-label="使用导览"
-              onClick={() => open('tour')}
+              className="search-btn"
+              aria-label="搜索课程"
+              title="搜索课程 (Ctrl+K)"
+              onClick={() => open('search')}
             >
-              <CircleHelp size={18} />
-            </button>
-            <button className="search-btn" aria-label="搜索课程" onClick={() => open('search')}>
               <Search size={16} />
               <span>搜索课程内容</span>
               <kbd>Ctrl K</kbd>
             </button>
+            <a
+              className="outline-btn web-open-lens"
+              href="?lens"
+              aria-label={room ? '课程书架' : '公开课程与课程书架'}
+              title="浏览全部公开课程或打开 .lens 课程包"
+            >
+              <FolderOpen size={17} />
+              <span>课程书架</span>
+            </a>
             {room ? (
               <button
                 className="primary-btn lens-index-btn web-create"
                 aria-label="课程包目录"
+                title="课程包目录"
                 onClick={() => room.open('package')}
               >
                 <FileArchive size={17} />
@@ -617,16 +624,14 @@ function Reader({ connect, cloudButton }: ReaderProps) {
                 <span>新建课程</span>
               </button>
             )}
-            <a
-              className="outline-btn web-open-lens"
-              href="?lens"
-              aria-label={room ? '课程书架' : '公开课程与课程书架'}
-              title="浏览全部公开课程或打开 .lens 课程包"
-            >
-              <FolderOpen size={17} />
-              <span>课程书架</span>
-            </a>
-            {!room && <ServiceButton onClick={hosted ? () => open('about') : undefined} />}
+            <WorkspaceTools
+              account={room ? cloudButton : cloud.button}
+              service={!room && <ServiceButton onClick={hosted ? () => open('about') : undefined} />}
+              settings={room && !hosted ? () => room.open('settings') : undefined}
+              model={connectAI}
+              tour={() => open('tour')}
+              marks={{ on: !state.noMarks, toggle: () => save({ noMarks: !state.noMarks }) }}
+            />
           </div>
         </header>
         {!stored && (

@@ -86,6 +86,10 @@ class BackendRelease(unittest.TestCase):
                 if name.startswith("server/"):
                     self.assertEqual(archive.read("LectureLens/" + name), (ROOT / name).read_bytes(), name)
             entry = archive.read("LectureLens/dist/index.html").decode()
+            self.assertIn(
+                f'name="lecturelens-release" content="{release["version"]}" data-build="{release["build"]}"',
+                entry,
+            )
             self.assertIn(b"markdown-it", archive.read("LectureLens/dist/third-party.md"))
             scripts = re.findall(r'src="\./(assets/[^"]+\.js)"', entry)
             self.assertTrue(scripts)

@@ -24,7 +24,8 @@ from .documents import project_archive
 
 # Only the reader document may contact the account service and public catalog.
 SYNC_ENDPOINT = "https://lecturelens-sync.campuslink-pairing.workers.dev"
-PUBLIC_COURSES = control.PAGES + "/LectureLens/courses/"
+READER = control.PAGES + "/LectureLens/"
+PUBLIC_COURSES = READER + "courses/"
 
 
 @asynccontextmanager
@@ -103,6 +104,7 @@ class LocalOnly:
                     connect += f" http://127.0.0.1:{activity.launcher}"
                 if request.url.path in ("/", "/index.html"):
                     connect += " " + SYNC_ENDPOINT + "/v2/ " + SYNC_ENDPOINT + "/v1/course " + PUBLIC_COURSES
+                    connect += " " + READER + "index.html " + READER + "assets/"
                 headers = message["headers"]
                 headers.extend((k.lower().encode(), v.encode()) for k, v in cors.items())
                 headers.extend(

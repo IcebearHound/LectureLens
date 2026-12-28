@@ -101,10 +101,10 @@ if os.environ.get("LECTURELENS_PORTABLE_WORKER"):
                 time.sleep(0.1)
         with sync_playwright() as pw:
             browser = pw.chromium.launch(timeout=120000)
-            page = browser.new_page(viewport={"width": 1320, "height": 940})
+            page = browser.new_context(viewport={"width": 1320, "height": 940}).new_page()
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.route(
+            page.context.route(
                 "**/*",
                 lambda route: (
                     route.continue_() if route.request.url.startswith(origin + "/") else route.abort()
@@ -125,7 +125,22 @@ if os.environ.get("LECTURELENS_PORTABLE_WORKER"):
             assert course.ok
             button("跳过此版本").click()
             expect(area).to_contain_text("已跳过")
-            button("检查更新").click()
+            area.get_by_role("checkbox", name="每天打开面板时自动检查").uncheck()
+            page.keyboard.press("Escape")
+            page.get_by_role("button", name="学习设置").click()
+            checks = []
+            page.context.on("request", lambda r: checks.append(r.post_data_json)
+                            if r.url == origin + "/api/control/update" else None)
+            with page.context.expect_page() as opened:
+                page.locator(".settings-modal").get_by_role("button", name="检查更新").click()
+            settings = page
+            page = opened.value
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            area = page.locator(".backend-update")
+            expect(area).to_contain_text("bad000000000", timeout=15000)
+            assert checks == [{"action": "check"}], checks
+            expect(settings.locator(".settings-modal")).to_be_visible()
+            settings.close()
             button("下载并原地升级").click()
             expect(area).to_contain_text("已恢复原版本", timeout=45000)
             assert notes.read_text() == "mine"

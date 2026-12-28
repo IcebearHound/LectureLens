@@ -50,6 +50,7 @@ import { ModelProgress, OfflineModels, defaultOfflineEngine, type Model } from '
 import { preferences } from '../preferences'
 import { PairForm } from './Connect'
 import { BackendUpdate, type UpdateStatus } from './BackendUpdate'
+import { BackendLink } from './Version'
 import './control.css'
 
 const sections = [
@@ -342,6 +343,11 @@ export default function Control({
   const [error, report] = useState('')
   const [actionError, warn] = useState('')
   const manager = localPanel(lib?.launcher)
+  useEffect(() => {
+    // Only a directly loaded, managed backend can resolve its own controller.
+    if (manager && new URLSearchParams(location.search).get('backend') === 'updates')
+      location.replace(manager + '/?updates')
+  }, [manager])
   const [sleeping, sleep] = useState(false)
   const [epoch, reload] = useState(0)
   const [checking, checkingNow] = useState(false)
@@ -558,7 +564,9 @@ export default function Control({
                       <Server />
                     </div>
                   </div>
-                  {!info.paired && (
+                  {info.paired ? (
+                    <BackendLink />
+                  ) : (
                     <BackendUpdate
                       version={info.version}
                       status={info.update}

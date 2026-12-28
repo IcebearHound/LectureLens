@@ -408,7 +408,7 @@ input[type='radio'] {
 }
 #offer {
   background: #f6f5ff;
-  margin-top: 18px;
+  margin-bottom: 16px;
   padding: 18px;
   border-radius: 12px;
   overflow-wrap: anywhere;
@@ -416,10 +416,31 @@ input[type='radio'] {
 #offer strong {
   color: var(--accent);
 }
-#offer p,
-#update-status {
+#offer p {
   font-size: 14px;
   margin-bottom: 10px;
+}
+#manage .row {
+  padding: 14px 0;
+}
+#manage .row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#manage h2 {
+  margin-top: 24px;
+  font-size: 16px;
+}
+#manage .actions.left + small {
+  margin-top: 10px;
+}
+#update {
+  color: var(--accent);
+  border-color: #d8d0ff;
+}
+#version {
+  font-variant-numeric: tabular-nums;
 }
 input[role='switch'] {
   width: 42px;

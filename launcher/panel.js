@@ -10,7 +10,7 @@ function entry() {
     return new URLSearchParams(location.search).get('new') === 'ppt' ? '?new=ppt' : '?new'
   if (location.pathname !== '/open') return
   const query = new URLSearchParams(location.search)
-  if (query.has('backend')) return '?backend'
+  if (query.has('backend')) return query.get('backend') === 'updates' ? '?backend=updates' : '?backend'
   if (!query.has('ai') && !query.has('lens')) return location.hash.startsWith('#/') ? location.hash : ''
   const course = query.get('lens')
   const ai = query.has('ai') ? '&ai' : ''
@@ -95,7 +95,7 @@ function visit(state, query) {
   show('loading')
   id('progress').hidden = true
   say('notice', '')
-  location.replace(state.site + '/' + query)
+  location.replace(state.site + '/' + (query || '?launch'))
 }
 function render(s) {
   current = s
@@ -147,17 +147,12 @@ function render(s) {
   if (s.installed || (s.operation === 'uninstall' && screen === 'manage')) {
     show('manage')
     say('status', s.running ? '本机服务已启动' : s.paused ? '本机服务已停止' : '本机服务待命')
-    say(
-      'version',
-      '版本 ' +
-        s.version +
-        '  ·  ' +
-        (s.running ? '仅监听本机 ' + new URL(s.site).port : '打开课程时按需启动'),
-    )
+    say('connection', s.running ? '仅监听本机 ' + new URL(s.site).port : '打开课程时按需启动')
+    say('version', '当前版本 ' + s.version)
     say('power', s.running ? '停止服务' : '启动服务')
     say('busy', s.busy ? '正在' + s.busy + '，任务完成后才能停止或更新。' : '')
     if (s.busy) for (const action of ['power', 'upgrade', 'remove', 'close']) id(action).disabled = true
-    say('update-status', s.checking ? '正在检查更新…' : s.updateMessage)
+    say('update-status', s.checking ? '正在检查更新…' : s.updateMessage || '本机后端与 Windows 启动器')
     say('update', s.canCancel ? '取消下载' : '检查更新')
     id('update').disabled = !s.canCancel && (id('update').disabled || !!s.checking)
     id('offer').hidden = !s.available || s.checking
@@ -260,8 +255,9 @@ id('cancel').onclick = () => {
   show('translation')
 }
 id('open').onclick = () => enter('')
+id('direct').onclick = () => enter('?backend')
 id('options').onclick = () => enter('?setup=ai')
-id('power').onclick = () => send(current.running ? 'stop' : 'start')
+id('power').onclick = () => (current.running ? send('stop') : enter(''))
 id('update').onclick = () => send(current.canCancel ? 'cancel' : 'check')
 id('upgrade').onclick = () => send('update', { version: current.available })
 id('skip-update').onclick = () => send('skip', { version: current.available })

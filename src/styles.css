@@ -501,9 +501,6 @@ pre {
   margin-left: auto;
   color: #858ba0;
 }
-.settings-open {
-  color: var(--text);
-}
 .study-layout {
   display: grid;
   grid-template-columns: var(--left) minmax(0, 1fr) var(--right);

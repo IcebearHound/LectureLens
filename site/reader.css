@@ -1,9 +1,6 @@
 .web-app .course-choice {
   align-items: center;
 }
-.web-app .top-actions .lens-index-btn svg {
-  display: block;
-}
 .web-app .web-deep {
   background: var(--light);
   color: var(--accent-ink);
@@ -116,49 +113,6 @@
   }
   .web-resource-bar {
     column-gap: 10px;
-  }
-}
-@media (max-width: 1430px) {
-  .web-app .search-btn {
-    width: 34px;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .web-app .search-btn span,
-  .web-app .search-btn kbd {
-    display: none;
-  }
-  .web-app .top-actions {
-    gap: 9px;
-  }
-}
-@media (max-width: 1120px) {
-  .web-app .top-actions .web-open-lens {
-    padding: 6px;
-    min-height: 34px;
-    min-width: 34px;
-    border: none;
-    box-shadow: none;
-  }
-  .web-app .web-open-lens span {
-    display: none;
-  }
-}
-@media (max-width: 900px) and (min-width: 761px), (max-width: 440px) {
-  .web-app .top-actions .web-create span {
-    display: none;
-  }
-  .web-app .top-actions .web-create {
-    min-height: 34px;
-    min-width: 34px;
-    padding: 6px;
-  }
-}
-@media (max-width: 350px) {
-  .web-app .brand-zone .brand span {
-    display: none;
   }
 }
 .web-app .side-label .here {
@@ -589,10 +543,6 @@
   }
 }
 @media (max-width: 380px) {
-  .web-app .top-actions .import-btn {
-    width: auto;
-    height: auto;
-  }
   .web-app .brand {
     font-size: 17px;
   }

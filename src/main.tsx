@@ -1,10 +1,11 @@
 import { reader } from './lens/portable'
 import { importTotals } from './importTotals'
 import { Gateway, ServiceButton } from './control/Connect'
+import { WorkspaceTools } from './control/WorkspaceTools'
 import { firstVisit, Tour } from './control/Tour'
 import { Setup, setupRequest } from './control/Setup'
 import { enableWake, hosted, linked, serviceAddress } from './service'
-import { AccountButton, useCloud } from './sync/Cloud'
+import { useCloud } from './sync/Cloud'
 import { askLens } from './lens/assistant'
 import { withHomework } from './homework'
 import { Contents, ExportDialog } from './lens/Package'
@@ -17,7 +18,6 @@ import {
   LibraryBig,
   FolderOpen,
   Search,
-  Settings2,
   BookOpen,
   NotebookPen,
   GalleryVerticalEnd,
@@ -993,10 +993,10 @@ export default function App() {
             ))}
           </nav>
           <div className="top-actions">
-            {cloud.button || (!reader && <AccountButton compact />)}
             <button
               className="search-btn"
               aria-label="搜索课程内容"
+              title="搜索课程内容 (Ctrl+K)"
               disabled={loading}
               onClick={() => (ready ? open('search') : open('library'))}
             >
@@ -1009,22 +1009,27 @@ export default function App() {
               <span>书架</span>
             </a>
             {reader ? (
-              <>
-                <button
-                  className="icon-btn"
-                  onClick={() => open('settings')}
-                  aria-label="学习设置"
-                  title="模型设置"
-                >
-                  <Settings2 size={19} />
-                </button>
-                <button className="primary-btn lens-index-btn" onClick={() => open('package')}>
-                  <FileArchive size={17} />
-                  课程包目录
-                </button>
-              </>
+              <button
+                className="primary-btn lens-index-btn"
+                aria-label="课程包目录"
+                title="课程包目录"
+                onClick={() => open('package')}
+              >
+                <FileArchive size={17} />
+                <span>课程包目录</span>
+              </button>
             ) : (
               <>
+                <button
+                  className="link-quiet lens-export-btn"
+                  disabled={!lib}
+                  onClick={() => open('package')}
+                  title="打开书架或导出 .lens 课程包"
+                  aria-label="课程包"
+                >
+                  <FileArchive size={19} />
+                  <span>课程包</span>
+                </button>
                 {ready && (
                   <button
                     className="studio-entry"
@@ -1061,25 +1066,6 @@ export default function App() {
                   )}
                 </button>
                 <button
-                  className="link-quiet lens-export-btn"
-                  disabled={!lib}
-                  onClick={() => open('package')}
-                  title="打开或导出 .lens 课程包"
-                  aria-label="课程包"
-                >
-                  <FileArchive size={19} />
-                  <span>课程包</span>
-                </button>
-                <button
-                  className="icon-btn settings-open"
-                  disabled={!lib}
-                  onClick={() => open('settings')}
-                  title="学习设置"
-                  aria-label="学习设置"
-                >
-                  <Settings2 size={20} />
-                </button>
-                <button
                   className="icon-btn mobile-course"
                   disabled={!lib}
                   onClick={() => open('library')}
@@ -1089,7 +1075,15 @@ export default function App() {
                 </button>
               </>
             )}
-            {!reader && <ServiceButton onClick={() => open('backend')} online={!!lib && !error} />}
+            <WorkspaceTools
+              account={cloud.button}
+              service={!reader && <ServiceButton onClick={() => open('backend')} online={!!lib && !error} />}
+              settings={lib && !(reader && hosted) ? () => open('settings') : undefined}
+              model={reader && hosted ? () => open('settings') : undefined}
+              marks={
+                reader ? { on: !state.noMarks, toggle: () => save({ noMarks: !state.noMarks }) } : undefined
+              }
+            />
           </div>
         </header>
       )}

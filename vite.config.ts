@@ -11,6 +11,14 @@ const windows = process.platform === 'win32'
 const venv = resolve(root, windows ? '.venv/Scripts/python.exe' : '.venv/bin/python')
 const python = existsSync(venv) ? venv : windows ? 'py' : 'python3'
 const data = 'virtual:teaching-texts'
+// Use the same release id as the downloadable backend. A copied source
+// directory without Git still builds, but isn't presented as a tagged release.
+const revision =
+  process.env.GITHUB_SHA ||
+  (existsSync(resolve(root, '.git'))
+    ? execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
+    : '')
+const version = /^[a-f0-9]{12,40}$/.test(revision) ? revision.slice(0, 12) : 'dev'
 
 // One relocatable application, whether served at / or /LectureLens/.
 export default defineConfig(({ command }) => ({
@@ -20,6 +28,21 @@ export default defineConfig(({ command }) => ({
   plugins: [
     react(),
     pdfAssets(),
+    {
+      name: 'reader-release',
+      transformIndexHtml() {
+        return [
+          {
+            tag: 'meta',
+            attrs: {
+              name: 'lecturelens-release',
+              content: version,
+              'data-build': process.env.GITHUB_RUN_NUMBER || '0',
+            },
+          },
+        ]
+      },
+    },
     {
       name: 'public-teaching-texts',
       resolveId(id) {

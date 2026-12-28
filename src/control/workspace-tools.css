@@ -1,0 +1,350 @@
+/* Course operations end at the primary action. Keep the personal controls
+   together, with a single stable account target at the far right. */
+.topbar .top-actions {
+  container: actions / inline-size;
+  min-width: 0;
+  margin-left: clamp(12px, 1.7vw, 32px);
+  gap: 7px;
+}
+.topbar .top-actions > :is(button, a) {
+  white-space: nowrap;
+  flex: none;
+}
+.topbar .top-actions > .search-btn {
+  flex-shrink: 1;
+}
+.topbar .main-tabs {
+  flex: none;
+}
+.workspace-tools {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 3px;
+}
+.workspace-tools::before {
+  content: '';
+  height: 22px;
+  border-left: 1px solid var(--edge);
+  margin: 0 7px 0 3px;
+}
+.workspace-tools .workspace-settings,
+.workspace-tools .cloud-trigger,
+.top-actions .workspace-tools .service-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: 36px;
+  min-width: 35px;
+  width: auto;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 540;
+  gap: 6px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.workspace-tools .workspace-settings,
+.top-actions .workspace-tools .service-link {
+  color: var(--text);
+}
+.workspace-tools .workspace-settings:hover,
+.top-actions .workspace-tools .service-link:hover {
+  color: var(--accent-ink);
+  background: var(--wash);
+}
+.top-actions .workspace-tools .service-link[data-entry] {
+  color: var(--accent-ink);
+  background: var(--light);
+}
+.workspace-tools .cloud-trigger {
+  border: 1px solid var(--line);
+  border-radius: 30px;
+  margin-left: 5px;
+  padding: 3px 12px 3px 3px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+}
+.workspace-tools .cloud-trigger:hover {
+  background: var(--wash);
+  border-color: var(--edge);
+}
+.workspace-tools .account-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--accent-ink);
+  background: var(--light);
+}
+.workspace-tools [data-status='已同步'] .account-icon {
+  color: var(--mint);
+  background: #e1f7f0;
+}
+.workspace-tools :is([data-status='同步未完成'], [data-status='等待同步']) .account-icon {
+  color: var(--orange);
+  background: #fff1dc;
+}
+.workspace-tools .account-name {
+  max-width: 5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar .top-actions :is(.lens-shelf-link, .lens-export-btn, .studio-entry) {
+  min-width: 34px;
+  height: 36px;
+  border-radius: 9px;
+  padding: 0 7px;
+  font-size: 13px;
+  font-weight: 540;
+  gap: 6px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.topbar .top-actions :is(.lens-shelf-link, .lens-export-btn, .studio-entry):hover {
+  background: var(--wash);
+  color: var(--accent-ink);
+}
+.topbar .top-actions .studio-entry svg {
+  color: var(--accent-ink);
+}
+.modal.workspace-dialog,
+.modal.desktop-pair {
+  width: min(478px, 94vw);
+}
+.workspace-dialog .modal-content {
+  padding-top: 10px;
+  padding-bottom: 16px;
+}
+.preference-option,
+.preference-link,
+.version-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-block: 10px;
+}
+.preference-link {
+  width: 100%;
+  color: var(--text);
+  font-size: 14px;
+  justify-content: flex-start;
+  font-weight: 540;
+}
+.preference-link:hover {
+  color: var(--accent-ink);
+}
+.preference-link svg:last-child {
+  margin-left: auto;
+  color: var(--dim);
+}
+.preference-option .toggle {
+  margin-left: auto;
+  flex: none;
+}
+.preference-option strong,
+.version-row strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 610;
+}
+.preference-option small,
+.version-row small {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin-top: 3px;
+  color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.workspace-dialog .version-list {
+  border-top: 1px solid var(--line);
+  padding-top: 7px;
+  margin-top: 6px;
+}
+.settings-modal .version-list {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  margin-bottom: 18px;
+}
+.settings-modal .version-list .version-row:first-child {
+  padding-top: 0;
+}
+.version-row > svg {
+  color: var(--dim);
+  flex: none;
+}
+.version-row .outline-btn {
+  margin-left: auto;
+  flex: none;
+  min-height: 34px;
+  font-size: 13px;
+  padding: 6px 11px;
+  color: var(--accent-ink);
+}
+/* Use the room *left by the navigation*, not the viewport: the personal
+   library has six tabs and more actions than the public reader. */
+@container actions (width < 880px) {
+  .app:not(.web-app) .top-actions .search-btn kbd {
+    display: none;
+  }
+}
+@container actions (width < 810px) {
+  .app:not(.web-app) .top-actions .search-btn {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .app:not(.web-app) .top-actions .search-btn :is(span, kbd) {
+    display: none;
+  }
+}
+@container actions (width < 730px) {
+  .web-app .top-actions .search-btn kbd {
+    display: none;
+  }
+}
+@container actions (width < 660px) {
+  .web-app .top-actions .search-btn {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .web-app .top-actions .search-btn :is(span, kbd) {
+    display: none;
+  }
+}
+@container actions (width < 755px) {
+  .app:not(.web-app) .workspace-tools .service-link span {
+    display: none;
+  }
+}
+@container actions (width < 665px) {
+  .topbar .top-actions .lens-shelf-link span {
+    display: none;
+  }
+  .workspace-tools {
+    gap: 1px;
+  }
+  .workspace-tools::before {
+    margin: 0 4px;
+  }
+}
+@container actions (width < 610px) {
+  .topbar .top-actions .lens-export-btn span,
+  .topbar .top-actions .service-link span {
+    display: none;
+  }
+  .topbar .top-actions .service-link {
+    padding: 0;
+  }
+}
+@container actions (width < 565px) {
+  .topbar .workspace-settings span {
+    display: none;
+  }
+  .topbar .workspace-settings {
+    padding: 0;
+  }
+}
+@container actions (width < 520px) {
+  .topbar .workspace-tools .account-name {
+    display: none;
+  }
+  .topbar .workspace-tools .cloud-trigger {
+    padding: 0;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    margin-left: 3px;
+    background: var(--light);
+    border: 0;
+  }
+  .topbar .workspace-tools .account-icon {
+    width: 100%;
+    height: 100%;
+  }
+}
+@container actions (width < 465px) {
+  .topbar .top-actions .studio-entry span {
+    display: none;
+  }
+}
+@container actions (width < 415px) {
+  .topbar .top-actions :is(.import-btn, .web-open-lens) span {
+    display: none;
+  }
+  .topbar .top-actions :is(.import-btn, .web-open-lens) {
+    padding: 6px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .topbar .top-actions .web-open-lens {
+    border: none;
+    box-shadow: none;
+  }
+}
+@container actions (width < 355px) {
+  .topbar .top-actions .web-create span,
+  .topbar .top-actions .lens-index-btn span {
+    display: none;
+  }
+  .topbar .top-actions :is(.web-create, .lens-index-btn) {
+    padding: 6px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+  /* The same bookshelf is also the first action in the export dialog. */
+  .topbar .top-actions:has(.lens-export-btn) .lens-shelf-link {
+    display: none;
+  }
+  .topbar .workspace-tools .cloud-trigger {
+    margin-left: 0;
+  }
+  .topbar .workspace-tools::before {
+    margin-inline: 2px;
+  }
+}
+@media (max-width: 760px) {
+  .app .topbar .top-actions {
+    margin-left: 0;
+    gap: 4px;
+  }
+  .app .topbar .brand-zone {
+    padding-right: 0;
+  }
+}
+@media (min-width: 761px) and (max-width: 890px) {
+  .app:not(.web-app) .topbar .brand-zone {
+    width: 180px;
+  }
+}
+@media (max-width: 550px) {
+  .lens-desk .workspace-tools .account-name,
+  .workspace-tools .workspace-settings span {
+    display: none;
+  }
+  .lens-desk .workspace-tools .cloud-trigger {
+    padding: 3px;
+    margin-left: 0;
+  }
+  .workspace-dialog .modal-content {
+    padding-inline: 17px;
+  }
+  .version-row > svg {
+    display: none;
+  }
+  .preference-option small {
+    max-width: 12em;
+  }
+}
+@media (max-width: 360px) {
+  .app .topbar .top-actions {
+    gap: 2px;
+  }
+}

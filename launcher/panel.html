@@ -162,7 +162,7 @@
               ><svg><use href="#server" /></svg></i
             ><span
               ><h1 id="status"></h1>
-              <small id="version"></small
+              <small id="connection"></small
             ></span>
           </div>
           <p class="path"></p>
@@ -171,9 +171,18 @@
             <button id="open" class="primary">
               进入课程 <svg><use href="#arrow" /></svg>
             </button>
-            <button id="power"></button><button id="update">检查更新</button>
+            <button id="direct">打开本机面板</button>
+            <button id="power"></button>
           </div>
-          <p id="update-status" role="status" hidden></p>
+          <small>优先打开 GitHub Pages，无法连接时自动切换到本机版。</small>
+          <h2>版本与更新</h2>
+          <div class="row release">
+            <span>
+              <strong id="version"></strong>
+              <small id="update-status" role="status" hidden></small>
+            </span>
+            <button id="update">检查更新</button>
+          </div>
           <div id="offer" hidden>
             <strong id="available"></strong>
             <p id="summary"></p>
@@ -183,11 +192,11 @@
               <button id="upgrade" class="primary">下载并原地升级</button>
             </div>
           </div>
-          <h2>启动与连接</h2>
           <label class="row"
-            ><span><strong>自动检查更新</strong><small>每天首次打开控制面板时检查，确认后才安装。</small></span
+            ><span><strong>自动检查更新</strong><small>每天首次打开面板时检查，确认后才安装。</small></span
             ><input id="automatic" type="checkbox" role="switch" aria-label="自动检查更新"
           /></label>
+          <h2>启动与连接</h2>
           <label class="row"
             ><span
               ><strong>登录 Windows 时启动</strong

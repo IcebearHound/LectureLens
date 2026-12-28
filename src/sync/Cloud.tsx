@@ -47,30 +47,21 @@ export function useCloud(options: Options) {
   }
 }
 
-export function AccountButton({
-  sync,
-  name,
-  resume,
-  compact,
-}: {
-  sync?: CourseSync
-  name?: string
-  resume?: Resume
-  compact?: boolean
-}) {
+export function AccountButton({ sync, name, resume }: { sync?: CourseSync; name?: string; resume?: Resume }) {
   const account = useAccount()
   const [open, show] = useState(false)
   const [error, report] = useState('')
   const [busy, wait] = useState(false)
-  const Icon = !name
-    ? UserRound
-    : sync?.busy
-      ? RefreshCw
-      : sync?.error
-        ? CloudOff
-        : sync?.active && !sync.pending && sync.time
-          ? CloudCheck
-          : Cloud
+  const Icon =
+    !name || !account
+      ? UserRound
+      : sync?.busy
+        ? RefreshCw
+        : sync?.error
+          ? CloudOff
+          : sync?.active && !sync.pending && sync.time
+            ? CloudCheck
+            : Cloud
   const status = !account
     ? '未登录'
     : !sync
@@ -102,18 +93,21 @@ export function AccountButton({
     <>
       <button
         type="button"
-        className={(name || compact ? 'icon-btn' : 'outline-btn account-label') + ' cloud-trigger'}
+        className="icon-btn cloud-trigger"
         aria-label={name ? '云同步' : '账号与云同步'}
+        aria-description={account ? account.name + ' · ' + status : '登录或注册账号'}
         aria-haspopup="dialog"
         data-status={status}
-        title={(account?.name || '登录账号') + ' · 云同步 · ' + status}
+        title={account ? account.name + ' · ' + status : '登录或注册账号 · 云同步'}
         onClick={() => {
           report('')
           show(true)
         }}
       >
-        <Icon size={19} className={sync?.busy ? 'spin' : undefined} />
-        {!name && !compact && <span>{account?.name || '登录账号'}</span>}
+        <span className="account-icon">
+          <Icon size={17} className={sync?.busy ? 'spin' : undefined} />
+        </span>
+        <span className="account-name">{account?.name || '登录'}</span>
       </button>
       {open &&
         createPortal(

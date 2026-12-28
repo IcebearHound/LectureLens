@@ -23,12 +23,12 @@ def check(base, dist, output, live):
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("requestfailed", lambda req: print("network:", urlsplit(req.url).path, req.failure))
-        page.route("http://127.0.0.1:7314/probe", lambda route: route.fulfill(json={"app": "unrelated"}))
+        page.context.route("http://127.0.0.1:7314/probe", lambda route: route.fulfill(json={"app": "unrelated"}))
         if not live:
             def assets(route):
                 res = route.fetch(url=base + urlsplit(route.request.url).path.split("/LectureLens/")[1])
                 route.fulfill(response=res, headers={**res.headers, "access-control-allow-origin": "*"})
-            page.route("https://icebearhound.github.io/LectureLens/courses/**", assets)
+            page.context.route("https://icebearhound.github.io/LectureLens/**", assets)
         else:
             page.context.grant_permissions(["local-network-access"], origin=api.app.state.links.origin)
 
@@ -43,6 +43,15 @@ def check(base, dist, output, live):
 
         page.goto(base + "#/01/2")
         page.evaluate("port=>localStorage.setItem('ll:manual-port',port)", str(urlsplit(local).port))
+        button("设置").click()
+        with page.context.expect_page() as opened:
+            button("检查后端更新").click()
+        update = opened.value
+        expect(update.locator(".backend-update")).to_contain_text("源码版")
+        assert update.url.startswith(local + "/") and api.app.state.links.count() == 0
+        update.close()
+        expect(page.locator(".workspace-dialog")).to_be_visible()
+        page.keyboard.press("Escape")
         button("新建课程").click()
         expect(page.locator(".import-modal")).to_be_visible(timeout=25000)
         assert page.url.startswith(local + "/")

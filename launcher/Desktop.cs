@@ -26,24 +26,30 @@ namespace LectureLens
         readonly Label feedback = TextLine("", 10, Muted);
         readonly Label address = TextLine("", 9, Muted);
         readonly ProgressBar progress = new ProgressBar { Dock = DockStyle.Fill, Margin = Padding.Empty, Visible = false };
-        readonly Button power = ActionButton("启动服务", true);
-        readonly Button course = ActionButton("打开课程", false);
+        readonly Button power = ActionButton("停止服务", false);
+        readonly Button course = ActionButton("打开课程", true);
         readonly Button update = ActionButton("检查更新", false);
         readonly ToolStripMenuItem summary = new ToolStripMenuItem { Enabled = false };
-        readonly ToolStripMenuItem trayPower, trayUpdate, trayQuit;
+        readonly ToolStripMenuItem trayPower, trayCourse, trayUpdate, trayQuit;
 
         public Desktop(Func<PanelState> read, Func<Command, bool> send, string panel, string site)
         {
             state = read;
             begin = send;
             trayPower = new ToolStripMenuItem("启动服务", null, (s, e) => Power());
+            EventHandler openCourse = (sender, e) => {
+                var s = state();
+                if (s.running) Host.Browse(site + "?launch");
+                else if (CanPower(s)) Run("start");
+            };
+            trayCourse = new ToolStripMenuItem("打开课程", null, openCourse);
             trayUpdate = new ToolStripMenuItem("检查更新", null, (s, e) => { ShowPanel(false); Update(); });
             trayQuit = new ToolStripMenuItem("退出启动器", null, (s, e) => Run("exit"));
             menu.Items.AddRange(new ToolStripItem[] {
-                summary, new ToolStripMenuItem("打开控制窗口", null, (s, e) => ShowPanel()),
-                new ToolStripSeparator(), trayPower, trayUpdate,
+                summary, trayCourse, new ToolStripMenuItem("打开控制窗口", null, (s, e) => ShowPanel()),
+                new ToolStripSeparator(), trayUpdate,
                 new ToolStripMenuItem("网页设置", null, (s, e) => Host.Browse(panel)),
-                new ToolStripSeparator(), trayQuit
+                new ToolStripSeparator(), trayPower, trayQuit
             });
             menu.Opening += (s, e) => Refresh();
             tray = new NotifyIcon { Icon = brand, Text = "LectureLens · 本机服务", ContextMenuStrip = menu, Visible = true };
@@ -76,10 +82,10 @@ namespace LectureLens
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
             var settings = ActionButton("网页设置", false);
             power.Click += (s, e) => Power();
-            course.Click += (s, e) => { if (state().running) Host.Browse(site); };
+            course.Click += openCourse;
             update.Click += (s, e) => Update();
             settings.Click += (s, e) => Host.Browse(panel);
-            buttons.Controls.AddRange(new Control[] { power, course, update, settings });
+            buttons.Controls.AddRange(new Control[] { course, update, settings, power });
             layout.Controls.Add(buttons, 0, 3);
             window.Controls.Add(layout);
             window.FormClosing += (s, e) => {
@@ -125,7 +131,7 @@ namespace LectureLens
 
         void Run(string action)
         {
-            if (!begin(new Command { action = action })) ShowPanel();
+            if (!begin(new Command { action = action, openReader = action == "start" })) ShowPanel();
             Refresh();
         }
 
@@ -182,13 +188,20 @@ namespace LectureLens
             progress.Style = measured ? ProgressBarStyle.Continuous : ProgressBarStyle.Marquee;
             if (measured) progress.Value = s.percent;
             progress.Visible = !s.exiting && (s.operation != "" || s.busy != "" || (s.alive && !s.running));
-            power.Text = trayPower.Text = s.running ? "停止服务" : "启动服务";
+            // Keep opening a course primary; never turn that button into Stop
+            // as soon as the service becomes ready.
+            course.Text = s.running ? "打开课程" : "启动服务";
+            power.Visible = trayCourse.Visible = s.running;
+            trayPower.Text = s.running ? "停止服务" : "启动服务";
             power.Enabled = trayPower.Enabled = CanPower(s);
-            update.Text = trayUpdate.Text = s.canCancel ? "取消下载" : s.checking ? "检查中…" :
-                s.available != "" ? "原地升级" : "检查更新";
+            update.Text = s.canCancel ? "取消下载" : s.checking ? "检查中…" :
+                s.available != "" ? "立即更新" : "检查更新";
+            trayUpdate.Text = s.available != "" && !s.canCancel && !s.checking ?
+                "更新到 " + s.available : update.Text;
+            update.ForeColor = s.available == "" ? Ink : Accent;
             update.Enabled = trayUpdate.Enabled = s.canCancel || (s.installed && !s.exiting &&
                 s.operation == "" && !s.checking && (s.available == "" || s.busy == ""));
-            course.Enabled = s.running && !s.exiting && s.operation == "";
+            course.Enabled = trayCourse.Enabled = s.running ? !s.exiting && s.operation == "" : CanPower(s);
             trayQuit.Enabled = !s.exiting && s.operation == "" && s.busy == "";
         }
 

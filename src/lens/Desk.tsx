@@ -18,7 +18,7 @@ import { fileSize, reader, activatePackage, type Summary } from './portable'
 import { openPackage, openPublished } from './archive'
 import { addFile, catalog, forget, loadFile, type Entry } from './shelf'
 import { legacyKey, storageKey } from '../sync/session'
-import { AccountButton } from '../sync/Cloud'
+import { WorkspaceTools } from '../control/WorkspaceTools'
 import { publicBase } from '../service'
 import { preferences } from '../preferences'
 import published from '../../site/published-courses.json'
@@ -218,7 +218,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
             <ArrowLeft size={16} />
             {local ? '返回本机版' : '返回公开课'}
           </a>
-          <AccountButton />
+          <WorkspaceTools />
         </div>
       </header>
       <main>

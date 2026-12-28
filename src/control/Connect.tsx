@@ -7,6 +7,7 @@ import {
   downloadKit,
   downloadLauncher,
   hosted,
+  launchPort,
   launcherOrigin,
   pair,
   probeLauncher,
@@ -17,16 +18,22 @@ import { errorText } from '../model'
 import './control.css'
 
 export function ServiceButton({ onClick, online = false }: { onClick?: () => void; online?: boolean }) {
-  const label = online ? '本机服务面板' : '本机服务'
+  const label = online ? '本机服务面板' : launchPort ? '连接本机课程' : '本机服务'
   const body = (
     <>
       <Server size={18} />
-      <span>本机服务</span>
+      <span>{!online && launchPort ? '本机课程' : '本机服务'}</span>
       {online && <i />}
     </>
   )
   return onClick ? (
-    <button className="service-link" title={label} aria-label={label} onClick={onClick}>
+    <button
+      className="service-link"
+      data-entry={(!!launchPort && !online) || undefined}
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
       {body}
     </button>
   ) : (
@@ -44,8 +51,27 @@ export function ServiceButton({ onClick, online = false }: { onClick?: () => voi
 }
 
 const manualPort = 'll:manual-port'
+function PortField({ value, change }: { value: string; change: (port: string) => void }) {
+  return (
+    <label>
+      本机地址
+      <span className="port-input">
+        <span>http://127.0.0.1 :</span>
+        <input
+          aria-label="本机端口"
+          inputMode="numeric"
+          autoComplete="off"
+          value={value}
+          onChange={(e) => change(e.target.value.trim())}
+          required
+        />
+      </span>
+    </label>
+  )
+}
+
 export function PairForm({ onConnect, target = '?backend' }: { onConnect: () => void; target?: string }) {
-  const [port, setPort] = useState(preferences.get(manualPort) || '7315')
+  const [port, setPort] = useState(launchPort || preferences.get(manualPort) || '7315')
   const [code, setCode] = useState('')
   const [busy, wait] = useState(false)
   const [error, report] = useState('')
@@ -69,21 +95,8 @@ export function PairForm({ onConnect, target = '?backend' }: { onConnect: () => 
         }
       }}
     >
-      <h3>服务已启动？</h3>
-      <label>
-        本机地址
-        <span className="port-input">
-          <span>http://127.0.0.1 :</span>
-          <input
-            aria-label="本机端口"
-            inputMode="numeric"
-            autoComplete="off"
-            value={port}
-            onChange={(e) => setPort(e.target.value.trim())}
-            required
-          />
-        </span>
-      </label>
+      {!launchPort && <h3>服务已启动？</h3>}
+      <PortField value={port} change={setPort} />
       <label>
         一次性连接码
         <input
@@ -97,11 +110,6 @@ export function PairForm({ onConnect, target = '?backend' }: { onConnect: () => 
           required
         />
       </label>
-      {base && (
-        <a className="link-btn" href={base + '/' + target} rel="noreferrer">
-          直接打开本机版 <ArrowRight size={14} />
-        </a>
-      )}
       {base && (
         <a href={base + '/?backend=access'} target="_blank" rel="noopener noreferrer" className="link-btn">
           在本机面板生成连接码 <ExternalLink size={14} />
@@ -123,6 +131,11 @@ export function PairForm({ onConnect, target = '?backend' }: { onConnect: () => 
         )}
       </button>
       <p className="subtle">仅授权当前标签页。刷新或关闭后要重新连接。</p>
+      {base && (
+        <a className="link-btn" href={base + '/' + target} rel="noreferrer">
+          直接打开本机版 <ArrowRight size={14} />
+        </a>
+      )}
     </form>
   )
 }
@@ -142,32 +155,43 @@ export function Gateway({
   aiTarget?: string
   slideTarget?: string
 }) {
-  const manual = new URLSearchParams(location.search).get('backend') === 'pair'
-  const createPath = new URLSearchParams(location.search).get('new') === 'ppt' ? '?new=ppt' : '?new'
-  const target = slideTarget || aiTarget || (creating ? createPath : '?backend')
-  const launcherPath = creating ? (createPath === '?new=ppt' ? '/new?new=ppt' : '/new') : '/open' + target
+  const query = new URLSearchParams(location.search)
+  const manual = query.get('backend') === 'pair'
+  const updating = query.get('backend') === 'updates' && !creating && !aiTarget && !slideTarget
+  const fromDesktop = !!(launchPort && connect && !aiTarget && !slideTarget && !updating && !creating)
+  const createPath = query.get('new') === 'ppt' ? '?new=ppt' : '?new'
+  const target =
+    slideTarget || aiTarget || (creating ? createPath : updating ? '?backend=updates' : '?backend')
+  const launcherPath = updating
+    ? '/?updates'
+    : creating
+      ? createPath === '?new=ppt'
+        ? '/new?new=ppt'
+        : '/new'
+      : '/open' + target
   const [status, update] = useState<Awaited<ReturnType<typeof probeLauncher>>>()
   const [checking, wait] = useState(true)
   const [attempt, retry] = useState(0)
   const [waitingForInstall, download] = useState(false)
   const [probing, setProbing] = useState(false)
+  const [port, setPort] = useState(launchPort || preferences.get(manualPort) || '7315')
   useEffect(() => {
+    if (fromDesktop) return
     let active = true,
       timer = 0
     const until = Date.now() + (waitingForInstall ? 120000 : 13500)
-    let recovering = attempt > 0
+    let recovering = !updating && attempt > 0
     async function check() {
       const [result, reader] = await Promise.all([
         probeLauncher(),
-        hosted && !manual && !waitingForInstall
-          ? probeReader(preferences.get(manualPort) || '7315')
-          : undefined,
+        hosted && !manual && !waitingForInstall ? probeReader(port) : undefined,
       ])
       if (!active) return
       if (hosted && !manual && !waitingForInstall && (result?.installed || reader)) {
         if (result?.installed) preferences.set(remembered, 'yes')
-        const destination = result?.installed
-          ? result.ready
+        const useLauncher = result?.installed && (!reader || !launchPort || (updating && port === '7316'))
+        const destination = useLauncher
+          ? result.ready && !updating
             ? address('7316') + '/' + target
             : launcherOrigin + launcherPath
           : reader + '/' + target
@@ -206,7 +230,58 @@ export function Gateway({
       active = false
       clearTimeout(timer)
     }
-  }, [attempt, target, waitingForInstall])
+  }, [attempt, target, waitingForInstall, fromDesktop])
+
+  const join = () => {
+    history.replaceState(null, '', location.pathname + (creating ? createPath : '?backend'))
+    connect?.()
+  }
+  if (fromDesktop)
+    return (
+      <Modal
+        title="连接本机课程"
+        className="desktop-pair"
+        subtitle="在本机面板生成一次性连接码，授权此网页使用本机资料库。"
+        close={close}
+      >
+        <div className="modal-content">
+          <PairForm target={target} onConnect={join} />
+        </div>
+      </Modal>
+    )
+
+  if (updating)
+    return (
+      <Modal title="检查后端更新" className="desktop-pair" close={close}>
+        <div className="modal-content">
+          {checking || probing ? (
+            <Spinner>正在查找本机服务…</Spinner>
+          ) : (
+            <div className="pair-form">
+              <p>未找到运行中的服务。请先启动后端，并允许浏览器访问本地网络。</p>
+              <button
+                className="primary-btn"
+                onClick={() => {
+                  wait(true)
+                  retry(attempt + 1)
+                }}
+              >
+                重新查找
+              </button>
+              <a className="link-btn" href={launcherOrigin + launcherPath}>
+                打开 Windows 启动器面板 <ExternalLink size={15} />
+              </a>
+              <PortField value={port} change={setPort} />
+              {address(port) && (
+                <a className="link-btn" href={address(port) + '/' + target}>
+                  在手动版检查更新 <ArrowRight size={15} />
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      </Modal>
+    )
 
   return (
     <Modal
@@ -316,7 +391,10 @@ export function Gateway({
           <section className="gateway-deploy">
             <h3>已启动本机版？</h3>
             <p>允许浏览器访问本地网络，或直接打开已启动的服务。</p>
-            <a className="outline-btn" href={address(preferences.get(manualPort) || '7315') + '/' + target}>
+            <a
+              className="outline-btn"
+              href={address(launchPort || preferences.get(manualPort) || '7315') + '/' + target}
+            >
               在手动版打开
             </a>
             <a className="link-btn" href={launcherOrigin + launcherPath}>
@@ -324,13 +402,7 @@ export function Gateway({
             </a>
           </section>
         ) : hosted && connect ? (
-          <PairForm
-            target={target}
-            onConnect={() => {
-              history.replaceState(null, '', location.pathname + (creating ? createPath : '?backend'))
-              connect()
-            }}
-          />
+          <PairForm target={target} onConnect={join} />
         ) : (
           <a className="primary-btn" href={creating ? createPath : '?backend'}>
             {creating ? '用当前服务新建课程' : '打开本机服务面板'}

@@ -19,6 +19,9 @@ namespace LectureLens
         public string confirmation { get; set; }
         public int? minutes { get; set; }
         public bool? enabled { get; set; }
+        // Tray starts have no browser tab of their own. Never open another tab
+        // for a panel navigation, a background wake or an update restart.
+        internal bool openReader;
     }
 
     sealed class PanelState
@@ -83,7 +86,7 @@ namespace LectureLens
             if (!interactive && args[0] != "--background" && args[0] != "--wake") return;
             bool owns;
             using (var once = new Mutex(true, @"Local\LectureLens.Control." + Port, out owns)) {
-                if (!owns) { if (interactive) Browse(Address + "/"); return; }
+                if (!owns) { if (interactive) Browse(Address + "/open"); return; }
                 try {
                     if (!Environment.Is64BitOperatingSystem) throw new PlatformNotSupportedException();
                     var host = new Host();
@@ -104,8 +107,7 @@ namespace LectureLens
 #if SANDBOX_TEST
                             desktop.ShowPanel();
 #else
-                            if (interactive && host.installation.Installed) desktop.ShowPanel();
-                            else if (interactive) Browse(Address + "/");
+                            if (interactive) Browse(Address + (host.installation.Installed ? "/open" : "/"));
 #endif
                             Application.Run(desktop);
                         }
@@ -372,6 +374,7 @@ namespace LectureLens
                 case "resume":
                     Progress(0, "正在启动本机服务");
                     worker.Start(cmd.action == "start");
+                    if (cmd.openReader && worker.Ready) Browse(Site + "/?launch");
                     break;
                 case "stop":
                     Progress(0, "正在保存并退出");

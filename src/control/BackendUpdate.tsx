@@ -2,6 +2,7 @@ import { ArrowUpCircle, Download } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api, errorText } from '../model'
 import { preferences } from '../preferences'
+import { WebVersion } from './Version'
 
 export type UpdateStatus = {
   version: string
@@ -39,6 +40,7 @@ export function BackendUpdate({
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [original] = useState(version)
+  const [requested] = useState(() => new URLSearchParams(location.search).get('backend') === 'updates')
   const day = new Date().toDateString()
   const phase = status?.phase
   const offer = status?.version && skipped !== status.version && !phase
@@ -64,8 +66,23 @@ export function BackendUpdate({
   }
 
   useEffect(() => {
-    if (automatic && status && !phase && preferences.get('ll:last-check') !== day) void send('check', false)
+    if (!status || phase) return
+    const manual = new URLSearchParams(location.search).get('backend') === 'updates'
+    if (manual) {
+      // Consume the explicit check once, even when daily checks are disabled.
+      const url = new URL(location.href)
+      url.searchParams.set('backend', '')
+      history.replaceState(null, '', url)
+      void send('check')
+    } else if (automatic && preferences.get('ll:last-check') !== day) void send('check', false)
   }, [automatic])
+
+  if (!version && !status && !manager)
+    return (
+      <div className="backend-update">
+        <WebVersion source check={requested} />
+      </div>
+    )
 
   return (
     <div className="backend-update">

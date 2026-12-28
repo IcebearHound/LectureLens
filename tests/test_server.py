@@ -1489,6 +1489,11 @@ class Library(TestCase):
         self.assertIn("font-src", good.headers["content-security-policy"])
         self.assertNotIn(api.SYNC_ENDPOINT, good.headers["content-security-policy"])
         self.assertNotIn(api.PUBLIC_COURSES, good.headers["content-security-policy"])
+        policy = request("/?launch").headers["content-security-policy"]
+        for resource in (api.READER + "index.html", api.READER + "assets/"):
+            self.assertNotIn(resource, good.headers["content-security-policy"])
+            self.assertIn(resource, policy.split("connect-src", 1)[1])
+            self.assertNotIn(resource, policy.split("connect-src", 1)[0])
         self.assertIn(api.PUBLIC_COURSES, request("/").headers["content-security-policy"])
         self.assertIn("connect-src 'self' " + api.SYNC_ENDPOINT, request("/").headers["content-security-policy"])
         self.assertEqual(request("/api/library", headers={"Host": "example.org"}).status_code, 400)

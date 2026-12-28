@@ -1,23 +1,7 @@
 /* The same status control opens the local console or the pairing flow. */
 .top-actions .service-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  justify-content: center;
   position: relative;
-  flex: none;
-  min-width: 34px;
-  height: 36px;
-  padding: 0 6px;
-  border-radius: 9px;
-  color: var(--text);
-  font-weight: 570;
-  white-space: nowrap;
   text-decoration: none;
-}
-.top-actions .service-link:hover {
-  background: var(--wash);
-  color: var(--accent-ink);
 }
 .top-actions .service-link i,
 .control-status i {
@@ -33,33 +17,9 @@
   top: 6px;
   left: 20px;
 }
-@media (max-width: 1630px) {
-  .app:not(.web-app) .top-actions .service-link span {
-    display: none;
-  }
-}
-@media (max-width: 1050px) {
-  .top-actions .service-link span {
-    display: none;
-  }
-}
 @media (min-width: 981px) and (max-width: 1500px) {
   .app:not(.web-app) .main-tabs {
     gap: clamp(11px, 1.4vw, 20px);
-  }
-}
-@media (max-width: 600px) {
-  .app:not(.web-app) .top-actions .settings-open {
-    display: none;
-  }
-}
-@media (max-width: 400px) {
-  .top-actions .service-link {
-    min-width: 28px;
-    padding: 0;
-  }
-  .web-app .topbar .top-actions {
-    gap: 4px;
   }
 }
 
