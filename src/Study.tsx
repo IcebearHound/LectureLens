@@ -1,4 +1,5 @@
 import { ReadingLookup, useTermClick } from './ReadingLookup'
+import { useSlideCover } from './SlideCover'
 import { PptSurface } from './Ppt'
 import { usePageSelection, type SlideTools } from './PptSelection'
 import { inkKey } from './slideInk'
@@ -96,7 +97,7 @@ function chapterSections(d: Deck) {
   return [...sections]
 }
 
-function Sidebar() {
+function Sidebar({ hidden }: { hidden: (n: number) => boolean }) {
   const {
     book,
     course,
@@ -258,7 +259,9 @@ function Sidebar() {
             {(filtered ? markedPages : deck.pages).map((p) => (
               <OutlineRow
                 markKey={outlineMarkKey('slide', deck.id, p.n)}
-                title={'第 ' + p.n + ' 页 · ' + p.title}
+                canOmit={lecture}
+                data-covered={hidden(p.n) || undefined}
+                title={'第 ' + p.n + ' 页 · ' + (hidden(p.n) ? '不讲内容' : p.title)}
                 className="thumb"
                 key={p.n}
                 ref={current === p.n ? active : null}
@@ -273,12 +276,10 @@ function Sidebar() {
                   <PageImage
                     loading="lazy"
                     src={imgUrl(deck.id, p.n, true)}
-                    alt={p.title}
+                    alt={hidden(p.n) ? '' : p.title}
                     style={{ aspectRatio: p.ratio }}
                   />
-                  <small>
-                    <Inline text={p.title} />
-                  </small>
+                  <small>{hidden(p.n) ? '不讲内容' : <Inline text={p.title} />}</small>
                 </div>
               </OutlineRow>
             ))}
@@ -304,6 +305,7 @@ function Sidebar() {
               <div key={d.id} className={'chapter-group' + (isCurrent ? ' selected' : '')}>
                 <OutlineRow
                   markKey={outlineMarkKey('chapter', d.id)}
+                  canOmit={lecture}
                   className="chapter-row"
                   aria-expanded={open}
                   title={d.title}
@@ -373,6 +375,7 @@ function Sidebar() {
                         return (
                           <OutlineRow
                             markKey={outlineMarkKey('section', d.id, label)}
+                            canOmit={!!label}
                             key={label}
                             ref={current ? active : null}
                             className={current ? 'active' : ''}
@@ -1272,6 +1275,7 @@ export function StudyView() {
   }
   const switchMode = (mode: 'guide' | 'page') =>
     go({ deck: deck.id, mode, n: mode === 'page' ? page.n : gid })
+  const { cover, hidden, restore } = useSlideCover()
   const overlay = mobile || immersive
   return (
     <div className={'study-layout' + (!showLeft ? ' no-left' : '') + (!showRight ? ' no-right' : '')}>
@@ -1279,7 +1283,7 @@ export function StudyView() {
         <button aria-label="收起侧栏" className="overlay" onClick={closeDrawers} />
       )}
       <OutlineMarks state={state} save={save}>
-        <Sidebar />
+        <Sidebar hidden={hidden} />
       </OutlineMarks>
       <ReadingArea {...selection.area}>
         <div className="reading-wrap">
@@ -1410,8 +1414,14 @@ export function StudyView() {
               )}
             </div>
           </div>
-          {!place.ppt && !immersive && lecture && <RecapBar go={go} place={place} />}
-          {place.ppt ? (
+          {!place.ppt && !immersive && lecture && !cover && <RecapBar go={go} place={place} />}
+          {restore}
+          {cover ? (
+            <div className="slide-card raw-card">
+              {cover}
+              <Controls />
+            </div>
+          ) : place.ppt ? (
             <PptSurface assist={assist}>
               {(layer, tools) => <Original layer={layer} tools={tools} />}
             </PptSurface>
@@ -1472,7 +1482,7 @@ export function StudyView() {
               </button>
             </div>
           )}
-          {!place.ppt && !place.summary && (
+          {!cover && !place.ppt && !place.summary && (
             <>
               {!immersive && !guided && <PageTasks />}
               {!immersive && lecture && !article && !parallel && <NearbyLessons />}

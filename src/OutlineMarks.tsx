@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentPropsWithRef, ReactNode } from 'react'
-import { Check, CircleMinus, Clock3, Ellipsis, SkipForward, Star } from 'lucide-react'
+import { Check, CircleMinus, Clock3, Ellipsis, EyeOff, SkipForward, Star } from 'lucide-react'
 import type { Study } from './model'
 import './outline-marks.css'
 
@@ -8,9 +8,16 @@ const choices = [
   { value: 'focus', label: '重点', icon: Star },
   { value: 'review', label: '待复习', icon: Clock3 },
   { value: 'skip', label: '跳过', icon: SkipForward },
+  { value: 'omit', label: '不讲', icon: EyeOff },
   { value: null, label: '无标记', icon: CircleMinus },
 ] as const
-type Target = { markKey: string; title: string; anchor: HTMLButtonElement; point?: [number, number] }
+type Target = {
+  canOmit?: boolean
+  markKey: string
+  title: string
+  anchor: HTMLButtonElement
+  point?: [number, number]
+}
 
 // Each entry is its own study-record field, so changing one never overwrites other rows.
 export const outlineMarkKey = (
@@ -125,6 +132,7 @@ export function OutlineMarks({
           学习标记
         </div>
         {choices.map(({ value, label, icon: Icon }) => {
+          if (value === 'omit' && !target?.canOmit) return null
           const selected = (target && state[target.markKey] != null ? state[target.markKey] : null) === value
           return (
             <button
@@ -152,17 +160,18 @@ export function OutlineMarks({
 
 export function OutlineRow({
   markKey,
+  canOmit,
   title,
   children,
   ...button
-}: ComponentPropsWithRef<'button'> & { markKey: string; title: string }) {
+}: ComponentPropsWithRef<'button'> & { markKey: string; title: string; canOmit?: boolean }) {
   const marks = useContext(Marks)!
   const mark = choices.find(({ value }) => value != null && value === marks.state[markKey])
   const Icon = mark?.icon || Ellipsis
   const actions = useRef<HTMLButtonElement>(null)
   const expanded = marks.active === markKey
   const open = (point?: [number, number]) => {
-    if (actions.current) marks.toggle({ markKey, title, anchor: actions.current, point })
+    if (actions.current) marks.toggle({ markKey, canOmit, title, anchor: actions.current, point })
   }
   const label = '学习标记：' + title + (mark ? '（' + mark.label + '）' : '')
   return (

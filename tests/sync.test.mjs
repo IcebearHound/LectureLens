@@ -36,6 +36,13 @@ test('only validated study fields and anchor details leave the reader', () => {
   )
 })
 
+test('an omitted slide syncs its mark, not a reader’s temporary confirmation', () => {
+  const key = 'outline-mark:["slide","compiler-04",59]'
+  assert.deepEqual(studyRecords({ [key]: 'omit', 'll:revealed:compiler': 'compiler-04:59' }), {
+    [key]: 'omit',
+  })
+})
+
 test('PPT page marks are projected and reconciled by id, independently from text anchors', () => {
   const key = 'ink:compiler-01:3'
   const at = { deck: 'compiler-01', mode: 'page', ppt: true, n: 3 }

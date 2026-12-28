@@ -170,6 +170,47 @@ def check_slide_fit(page):
     assert 0 < w <= width + 1 and 0 < h <= height + 1 and min(width - w, height - h) < 1, sizes
 
 
+def check_slide_cover(page, base):
+    loc = page.locator
+    cover = loc(".slide-cover")
+
+    def visit(n, mode="ppt"):
+        page.goto(base + f"/#/compiler/study/compiler-04/{mode}/{n}")
+        expect(loc(".page-target b")).to_have_text(str(n), timeout=25000)
+
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).click()
+
+    visit(59)
+    expect(cover).to_contain_text("不讲内容")
+    expect(cover).to_contain_text("4.2 算符优先分析法")
+    expect(loc(".thumb[data-covered]")).to_have_count(38)
+    expect(loc(".image-inner, .ppt-tools")).to_have_count(0)
+    assert cover.locator("img").evaluate("e=>getComputedStyle(e).filter").startswith("blur(")
+    click("确认查看")
+    expect(loc(".ppt-ink")).to_be_visible()
+    expect(loc(".thumb[data-covered]")).to_have_count(37)
+    visit(74, "page")  # Divider between two guides in the same omitted section.
+    expect(cover).to_be_visible()
+    visit(59)
+    expect(loc(".ppt-ink")).to_be_visible()
+    visit(96)
+    click("全部确认查看")
+    expect(loc(".thumb[data-covered]")).to_have_count(0)
+    visit(75)
+    expect(loc(".ppt-ink")).to_be_visible()
+    click("恢复全部遮罩")
+    expect(cover).to_be_visible()
+    for n in (58, 97):
+        visit(n)
+        expect(loc(".ppt-ink")).to_be_visible()
+    thumb = loc('.thumb[data-active="true"]')
+    for name, count in [("不讲", 1), ("无标记", 0)]:
+        thumb.click(button="right")
+        page.get_by_role("menuitemradio", name=name, exact=True).click()
+        expect(cover).to_have_count(count)
+
+
 def run(page, base, model, home, *, atlas_only=False):
     page.set_default_timeout(6500)
     errors = []
@@ -272,6 +313,7 @@ def run(page, base, model, home, *, atlas_only=False):
     loc(".source-shelf button").filter(has_text="第 84 页").click()
     expect(page).to_have_url(re.compile("/page/84$"))
     expect(loc(".term-chips")).to_contain_text("压栈")
+    check_slide_cover(page, base)
     goto("study/compiler-02/ppt/21")
     card = page.get_by_role("dialog", name="公式释义")
     expect(loc(".formula-hit").first).to_be_visible(timeout=20000)

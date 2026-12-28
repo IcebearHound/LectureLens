@@ -39,6 +39,7 @@
   --mark-ink: #2863ac;
   --mark-wash: #eaf3ff;
 }
+[data-mark='omit'],
 [data-mark='skip'] {
   --mark-ink: #59647b;
   --mark-wash: #eff1f6;

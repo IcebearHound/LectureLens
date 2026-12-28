@@ -59,7 +59,7 @@ export function studyRecords(state: Study): Study {
     } else if (key.startsWith('note:')) {
       if (typeof value === 'string') result[key] = value.trim() ? value : null
     } else if (key.startsWith('outline-mark:')) {
-      if (value === 'focus' || value === 'review' || value === 'skip') result[key] = value
+      if (value === 'focus' || value === 'review' || value === 'skip' || value === 'omit') result[key] = value
     } else if (/^(last|read:|quiz:|due:)/.test(key)) {
       if (typeof value !== 'object') continue
       const item = value as Record<string, unknown>
