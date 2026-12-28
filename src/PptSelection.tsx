@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState, type HTMLAttributes, type PointerEvent } from 'react'
 import { BookOpenText, Copy, Highlighter, Image, MessageSquare, Sparkles, Square } from 'lucide-react'
 import { Floating, type Position } from './Floating'
-import { api, errorText, useRoom, type Answer, type Region, type Room } from './model'
+import { api, useRoom, type Answer, type Region, type Room } from './model'
 import { reader } from './lens/portable'
 import { hosted } from './service'
 import { modelLabel } from './studio/Connection'
 import type { Ink, Pin } from './slideInk'
 import { dragBox, limit, readBox, type Point } from './sourceText'
 import { copyText, useSourceText } from './useSourceText'
+import { copyImage, sourceCanvas, type usePptCopy } from './PptCopy'
 import { PageImage } from './lens/Media'
 
-export type SlideTools = { tool: string; add: (mark: Ink, explain?: boolean) => void }
+export type SlideTools = {
+  tool: string
+  copy: ReturnType<typeof usePptCopy>['actions']
+  add: (mark: Ink, explain?: boolean) => void
+}
 type Selected = { box: Region; at: Position; image: HTMLImageElement }
 type Drag = { id: number; start: Point; x: number; y: number }
 function point(el: HTMLElement, x: number, y: number): Point {
@@ -19,23 +24,6 @@ function point(el: HTMLElement, x: number, y: number): Point {
 }
 function position([x, y, r, b]: Region) {
   return { left: x / 100 + '%', top: y / 100 + '%', width: (r - x) / 100 + '%', height: (b - y) / 100 + '%' }
-}
-
-// Draw only source pixels (never overlays, annotations or the surrounding page).
-function crop(image: HTMLImageElement, [l, t, r, b]: Region) {
-  const scaleX = image.naturalWidth / 10000,
-    scaleY = image.naturalHeight / 10000
-  const x = Math.ceil(l * scaleX),
-    y = Math.ceil(t * scaleY)
-  const w = Math.floor(r * scaleX) - x,
-    h = Math.floor(b * scaleY) - y
-  if (w < 1 || h < 1) throw Error('选区太小，请重新框选。')
-  const canvas = document.createElement('canvas')
-  const scale = Math.min(1, 1920 / Math.max(w, h))
-  canvas.width = Math.max(1, Math.floor(w * scale))
-  canvas.height = Math.max(1, Math.floor(h * scale))
-  canvas.getContext('2d')!.drawImage(image, x, y, w, h, 0, 0, canvas.width, canvas.height)
-  return canvas
 }
 
 export function regionAssistance(room: Room, region: Region, image: HTMLImageElement | null) {
@@ -47,7 +35,7 @@ export function regionAssistance(room: Room, region: Region, image: HTMLImageEle
       const model = { ...config, image: true }
       if (reader) {
         if (!image?.naturalWidth) throw Error('原图未加载，请稍后重试。')
-        const png = crop(image, region).toDataURL('image/png').split(',')[1]
+        const png = sourceCanvas(image, region, 1920).toDataURL('image/png').split(',')[1]
         const answer = await api<Answer>('lens/region', { model, question, png })
         return answer.text
       }
@@ -63,7 +51,8 @@ export function regionAssistance(room: Room, region: Region, image: HTMLImageEle
   }
 }
 
-export function usePageSelection(src: string, tool: string, add?: SlideTools['add']) {
+export function usePageSelection(src: string, tool: string, tools?: SlideTools) {
+  const add = tools?.add
   const { page, notice } = useRoom()
   const { lines, hint } = useSourceText(src)
   const drag = useRef<Drag | null>(null)
@@ -215,22 +204,35 @@ export function usePageSelection(src: string, tool: string, add?: SlideTools['ad
     }
     add(pin, kind === 'ai')
   }
-  const copy = async () => {
+  const close = () => show(undefined)
+  const copy = () => {
     if (!selection) return
-    show(undefined)
-    try {
-      const canvas = crop(selection.image, selection.box)
-      const png = new Promise<Blob>((resolve, reject) =>
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error('无法读取选区。')))),
-      )
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-      notice('已复制选区图片')
-    } catch (e) {
-      notice('未能复制选区图片：' + errorText(e))
-    }
+    close()
+    void copyImage(notice, selection.image, selection.box)
   }
+  useEffect(() => {
+    // A text selection already has native Ctrl+C. Only intercept image-only selections.
+    if (!selection || text) return
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.altKey ||
+        e.shiftKey ||
+        !(e.ctrlKey || e.metaKey) ||
+        e.key.toLowerCase() !== 'c' ||
+        !(e.target instanceof Element && e.target.closest('.selection-menu')) ||
+        !window.getSelection()?.isCollapsed
+      )
+        return
+      e.preventDefault()
+      if (!e.repeat) copy()
+    }
+    window.addEventListener('keydown', key, true)
+    return () => window.removeEventListener('keydown', key, true)
+  }, [selection, text])
   const menu = selection && (
-    <Floating at={selection.at} title={add ? 'PPT 选区' : '原稿选区'} menu close={() => show(undefined)}>
+    <Floating at={selection.at} title={add ? 'PPT 选区' : '原稿选区'} menu close={close}>
       <button
         role="menuitem"
         type="button"
@@ -280,6 +282,7 @@ export function usePageSelection(src: string, tool: string, add?: SlideTools['ad
         <Image size={16} />
         复制选区图片
       </button>
+      {tools?.copy(close)}
     </Floating>
   )
   return { events, overlay, menu }

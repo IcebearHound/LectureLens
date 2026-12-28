@@ -13,7 +13,7 @@ import threading
 
 from .config import ASSETS, DB, INBOX
 from . import atlas_store, atlas_vision, thumbnail_gpu
-from .kinds import SUPPORTED, preference, folder_hint, recognize
+from .kinds import IMAGES, SUPPORTED, preference, folder_hint, recognize
 from .store import database, index_lock, add_deck, deck_file, rebuild, uid, classify
 from .render import render
 
@@ -28,8 +28,8 @@ def ingest(course: str, filename: str, fileobj, choice="", parent="", batch="", 
     if ext not in SUPPORTED or name.startswith("~$"):
         raise ValueError("请选用 PPT、PDF、Word、EPUB、图片、文本或实验源码。")
     if ppt_first:
-        if ext not in {".ppt", ".pptx", ".pdf"}:
-            raise ValueError("PPT 原稿模式只接受 PPT、PPTX 或 PDF。")
+        if ext not in {".ppt", ".pptx", ".pdf", *IMAGES}:
+            raise ValueError("PPT 原稿模式只接受 PPT、PPTX、PDF 或图片。")
         choice = "lecture"
     choice = preference(choice)
     hint = folder_hint(parent)

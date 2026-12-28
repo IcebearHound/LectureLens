@@ -34,6 +34,7 @@ import { near, type Position } from './Floating'
 import { DefinitionCard } from './ReadingLookup'
 import { RegionPreview } from './Region'
 import { regionAssistance, type SlideTools } from './PptSelection'
+import { usePptCopy } from './PptCopy'
 import { FormulaShelf } from './atlas/Formulas'
 import { SelectionEditor } from './SelectionTools'
 import { inkKey, inkLabels, palette, slideInk, type Ink, type Pin, type Stroke } from './slideInk'
@@ -75,6 +76,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
   const room = useRoom()
   const { deck, page, state, save, immersive, go } = room
   const sheet = useRef<HTMLDivElement>(null)
+  const copy = usePptCopy(sheet)
   const [card, show] = useState<{ id: string; at: Position }>()
   const [explain, lecture] = useState(false)
   const { tool, color, hidden } = options
@@ -112,6 +114,16 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
           e.target.closest('input, textarea, select, [contenteditable=true]'))
       )
         return
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'c' &&
+        window.getSelection()?.isCollapsed
+      ) {
+        e.preventDefault()
+        if (!e.repeat) void copy.copyPage()
+      }
       if (e.key === 'Escape' && tool !== 'pointer') {
         e.preventDefault()
         browse()
@@ -154,6 +166,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
               <span>{label}</span>
             </button>
           ))}
+          {copy.button}
           <i />
           <button aria-label="撤销" title="撤销 (Ctrl+Z)" disabled={hidden || !back.length} onClick={undo}>
             <Undo2 size={17} />
@@ -211,7 +224,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
               />
             )}
           </>,
-          { tool, add },
+          { tool, add, copy: copy.actions },
         )}
       </div>
       {!immersive && (

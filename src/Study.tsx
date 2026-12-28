@@ -611,7 +611,7 @@ function Original({
   const box = useRef<HTMLDivElement>(null)
   const path = step ? frameSrc(course.id, deck.id, page.n, step, p!.frames!) : imgUrl(deck.id, page.n)
   const [select, toggleSelect] = useState(false)
-  const selection = usePageSelection(path, tools?.tool ?? (select ? 'select' : 'pointer'), tools?.add)
+  const selection = usePageSelection(path, tools?.tool ?? (select ? 'select' : 'pointer'), tools)
   const [ready, loaded] = useState('')
   const pointer = useRef<{ x: number; y: number; top: number; left: number; dragging: boolean } | null>(null)
   const onZoom = (next: number) => {

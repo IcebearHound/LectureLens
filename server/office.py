@@ -1,5 +1,6 @@
 """Read an isolated copy. Never open, save or close a user's original slides."""
 
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import shutil
@@ -8,7 +9,8 @@ import sys
 import tempfile
 
 
-def powerpoint(source: Path, out: Path) -> int:
+@contextmanager
+def _presentation(source: Path):
     import win32com.client
     import pythoncom
 
@@ -23,19 +25,33 @@ def powerpoint(source: Path, out: Path) -> int:
         finally:
             app.AutomationSecurity = security
         try:
-            count = deck.Slides.Count
-            # Include hidden pages without ever saving these changes back to the deck.
-            if count:
-                deck.Slides.Range().SlideShowTransition.Hidden = False
-            deck.SaveCopyAs(str(out), 32)  # ppSaveAsPDF
-            return count
+            yield deck
         finally:
             deck.Close()
     except pythoncom.com_error as e:
-        raise OSError("PowerPoint 无法转换这份文件。") from e
+        raise OSError("PowerPoint 无法处理这份文件。") from e
     finally:
         # PowerPoint may be shared with a running desktop instance: do not call Quit.
         pythoncom.CoUninitialize()
+
+
+def powerpoint(source: Path, out: Path) -> int:
+    with _presentation(source) as deck:
+        count = deck.Slides.Count
+        # Include hidden pages without ever saving these changes back to the deck.
+        if count:
+            deck.Slides.Range().SlideShowTransition.Hidden = False
+        deck.SaveCopyAs(str(out), 32)  # ppSaveAsPDF
+        return count
+
+
+def copy_slide(source: Path, n: int):
+    # Copy the slide itself, not its shapes or a screenshot. PowerPoint supplies
+    # both its native slide object and the image representation on the clipboard.
+    with _presentation(source) as deck:
+        if not 1 <= n <= deck.Slides.Count:
+            raise ValueError("页码超出范围。")
+        deck.Slides(n).Copy()
 
 
 def word(source: Path, out: Path) -> None:
@@ -134,4 +150,7 @@ def export(source: Path, out: Path) -> int | None:
 
 
 if __name__ == "__main__":
-    print(export(Path(sys.argv[1]), Path(sys.argv[2])) or 0)
+    if sys.argv[1] == "--copy-slide":
+        copy_slide(Path(sys.argv[2]), int(sys.argv[3]))
+    else:
+        print(export(Path(sys.argv[1]), Path(sys.argv[2])) or 0)

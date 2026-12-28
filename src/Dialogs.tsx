@@ -486,7 +486,7 @@ export function ImportDialog({
     folder.current?.setAttribute('webkitdirectory', '')
     return () => scan.current?.abort()
   }, [])
-  const isSlide = (file: File) => /\.(pptx?|pdf)$/i.test(file.name)
+  const isSlide = (file: File) => /\.(pptx?|pdf|png|jpe?g|webp)$/i.test(file.name)
   const incompatible = ppt && files.some((f) => !isSlide(f))
   const add = (input: FileList | File[] | null, discarded = 0, failures: string[] = []) => {
     if (!input || busy) return
@@ -505,7 +505,7 @@ export function ImportDialog({
       error(
         warning ||
           (ppt
-            ? '请选择 PPT、PPTX 或 PDF 课件。'
+            ? '请选择 PPT、PPTX、PDF 或图片。'
             : booksOnly
               ? '没有找到教材文件。请选择 PDF、EPUB、Word 或文本文件。'
               : '未找到可导入的资料。可以点「选择文件夹」重试，实验源码请放在 lab1、实验一等项目目录中。'),
@@ -527,6 +527,31 @@ export function ImportDialog({
     // Only the local worker, which has the bytes, can skip duplicates.
     update((old) => [...old, ...eligible].sort(byFileName))
   }
+  useEffect(() => {
+    if (booksOnly || busy || reading) return
+    const paste = (event: ClipboardEvent) => {
+      const data = event.clipboardData
+      if (!data || !(event.target instanceof Element && event.target.closest('dialog.import-modal'))) return
+      if (
+        data.types.includes('text/plain') &&
+        event.target.closest('input, textarea, [contenteditable=true]')
+      )
+        return
+      const incoming = Array.from(data.files)
+        .map((item, i) => {
+          const image = /^image\/(png|jpeg|webp)$/.exec(item.type)
+          if (!image) return item
+          const name = '粘贴图片-' + Date.now() + '-' + (i + 1) + '.' + image[1]
+          return new window.File([item], name, { type: item.type })
+        })
+        .filter(isSlide)
+      if (!incoming.length) return
+      event.preventDefault()
+      add(incoming)
+    }
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
+  })
   const drop = async (transfer: DataTransfer) => {
     if (busy || scan.current) return
     const controller = new AbortController()
@@ -826,7 +851,7 @@ export function ImportDialog({
         )}
         {incompatible && (
           <p role="alert" className="no">
-            请移除非 PPT、PPTX 或 PDF 文件，或切换到常规导入。
+            请只保留 PPT、PPTX、PDF 和图片，或切换到常规导入。
           </p>
         )}
         {ppt && skipped > 0 && <p className="subtle">已跳过 {skipped} 个不支持的文件或目录。</p>}
@@ -940,7 +965,7 @@ export function ImportDialog({
             multiple
             ref={file}
             hidden
-            accept={ppt ? '.ppt,.pptx,.pdf' : booksOnly ? acceptBooks : acceptFiles}
+            accept={ppt ? '.ppt,.pptx,.pdf,.png,.jpg,.jpeg,.webp' : booksOnly ? acceptBooks : acceptFiles}
             onChange={(e) => {
               add(e.target.files)
               e.target.value = ''
@@ -970,7 +995,7 @@ export function ImportDialog({
                   <UploadCloud size={30} />
                   <strong>
                     {ppt
-                      ? '拖入 PPT、PPTX 或 PDF'
+                      ? '拖入 PPT、PPTX、PDF 或图片'
                       : booksOnly
                         ? '把教材或文件夹拖到这里'
                         : '把文件或文件夹拖到这里'}
@@ -979,7 +1004,7 @@ export function ImportDialog({
                     {preset === 'textbook'
                       ? 'PDF 保留原版式，EPUB 会在本机分页'
                       : ppt
-                        ? '保留原版式，不生成总结。可点词查释义、画重点和写评论。'
+                        ? '按 Ctrl+V 粘贴图片或 PowerPoint 页面，粘贴的页面以图片导入。'
                         : '会查找子文件夹里的课件、作业、实验和教材，确认后再导入。'}
                   </small>
                 </>

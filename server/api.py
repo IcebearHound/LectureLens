@@ -342,16 +342,46 @@ async def upload(req: Request):
     return JSONResponse(dict(id=ident), status_code=202)
 
 
-def asset(req):
-    did, file = req.path_params["did"], req.path_params["file"]
-    if not re.fullmatch(r"[a-z0-9-]+", did):
-        return Response(status_code=404)
+def active_deck(did):
+    if not isinstance(did, str) or not re.fullmatch(r"[a-z0-9-]+", did):
+        return None
     with store.database() as db:
         deck = db.execute(
             """SELECT d.* FROM decks d JOIN courses c ON c.id=d.course
                              WHERE d.id=? AND c.archived=0 AND d.archived=0""",
             (did,),
         ).fetchone()
+    return deck
+
+
+async def copy_slide(req):
+    from .slide_clipboard import copy, MAX_BYTES
+
+    if req.scope.get("lens.remote"):
+        return Response(status_code=403)
+    n = req.path_params["n"]
+    if not 1 <= n <= 100000:
+        raise ValueError("页码超出范围。")
+    if not 0 < int(req.headers.get("content-length", 0)) <= MAX_BYTES + 4096:
+        return JSONResponse({"error": "原稿过大，请打开原文件复制。"}, status_code=413)
+    async with req.form(max_files=1, max_fields=1) as form:
+        slide = form.get("slide")
+        if getattr(slide, "filename", None):
+            # A .lens is self-contained: never resolve its IDs in the local library.
+            await run_in_threadpool(copy, slide.filename, slide.file, n)
+        else:
+            did = form.get("deck")
+            deck = await run_in_threadpool(active_deck, did)
+            if not deck or n > deck["count"]:
+                return Response(status_code=404)
+            with store.deck_file(ASSETS / did, deck["filename"]).open("rb") as file:
+                await run_in_threadpool(copy, deck["filename"], file, n)
+    return JSONResponse({"copied": n})
+
+
+def asset(req):
+    did, file = req.path_params["did"], req.path_params["file"]
+    deck = active_deck(did)
     if not deck:
         return Response(status_code=404)
     folder = ASSETS / did
@@ -446,6 +476,7 @@ app = Starlette(
         *studio_routes.routes,
         *author_routes.routes,
         *lens_routes.routes,
+        Route("/api/clipboard/slides/{n:int}", copy_slide, methods=["POST"]),
         Route("/api/files/{did}/{file}", asset),
         Route("/", home),
         Mount("/", app=StaticFiles(directory=STATIC, check_dir=False)),

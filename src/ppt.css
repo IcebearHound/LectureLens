@@ -204,7 +204,7 @@
 .ppt-clear {
   margin-top: 13px;
 }
-@container (max-width: 675px) {
+@container (max-width: 770px) {
   .ppt-tools {
     padding: 7px 6px;
     justify-content: space-evenly;

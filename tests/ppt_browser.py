@@ -135,7 +135,15 @@ def copy_original(page, office):
     expect(page.locator(".ppt-ink")).to_be_visible()
 
 
-def select_region(page, endpoint):
+def png_size(page):
+    return page.evaluate("""async () => {
+        const [item] = await navigator.clipboard.read()
+        const bitmap = await createImageBitmap(await item.getType("image/png"))
+        return [bitmap.width, bitmap.height]
+    }""")
+
+
+def select_region(page, endpoint, office):
     paper = page.locator(".image-inner")
     menu = page.get_by_role("menu", name="PPT 选区")
     item = menu.get_by_role("menuitem")
@@ -155,13 +163,23 @@ def select_region(page, endpoint):
         assert abs(page.locator(".ppt-selection").bounding_box()["width"] / w - 0.43) < 0.01
 
     drag()
-    expect(item).to_have_text([re.compile("^复制文字"), "高亮", "方框标记", "写评论", "生成释义", "AI 讲解", "复制选区图片"])
+    labels = [re.compile("^复制文字"), "高亮", "方框标记", "写评论", "生成释义", "AI 讲解", "复制选区图片", "复制整页图片"]
+    expect(item).to_have_text(labels + (["复制为 PPT 页"] if office else []))
     page.screenshot(path=CHECKS / "ppt-region.png")
     paper.click(button="right", position={"x": 100, "y": paper.bounding_box()["height"] * 0.35})
     assert (
         abs(page.locator(".ppt-selection").bounding_box()["width"] / paper.bounding_box()["width"] - 0.43)
         < 0.01
     )
+    item.filter(has_text="复制选区图片").click()
+    expect(page.get_by_text("已复制选区图片", exact=True)).to_be_visible()
+    w, h = paper.locator("img").first.evaluate("el=>[el.naturalWidth,el.naturalHeight]")
+    width, height = png_size(page)
+    assert abs(width / w - 0.43) < 0.01 and abs(height / h - 0.16) < 0.01
+    page.keyboard.press("Control+c")
+    expect(page.get_by_text("已复制整页图片", exact=True)).to_be_visible()
+    assert png_size(page) == [w, h]
+    drag()
     item.filter(has_text="高亮").click()
     expect(page.locator('[data-ink="highlight"]')).to_have_count(1)
     click("撤销")
@@ -246,11 +264,22 @@ def run(page, base, office, endpoint):
     expect(page).to_have_url(re.compile("/ppt/3$"))
     copy_original(page, office)
     annotate(page)
-    select_region(page, endpoint)
+    select_region(page, endpoint, office)
+    page.get_by_role("button", name="复制", exact=True).click()
+    page.get_by_role("menuitem", name="复制整页图片").click()
+    expect(page.get_by_text("已复制整页图片", exact=True)).to_be_visible()
     page.get_by_role("button", name="收藏与笔记", exact=True).click()
     with page.expect_download() as exported:
         page.get_by_role("button", name="导出 Markdown").click()
     assert "改后：要区分两个条件" in exported.value.path().read_text(encoding="utf-8")
+    page.goto(base + "/?new=ppt")
+    expect(page.locator("dialog.import-modal")).to_be_visible()
+    page.keyboard.press("Control+v")
+    expect(page.locator(".import-modal")).to_contain_text("粘贴图片-")
+    page.get_by_role("button", name="导入 1 份资料").click()
+    page.get_by_role("button", name="打开 PPT").click(timeout=90000)
+    expect(page.locator(".thumb")).to_have_count(1)
+    expect(page.locator(".image-inner img")).to_be_visible()
     assert not errors, errors
 
 

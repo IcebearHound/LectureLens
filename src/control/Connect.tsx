@@ -134,15 +134,17 @@ export function Gateway({
   connect,
   creating = false,
   aiTarget,
+  slideTarget,
 }: {
   close: () => void
   connect?: () => void
   creating?: boolean
   aiTarget?: string
+  slideTarget?: string
 }) {
   const manual = new URLSearchParams(location.search).get('backend') === 'pair'
   const createPath = new URLSearchParams(location.search).get('new') === 'ppt' ? '?new=ppt' : '?new'
-  const target = aiTarget || (creating ? createPath : '?backend')
+  const target = slideTarget || aiTarget || (creating ? createPath : '?backend')
   const launcherPath = creating ? (createPath === '?new=ppt' ? '/new?new=ppt' : '/new') : '/open' + target
   const [status, update] = useState<Awaited<ReturnType<typeof probeLauncher>>>()
   const [checking, wait] = useState(true)
@@ -208,13 +210,17 @@ export function Gateway({
 
   return (
     <Modal
-      title={aiTarget ? '在本机询问 AI' : creating ? '新建课程' : '本机服务'}
+      title={
+        slideTarget ? '在本机复制 PPT 页' : aiTarget ? '在本机询问 AI' : creating ? '新建课程' : '本机服务'
+      }
       subtitle={
-        aiTarget
-          ? '在本机连接模型后再提问，阅读和批注无需安装。'
-          : creating
-            ? '原稿保存在本机。选择一种方式连接，就能开始导入。'
-            : '导入原稿，制作自己的互动课程'
+        slideTarget
+          ? '需要 Windows 桌面版 PowerPoint。在本机版打开原页，选「复制 → 复制为 PPT 页」。'
+          : aiTarget
+            ? '在本机连接模型后再提问，阅读和批注无需安装。'
+            : creating
+              ? '原稿保存在本机。选择一种方式连接，就能开始导入。'
+              : '导入原稿，制作自己的互动课程'
       }
       className="gateway"
       close={close}
@@ -306,7 +312,7 @@ export function Gateway({
             </DownloadLink>
           </details>
         </section>
-        {aiTarget ? (
+        {aiTarget || slideTarget ? (
           <section className="gateway-deploy">
             <h3>已启动本机版？</h3>
             <p>允许浏览器访问本地网络，或直接打开已启动的服务。</p>

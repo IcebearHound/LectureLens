@@ -51,7 +51,8 @@ def request(path, **kwargs):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=api.app), base_url="http://127.0.0.1:7316"
         ) as session:
-            return await session.request("POST" if "json" in kwargs else "GET", path, **kwargs)
+            method = "POST" if {"json", "files", "data"}.intersection(kwargs) else "GET"
+            return await session.request(method, path, **kwargs)
 
     return asyncio.run(run())
 
@@ -70,6 +71,33 @@ def upload(cid, name="01 系统.pdf"):
     importer.process(job(did))
     importer.publish_ready()
     return did
+
+
+class SlideClipboard(TestCase):
+    def test_only_local_explicit_requests_copy_slides(self):
+        header = {"X-LectureLens": "1"}
+        route = "/api/clipboard/slides/"
+        data = {"deck": "missing"}
+        with patch("server.slide_clipboard.copy") as copy:
+            self.assertEqual(request(route + "1", data=data).status_code, 403)
+            self.assertEqual(request(route + "0", data=data, headers=header).status_code, 400)
+            self.assertEqual(request(route + "1", data=data, headers=header).status_code, 404)
+            copy.assert_not_called()
+            copy.side_effect = lambda name, source, n: self.assertEqual(
+                (name, source.read(), n), ("公开课.pptx", b"from lens", 3)
+            )
+            files = {"slide": ("公开课.pptx", b"from lens")}
+            self.assertEqual(request(route + "3", files=files, headers=header).json(), {"copied": 3})
+            copy.assert_called_once()
+
+    def test_invalid_format_does_not_open_office(self):
+        from server import slide_clipboard
+
+        with patch.object(slide_clipboard.sys, "platform", "win32"), patch("subprocess.run") as process:
+            for name in ("a.pdf", "a.ppt", "a.pptx"):
+                with self.assertRaises(ValueError):
+                    slide_clipboard.copy(name, BytesIO(b"not a deck"), 1)
+            process.assert_not_called()
 
 
 class PackageRegion(TestCase):
@@ -284,6 +312,7 @@ class Pairing(TestCase):
             grant = {**remote, "X-LectureLens-Link": joined.json()["token"]}
             self.assertEqual(request("/api/lens/ask", json={}, headers=grant).status_code, 403)
             self.assertEqual(request("/api/lens/region", json={}, headers=grant).status_code, 403)
+            self.assertEqual(request("/api/clipboard/slides/1", json={}, headers=grant).status_code, 403)
             self.assertEqual(request(control.JOIN, json={"code": code}, headers=remote).status_code, 400)
             self.assertEqual(request("/api/library", headers=grant).status_code, 200)
             self.assertEqual(request(control.ADMIN, json={"action": "issue"}, headers=grant).status_code, 403)
