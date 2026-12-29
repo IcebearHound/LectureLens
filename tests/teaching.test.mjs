@@ -41,10 +41,108 @@ import {
 import { boardText, graph, stepBoard } from '../src/studio/visuals.ts'
 import { joinStep, matchingLine, sentence, sourceParagraphs, sourceSentence } from '../src/summary/story.ts'
 
-import { papers } from '../src/exam/paperIndex.ts'
+import { turnRecap } from '../src/summary/outline.ts'
+import { papers, mlCourseId, mlOverview, mlPapers } from '../src/exam/paperIndex.ts'
 import { content } from '../src/exam/paperContent.ts'
 import { readRoute, resolvePlace, routeHash } from '../src/model.ts'
 import { determinize, solveRegex, traceDfa } from '../src/practice/regex.ts'
+
+test('machine learning papers are scoped to the public course, including direct links and keyboard navigation', () => {
+  const deck = {
+    id: mlOverview,
+    kind: 'lecture',
+    pages: [{ n: 1, terms: [] }],
+    guides: [
+      {
+        anchor: 1,
+        terms: [],
+        title: 'Overview',
+        section: 'Overview',
+        start: 1,
+        end: 1,
+        steps: [],
+        summary: '',
+      },
+    ],
+  }
+  const book = { id: mlCourseId, decks: [deck] }
+  const original = globalThis.location
+  try {
+    for (const [i, { key, article }] of mlPapers.entries()) {
+      assert.equal(article, 110)
+      const place = { deck: deck.id, mode: 'guide', n: 1, summary: key }
+      globalThis.location = { hash: routeHash({ cid: book.id, stage: 'study', place }) }
+      assert.deepEqual(readRoute().place, place)
+      assert.deepEqual(resolvePlace(book, place).place, place)
+      assert.equal(resolvePlace({ ...book, id: 'other' }, place).place.summary, undefined)
+      for (const by of [1, -1])
+        assert.equal(turnRecap(deck, place, new Map(), by).summary, mlPapers[i + by]?.key)
+      assert.equal(resolvePlace(book, { ...place, summary: 'papers' }).place.summary, undefined)
+    }
+  } finally {
+    if (original === undefined) delete globalThis.location
+    else globalThis.location = original
+  }
+})
+
+test('machine learning recollections keep missing data explicit and all formulas render', () => {
+  assert.deepEqual(
+    mlPapers.map(({ key }) => content[key].map((g) => g.questions.length)),
+    [[8, 3], [7, 3, 6], [1]],
+  )
+  const july = content['papers-ml-jul']
+  const january = content['papers-ml-jan']
+  const extra = content['papers-ml-bayes'][0].questions[0]
+  assert.deepEqual(
+    july.map((g) => g.points),
+    [46, 30],
+  )
+  assert.match(january[2].name, /改编/)
+  for (const q of [extra, january[1].questions[0]]) assert.ok(q.example && q.missing)
+  for (const { key } of mlPapers)
+    for (const { questions } of content[key]) {
+      assert.equal(new Set(questions.map((q) => q.title)).size, questions.length)
+      for (const q of questions) {
+        assert.ok(q.prompt && q.answer.length && !q.page)
+        for (const s of [q.prompt, q.missing, ...q.answer]) {
+          if (typeof s !== 'string') continue
+          const spans = mathSpans(s)
+          const tokens = parseMarkup(s, false) || []
+          assert.equal(tokens.filter((t) => t.type.startsWith('math_')).length, spans.length)
+          assert.ok(!tokens.some((t) => t.type === 'text' && t.content.includes('$')), s)
+          for (const { source } of spans)
+            katex.renderToString(source, { strict: 'ignore', throwOnError: true })
+        }
+      }
+    }
+})
+
+test('recompute SVM support points and row-predicted macro and micro scores from the paper tables', () => {
+  const [svm, metrics] = content['papers-ml-jul'][1].questions
+  const [, x, y] = svm.table.map((row) => row.slice(1).map((v) => Number(v.replace('−', '-'))))
+  const numerators = [0, 15, 0, 44, 29] // alpha times six
+  const sum = (values) => values.reduce((a, b) => a + b, 0)
+  assert.equal(sum(numerators.map((v, i) => v * y[i])), 0)
+  const scores = x.map((t) => sum(numerators.map((v, i) => v * y[i] * (1 + t * x[i]) ** 2)) / 6 + 9)
+  for (const [i, s] of scores.entries()) {
+    assert.ok(Math.abs(s - (2 * x[i] ** 2 - 16 * x[i] + 27) / 3) < 1e-10)
+    assert.ok(y[i] * s >= 1)
+    assert.equal(y[i] * s === 1, numerators[i] > 0)
+  }
+  assert.match(svm.answer.join(''), /坐标 2、5、6/)
+  const matrix = metrics.table.slice(1).map((row) => row.slice(1).map(Number))
+  const perClass = matrix.map((row, i) => {
+    const predicted = sum(row),
+      actual = sum(matrix.map((r) => r[i]))
+    return [row[i] / predicted, row[i] / actual, (2 * row[i]) / (actual + predicted)]
+  })
+  for (const j of [0, 1, 2]) {
+    const macro = sum(perClass.map((row) => row[j])) / perClass.length
+    assert.ok(metrics.answer.join('').includes((100 * macro).toFixed(2)))
+  }
+  const micro = sum(matrix.map((row, i) => row[i])) / sum(matrix.flat())
+  assert.ok(metrics.answer.join('').includes(String(100 * micro) + '\\%'))
+})
 
 test('recalled papers preserve source groupings, answered prompts and references to the four-page brief', () => {
   assert.deepEqual(

@@ -1,4 +1,4 @@
-import { isSummary, papers } from '../src/exam/paperIndex'
+import { isSummary, isMlPaper, papers } from '../src/exam/paperIndex'
 import { createContext, useContext } from 'react'
 import data from 'virtual:teaching-texts'
 import { placeKey, routeHash, type Guide, type Term, type Place, type SummaryLevel } from '../src/model'
@@ -38,6 +38,7 @@ export function resolveReading(paths: Map<string, Item>, path: string, fallback:
   const summary = base.slice(cut + 1)
   const item = paths.get(isSummary(summary) ? base.slice(0, cut) : base)
   if (!item) return { item: fallback }
+  if (isMlPaper(summary)) return { item }
   if (isSummary(summary)) return { item, summary }
   return { item, extra: item.guide.extras.find((e) => e.anchor === anchor) }
 }

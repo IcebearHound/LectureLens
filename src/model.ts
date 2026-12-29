@@ -1,4 +1,4 @@
-import { isPaper, isSummary, type PaperKey } from './exam/paperIndex.ts'
+import { isPaper, isMlPaper, mlEdition, isSummary, type PaperKey } from './exam/paperIndex.ts'
 import { compilerEdition } from './lens/compiler.ts'
 import { createContext, useContext } from 'react'
 import { reader } from './lens/portable.ts'
@@ -478,7 +478,10 @@ export function resolvePlace(book: Book, place?: Place) {
     deck.kind === 'lecture' &&
     place?.deck === deck.id &&
     isSummary(place.summary) &&
-    (!isPaper(place.summary) || (compilerEdition(book) && deck.id === 'compiler-' + deck.code))
+    (!isPaper(place.summary) ||
+      (isMlPaper(place.summary)
+        ? mlEdition(book)
+        : compilerEdition(book) && deck.id === 'compiler-' + deck.code))
   )
     actual.summary = place.summary
   if (article && step > 1) actual.step = step

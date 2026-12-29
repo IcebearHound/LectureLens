@@ -1,4 +1,5 @@
 import { ReadingLookup, useTermClick } from './ReadingLookup'
+import { mlEdition, mlPapers } from './exam/paperIndex'
 import { ExamNotice } from './exam/ExamLink'
 import { LessonTag, ReviewHint, ReviewTag } from './exam/ReviewPriority'
 import { levels, pagePriority, reviewCode } from './exam/priorities'
@@ -1404,6 +1405,14 @@ export function StudyView() {
                     <Presentation size={15} />
                     PPT 模式
                   </button>
+                  {place.ppt && mlEdition(room.book) && (
+                    <button
+                      onClick={() => go({ deck: deck.id, mode: 'page', n: page.n, summary: mlPapers[0].key })}
+                    >
+                      <ClipboardList size={15} />
+                      往年原题
+                    </button>
+                  )}
                   {!place.ppt && (
                     <button
                       aria-pressed={place.mode === 'page'}

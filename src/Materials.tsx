@@ -1,6 +1,7 @@
 import { HomeworkAnswer } from './HomeworkAnswer'
 import { Inline, Prose } from './Prose'
 import { PageImage, SourceLink } from './lens/Media'
+import { mlEdition, mlOverview, mlPapers } from './exam/paperIndex'
 import { compilerEdition } from './lens/compiler'
 import { reader } from './lens/portable'
 import { useState, useMemo, useDeferredValue } from 'react'
@@ -581,6 +582,7 @@ export function PageMarkEditor() {
 
 export function Materials() {
   const { book, route, navigate, open, state, go } = useRoom()
+  const machineLearning = mlEdition(book)
   const [token, source] = route.term?.split('/') || []
   const selected = kinds.find((k) => k === token) || 'lecture'
   const current = book.decks.find((d) => d.id === source)
@@ -624,10 +626,17 @@ export function Materials() {
           title={selected === 'homework' ? '作业清单' : '课程资料'}
           label={selected === 'homework' ? undefined : book.decks.length + ' 份文件'}
         >
-          {compilerEdition(book) && (
+          {(machineLearning || compilerEdition(book)) && (
             <button
               className="outline-btn"
-              onClick={() => go({ deck: 'compiler-exam', mode: 'guide', n: 1, summary: 'papers' })}
+              onClick={() =>
+                go({
+                  deck: machineLearning ? mlOverview : 'compiler-exam',
+                  mode: 'guide',
+                  n: 1,
+                  summary: machineLearning ? mlPapers[0].key : 'papers',
+                })
+              }
             >
               <Files size={16} />
               往年原题

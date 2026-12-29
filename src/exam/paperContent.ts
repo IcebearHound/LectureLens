@@ -1,13 +1,18 @@
+import { machineLearning } from './machineLearning.ts'
 import type { PaperKey } from './paperIndex'
 
-type Block = string | { code: string } | { table: string[][] }
+type Block = string | { figure: 'huber' } | { code: string } | { table: string[][] }
 export type Question = {
   title: string
   prompt: string
   code?: string
   graph?: boolean
+  table?: string[][]
+  lecture?: [number, number] // Related lecture and page in the machine learning course.
+  references?: [string, string][]
   example?: string
   missing?: string
+  contextLabel?: string
   borrowed?: string
   page?: 1 | 2 | 3 | 4
   answer: Block[]
@@ -604,6 +609,7 @@ RBIT ENDP`,
 }
 
 export const content: Record<PaperKey, Group[]> = {
+  ...machineLearning,
   papers: detailed,
   'papers-june': june,
   'papers-8086': [

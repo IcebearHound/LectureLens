@@ -3,7 +3,8 @@ import { ChevronDown, ExternalLink, FileText, Search, Target } from 'lucide-reac
 import { ExamAttachment, originalPdf } from '../../site/OriginalLinks'
 import { norm, pptPlace, type Place } from '../model'
 import { useExam } from './ExamLink'
-import { papers, type PaperKey } from './paperIndex'
+import { Inline } from '../Prose'
+import { isMlPaper, mlEdition, paperSet, type PaperKey } from './paperIndex'
 import { content, type Question } from './paperContent'
 import './pastPapers.css'
 
@@ -96,6 +97,90 @@ function PaperPage({ n }: { n: number }) {
   )
 }
 
+function PaperTable({ table }: { table: string[][] }) {
+  return (
+    <div className="past-table">
+      <table>
+        <thead>
+          <tr>
+            {table[0].map((v, j) => (
+              <th key={j} scope="col">
+                {v}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.slice(1).map((row, k) => (
+            <tr key={k}>
+              {row.map((v, j) => (
+                <td key={j}>{v}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+function HuberGraph() {
+  // x = 180 + 50r, y = 150 - 50L. The quadratic joins both lines with matching slopes.
+  return (
+    <figure className="past-graph">
+      <svg
+        viewBox="0 0 360 192"
+        role="img"
+        aria-label="阈值为 1 的 Huber 损失。在负 1 到 1 之间为抛物线，经过原点，两侧为斜率绝对值为 1 的切线。"
+      >
+        <g fill="none" stroke="currentColor" strokeWidth="1.3">
+          <path d="M12 150H348l-6 -4m6 4 -6 4 M180 164V8l-4 6m4 -6 4 6" />
+          <path strokeDasharray="4 4" opacity=".55" d="M130 150V125H230V150" />
+          <path strokeWidth="3.5" d="M30 25L130 125Q180 175 230 125L330 25" />
+        </g>
+        <g fill="var(--orange)">
+          <circle cx="130" cy="125" r="4" />
+          <circle cx="230" cy="125" r="4" />
+        </g>
+        <g fontSize="14" fill="var(--text)" textAnchor="middle">
+          <text x="130" y="172">
+            −1
+          </text>
+          <text x="180" y="180">
+            0
+          </text>
+          <text x="230" y="172">
+            1
+          </text>
+          <text x="160" y="119">
+            ½
+          </text>
+          <text x="343" y="171">
+            r
+          </text>
+          <text x="205" y="21">
+            L₁(r)
+          </text>
+        </g>
+      </svg>
+      <figcaption>δ = 1 时，两个接点为 (−1, ½) 和 (1, ½)</figcaption>
+    </figure>
+  )
+}
+
+function LecturePage({ lecture: [number, page] }: { lecture: [number, number] }) {
+  const { room } = useExam()
+  const deck = room?.book.decks.find(
+    (d) => d.title.startsWith('Lecture' + number + '-') && !d.title.endsWith('-Notes'),
+  )
+  if (!room || !deck?.pages[page - 1]) return null
+  return (
+    <button onClick={() => room.go(pptPlace(deck.id, page))}>
+      相关课件 · 第 {number} 讲 P{page}
+    </button>
+  )
+}
+
 function Problem({
   q,
   number,
@@ -114,7 +199,10 @@ function Problem({
         <span>{String(number).padStart(2, '0')}</span>
         {q.title}
       </h3>
-      <p>{q.prompt}</p>
+      <p>
+        <Inline text={q.prompt} />
+      </p>
+      {q.table && <PaperTable table={q.table} />}
       {q.borrowed && (
         <p className="past-context">
           <b>对照练习</b>
@@ -135,8 +223,8 @@ function Problem({
       )}
       {q.missing && (
         <p className="past-context">
-          <b>条件缺失</b>
-          {q.missing}
+          <b>{q.contextLabel || '条件缺失'}</b>
+          <Inline text={q.missing} />
         </p>
       )}
       <div className="past-actions">
@@ -145,40 +233,32 @@ function Problem({
           <ChevronDown size={16} />
         </button>
         {q.page && <PaperPage n={q.page} />}
+        {q.lecture && <LecturePage lecture={q.lecture} />}
       </div>
       <div id={id} hidden={!open} className="past-answer">
-        {q.answer.map((block, i) =>
-          typeof block === 'string' ? (
-            <p key={i}>{block}</p>
-          ) : 'code' in block ? (
-            <pre key={i}>
-              <code>{block.code}</code>
-            </pre>
-          ) : (
-            <div className="past-table" key={i}>
-              <table>
-                <thead>
-                  <tr>
-                    {block.table[0].map((v, j) => (
-                      <th key={j} scope="col">
-                        {v}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {block.table.slice(1).map((row, k) => (
-                    <tr key={k}>
-                      {row.map((v, j) => (
-                        <td key={j}>{v}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ),
-        )}
+        {open &&
+          q.answer.map((block, i) =>
+            typeof block === 'string' ? (
+              <p key={i}>
+                <Inline text={block} />
+              </p>
+            ) : 'code' in block ? (
+              <pre key={i}>
+                <code>{block.code}</code>
+              </pre>
+            ) : 'figure' in block ? (
+              <HuberGraph key={i} />
+            ) : (
+              <PaperTable table={block.table} key={i} />
+            ),
+          )}
+        {open &&
+          q.references?.map(([label, url]) => (
+            <a href={url} key={url} target="_blank" rel="noopener noreferrer">
+              {label}
+              <ExternalLink size={13} />
+            </a>
+          ))}
       </div>
     </li>
   )
@@ -193,11 +273,13 @@ export default function PastPapers({
   place: Place
   go: (p: Place) => void
 }) {
-  const { compiler } = useExam()
+  const { compiler, room } = useExam()
   const [query, search] = useState('')
   const [section, choose] = useState('')
   const [opened, show] = useState<Set<Question>>(new Set())
-  if (!compiler) return null
+  const ml = isMlPaper(selected)
+  if (ml ? !room || !mlEdition(room.book) : !compiler) return null
+  const papers = paperSet(selected)
   const paper = papers.find((p) => p.key === selected)!
   const groups = content[selected]
   const match = norm(query)
@@ -208,7 +290,11 @@ export default function PastPapers({
       items: group.questions
         .map((q, i) => ({ q, number: i + 1 }))
         .filter(({ q }) =>
-          norm([q.title, q.prompt, q.code, q.example, q.borrowed].join(' ')).includes(match),
+          norm(
+            [q.title, q.prompt, q.code, q.example, q.borrowed, q.missing, q.table?.flat().join(' ')].join(
+              ' ',
+            ),
+          ).includes(match),
         ),
     }))
     .filter((g) => g.items.length)
@@ -225,14 +311,16 @@ export default function PastPapers({
   return (
     <article className="exam-sheet past-papers">
       <header>
-        <h1>往年原题</h1>
-        <div className="past-tools">
-          <a href={originalPdf('exam')} target="_blank" rel="noopener noreferrer">
-            <FileText size={15} />
-            题型说明 · 4 页
-          </a>
-          <ExamAttachment />
-        </div>
+        <h1>{ml ? '机器学习 · 往年原题' : '往年原题'}</h1>
+        {!ml && (
+          <div className="past-tools">
+            <a href={originalPdf('exam')} target="_blank" rel="noopener noreferrer">
+              <FileText size={15} />
+              题型说明 · 4 页
+            </a>
+            <ExamAttachment />
+          </div>
+        )}
       </header>
       <nav className="past-tabs" aria-label="选择回忆版">
         {papers.map((p) => (
@@ -249,7 +337,10 @@ export default function PastPapers({
         ))}
       </nav>
       <div className="past-meta">
-        <h2>{paper.title}（回忆版）</h2>
+        <h2>
+          {paper.title}
+          {selected === 'papers-ml-bayes' ? '（补充练习）' : '（回忆版）'}
+        </h2>
         <a href={'https://sharesdu.com/#/article/' + paper.article} target="_blank" rel="noopener noreferrer">
           ShareSDU · {paper.author}
           <ExternalLink size={13} />
@@ -311,35 +402,44 @@ export default function PastPapers({
           </button>
         </div>
       )}
-      <footer className="past-tools">
-        <button
-          className="link-btn"
-          onClick={() => go({ deck: 'compiler-exam', mode: 'guide', n: 1, summary: 'exam' })}
-        >
-          <Target size={16} />
-          编译原理综合复习
-        </button>
-        {selected === 'papers-8086' && (
-          <>
-            <a
-              href="https://bitsavers.trailing-edge.com/components/intel/8086/9800722-03_The_8086_Family_Users_Manual_Oct79.pdf"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Intel 8086 手册
-              <ExternalLink size={13} />
-            </a>
-            <a
-              href="https://fd.lod.bz/rbil/interrup/dos_kernel/210a.html"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              DOS 0AH 说明
-              <ExternalLink size={13} />
-            </a>
-          </>
-        )}
-      </footer>
+      {ml ? (
+        <footer className="past-tools">
+          <button className="link-btn" onClick={() => go({ ...place, summary: undefined })}>
+            <FileText size={16} />
+            回到机器学习课件
+          </button>
+        </footer>
+      ) : (
+        <footer className="past-tools">
+          <button
+            className="link-btn"
+            onClick={() => go({ deck: 'compiler-exam', mode: 'guide', n: 1, summary: 'exam' })}
+          >
+            <Target size={16} />
+            编译原理综合复习
+          </button>
+          {selected === 'papers-8086' && (
+            <>
+              <a
+                href="https://bitsavers.trailing-edge.com/components/intel/8086/9800722-03_The_8086_Family_Users_Manual_Oct79.pdf"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Intel 8086 手册
+                <ExternalLink size={13} />
+              </a>
+              <a
+                href="https://fd.lod.bz/rbil/interrup/dos_kernel/210a.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                DOS 0AH 说明
+                <ExternalLink size={13} />
+              </a>
+            </>
+          )}
+        </footer>
+      )}
     </article>
   )
 }

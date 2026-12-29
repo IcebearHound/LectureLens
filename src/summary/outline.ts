@@ -1,4 +1,4 @@
-import { isPaper, papers } from '../exam/paperIndex.ts'
+import { isPaper, paperSet } from '../exam/paperIndex.ts'
 import {
   lessonPlace,
   readingText,
@@ -358,6 +358,7 @@ export function turnRecap(source: ChapterSource, place: Place, terms: Map<string
   const { sections, index } = outline(source, place, terms)
   const back = { ...place, summary: undefined }
   if (isPaper(place.summary)) {
+    const papers = paperSet(place.summary)
     const next = papers[papers.findIndex((paper) => paper.key === place.summary) + by]
     return next ? { ...place, summary: next.key } : back
   }

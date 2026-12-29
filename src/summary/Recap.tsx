@@ -1,6 +1,6 @@
 import { useTermClick } from '../ReadingLookup'
 import { lazy, Suspense, useMemo } from 'react'
-import { isPaper } from '../exam/paperIndex'
+import { isPaper, mlEdition, mlPapers } from '../exam/paperIndex'
 import {
   ArrowLeft,
   ArrowRight,
@@ -37,7 +37,8 @@ const PastPapers = lazy(() => import('../exam/PastPapers'))
 
 type Go = (p: Place) => void
 export function RecapBar({ place, go }: { place: Place; go: Go }) {
-  const { available, compiler } = useExam()
+  const { available, compiler, room } = useExam()
+  const firstPaper = compiler ? 'papers' : room && mlEdition(room.book) ? mlPapers[0].key : undefined
   return (
     <nav className="recap-bar" aria-label="学习脉络">
       <button aria-pressed={place.summary === 'chapter'} onClick={() => go({ ...place, summary: 'chapter' })}>
@@ -58,11 +59,11 @@ export function RecapBar({ place, go }: { place: Place; go: Go }) {
           考点精讲
         </button>
       )}
-      {compiler && (
+      {firstPaper && (
         <button
           className="exam-trigger"
           aria-pressed={isPaper(place.summary)}
-          onClick={() => go({ ...place, note: undefined, summary: 'papers' })}
+          onClick={() => go({ ...place, note: undefined, summary: firstPaper })}
         >
           <Files size={15} />
           往年原题
