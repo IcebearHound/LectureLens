@@ -10,6 +10,8 @@
 
 ## 在浏览器里试一遍
 
+- 从「考点精讲」旁的[往年原题](https://icebearhound.github.io/LectureLens/#/exam/1/papers)打开两份编译原理期末回忆和一份[汇编语言拓展](https://icebearhound.github.io/LectureLens/#/exam/1/papers-8086)。先做题，再逐题展开参考答案。条件不全的题会标明补充例题或解法。点「题型.pptx」下载 4 页题型说明，也可从编译题跳到对应原页。
+
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。
 - 考前可以从[第一章三道课后题](https://icebearhound.github.io/LectureLens/#/01/1/exam)开始：[遮住流程图默画](https://icebearhound.github.io/LectureLens/#/01/8/exam)，[逐步核对中缀转后缀](https://icebearhound.github.io/LectureLens/#/01/6/exam)，或[跟踪汇编指令](https://icebearhound.github.io/LectureLens/#/01/4/exam)。[综合复习](https://icebearhound.github.io/LectureLens/#/exam/1/exam)按题型说明整理了 17 项训练，每项都能回查原页。
 - 从[第一讲](https://icebearhound.github.io/LectureLens/#/01/1)单击「源程序」，在浮窗里读释义和例子，点其中的术语继续查词。用 `Ctrl+K` 搜中文名、别名、英文或讲解内容。

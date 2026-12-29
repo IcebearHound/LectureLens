@@ -1,3 +1,4 @@
+import { isPaper } from '../src/exam/paperIndex'
 import { Inline, Prose, Markdown } from '../src/Prose'
 import { useState } from 'react'
 import {
@@ -396,13 +397,15 @@ export function Finder({
               <span>
                 <small>
                   {chapterLabel(t.item.chapter)} ·{' '}
-                  {t.summary === 'exam'
-                    ? '考点精讲'
-                    : t.extra?.sourcePage
-                      ? '原题补讲 · 第 ' + t.extra.sourcePage + ' 页'
-                      : t.extra
-                        ? '补讲'
-                        : t.item.chapter.title}
+                  {isPaper(t.summary)
+                    ? '往年原题'
+                    : t.summary === 'exam'
+                      ? '考点精讲'
+                      : t.extra?.sourcePage
+                        ? '原题补讲 · 第 ' + t.extra.sourcePage + ' 页'
+                        : t.extra
+                          ? '补讲'
+                          : t.item.chapter.title}
                 </small>
                 <b>
                   <Inline text={t.title} />

@@ -1,6 +1,7 @@
 import {
   ExternalLink,
   FileText,
+  Files,
   FlaskConical,
   ListChecks,
   History,
@@ -20,12 +21,16 @@ const files = [
   { title: '教材目录', file: '教材目录.pdf' },
 ]
 
-export function CourseMaterials({ close }: { close: () => void }) {
+export function CourseMaterials({ close, showPapers }: { close: () => void; showPapers: () => void }) {
   const room = useContext(RoomContext)
   return (
     <Modal title="课程资料" subtitle="山东大学计算机科学与技术学院" className="web-materials" close={close}>
       <div className="modal-content">
         <div className="web-material-actions">
+          <button onClick={showPapers}>
+            <Files size={16} />
+            往年原题
+          </button>
           <button onClick={() => visit(room, { stage: 'materials', term: 'lab' })}>
             <FlaskConical size={16} />
             实验

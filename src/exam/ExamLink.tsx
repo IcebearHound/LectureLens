@@ -1,3 +1,4 @@
+import { isPaper } from './paperIndex'
 import { useContext } from 'react'
 import { ArrowRight, PencilLine, Pin, ChevronDown } from 'lucide-react'
 import { compilerEdition } from '../lens/compiler'
@@ -40,7 +41,7 @@ export function ExamLink({ go, page }: { go: (p: Place) => void; page?: number }
 
 export function ExamNotice({ place }: { place: Place }) {
   const { compiler, room, code } = useExam()
-  if (!compiler || (code !== 'exam' && place.summary !== 'exam')) return null
+  if (!compiler || isPaper(place.summary) || (code !== 'exam' && place.summary !== 'exam')) return null
   return (
     <details className="exam-notice" open>
       <summary>

@@ -1,3 +1,5 @@
+import { isPaper, isSummary, type PaperKey } from './exam/paperIndex.ts'
+import { compilerEdition } from './lens/compiler.ts'
 import { createContext, useContext } from 'react'
 import { reader } from './lens/portable.ts'
 import { hosted, serviceFetch } from './service.ts'
@@ -155,7 +157,7 @@ export type Deck = DeckMeta & {
 }
 export type Book = { id: string; decks: Deck[]; terms: Term[]; archived: DeckMeta[]; ignored: string[] }
 export type Mode = 'guide' | 'page' | 'lesson' | 'parallel'
-export type SummaryLevel = 'chapter' | 'section' | 'exam'
+export type SummaryLevel = 'chapter' | 'section' | 'exam' | PaperKey
 export type Place = {
   deck: string
   mode: Mode
@@ -475,7 +477,8 @@ export function resolvePlace(book: Book, place?: Place) {
   if (
     deck.kind === 'lecture' &&
     place?.deck === deck.id &&
-    (place.summary === 'chapter' || place.summary === 'section' || place.summary === 'exam')
+    isSummary(place.summary) &&
+    (!isPaper(place.summary) || (compilerEdition(book) && deck.id === 'compiler-' + deck.code))
   )
     actual.summary = place.summary
   if (article && step > 1) actual.step = step
@@ -513,7 +516,7 @@ export function readRoute(): Route {
   const base: Route = { cid: /^[\w-]+$/.test(cid) ? cid : '', stage }
   try {
     if (stage === 'study' && a && b && c) {
-      const [, summary, mode] = /^(?:(chapter|section|exam)-)?(guide|lesson|page|parallel)$/.exec(b) || []
+      const [, summary, mode] = /^(?:([\w-]+)-)?(guide|lesson|page|parallel)$/.exec(b) || []
       if (b === 'ppt') base.place = pptPlace(a, Number(c))
       else if (mode === 'lesson') {
         const [article, index] = c.split('~')
@@ -521,7 +524,7 @@ export function readRoute(): Route {
         if (Number.isSafeInteger(Number(index)) && Number(index) > 1) base.place.step = Number(index)
       } else
         base.place = { deck: a, mode: mode === 'page' || mode === 'parallel' ? mode : 'guide', n: Number(c) }
-      if (summary === 'section' || summary === 'chapter' || summary === 'exam') base.place.summary = summary
+      if (isSummary(summary)) base.place.summary = summary
       if (mode === 'guide' && t === 'note' && /^p?\d+$/.test(via || '')) base.place.note = via
       else base.term = t ? decodeURIComponent(t) : undefined
     } else if (stage === 'map' && a && b && /^[\w-]+$/.test(a) && /^\d+$/.test(b)) {

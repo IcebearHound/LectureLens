@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { solutions } from '../src/homeworkAnswers.ts'
-import { buildTable } from '../src/practice/grammar.ts'
+import { buildTable, ruleText } from '../src/practice/grammar.ts'
 import { readGoals } from '../src/exam/goals.ts'
 import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
@@ -33,6 +33,121 @@ import {
 } from '../src/studio/derive.ts'
 import { boardText, graph, stepBoard } from '../src/studio/visuals.ts'
 import { joinStep, matchingLine, sentence, sourceParagraphs, sourceSentence } from '../src/summary/story.ts'
+
+import { papers } from '../src/exam/paperIndex.ts'
+import { content } from '../src/exam/paperContent.ts'
+import { readRoute, resolvePlace, routeHash } from '../src/model.ts'
+import { determinize, solveRegex, traceDfa } from '../src/practice/regex.ts'
+
+test('recalled papers preserve source groupings, answered prompts and references to the four-page brief', () => {
+  assert.deepEqual(
+    papers.map(({ article }) => article),
+    [124, 83, 119],
+  )
+  assert.deepEqual(
+    papers.map(({ key }) => content[key].map((group) => group.questions.length)),
+    [
+      [7, 5],
+      [6, 5],
+      [10, 10, 4, 3, 1],
+    ],
+  )
+  assert.deepEqual(
+    content['papers-june'].map((group) => group.points),
+    [35, 65],
+  )
+  for (const { key } of papers) {
+    for (const { questions } of content[key]) {
+      assert.equal(new Set(questions.map((q) => q.title)).size, questions.length)
+      for (const q of questions) {
+        assert.ok(q.prompt && q.answer.length && q.answer.every(Boolean), q.title)
+        if (key === 'papers-8086') assert.equal(q.page, undefined)
+        else assert.ok(q.page >= 1 && q.page <= 4)
+        for (const { table } of q.answer)
+          if (table) assert.ok(table.every((row) => row.length === table[0].length))
+      }
+    }
+  }
+})
+
+test('past paper URLs round-trip in the compiler package but never activate in unrelated courses', () => {
+  const decks = Object.entries({
+    '01': 10,
+    '02': 9,
+    '03': 11,
+    '04': 18,
+    '07': 17,
+    '08': 15,
+    11: 8,
+    exam: 4,
+  }).map(([code, n]) => ({
+    code,
+    id: 'compiler-' + code,
+    kind: 'lecture',
+    pages: [{ n: 1, terms: [] }],
+    guides: Array(n).fill({ anchor: 1, terms: [] }),
+  }))
+  const original = globalThis.location
+  try {
+    for (const { key } of papers) {
+      const place = { deck: 'compiler-exam', mode: 'guide', n: 1, summary: key }
+      globalThis.location = { hash: routeHash({ cid: 'compiler', stage: 'study', place }) }
+      assert.deepEqual(readRoute().place, place)
+      assert.deepEqual(resolvePlace({ id: 'compiler', decks }, place).place, place)
+      assert.equal(resolvePlace({ id: 'other', decks }, place).place.summary, undefined)
+    }
+  } finally {
+    if (original === undefined) delete globalThis.location
+    else globalThis.location = original
+  }
+})
+
+test('recalled state diagram and worked parser tables agree with the practice engines', () => {
+  const entry = content.papers[0].questions.find((q) => q.graph)
+  const expression = entry.answer[0].match(/[()ab|*]+/u)[0]
+  const { dfa } = determinize({
+    start: 0,
+    end: 3,
+    count: 4,
+    letters: ['a', 'b'],
+    edges: [
+      [0, 'a', 1],
+      [0, 'b', 2],
+      [1, 'b', 3],
+      [2, 'a', 3],
+      [3, 'ε', 0],
+      [3, 'a', 3],
+    ].map(([from, label, to]) => ({ from, label, to })),
+  })
+  const solution = solveRegex(expression).minimal
+  // Compare every reachable pair, including the empty input and repeated epsilon returns.
+  const pairs = new Set([dfa.start + ',' + solution.start])
+  for (const pair of pairs) {
+    const [x, y] = pair.split(',').map(Number)
+    assert.equal(dfa.final.has(x), solution.final.has(y))
+    for (const c of ['a', 'b']) pairs.add(dfa.rows[x].get(c) + ',' + solution.rows[y].get(c))
+  }
+  assert.equal(traceDfa(solution, 'abb').accept, false)
+  assert.equal(traceDfa(solution, 'abba').accept, true)
+  for (const [i, grammar, mode] of [
+    [1, 'S → aA\nA → b | ε', 'LL(1)'],
+    [2, 'S → Aa\nA → b', 'LR(1)'],
+  ]) {
+    const { table } = content.papers[1].questions[i].answer.find((block) => block.table)
+    const built = buildTable(grammar, mode)
+    assert.deepEqual(table[0].slice(1), built.columns)
+    assert.equal(table.length - 1, built.rows.size)
+    for (const [state, ...row] of table.slice(1)) {
+      assert.deepEqual(
+        row,
+        built.columns.map((col) => {
+          const [action] = built.rows.get(state).get(col) || ['—']
+          return action.startsWith('p') ? ruleText(built.grammar.rules[Number(action.slice(1))]) : action
+        }),
+      )
+    }
+  }
+})
 
 test('every published exam objective has a worked problem, criterion and valid evidence pages', () => {
   const source = readFileSync(new URL('../materials/compiler-goals.tsv', import.meta.url), 'utf8')

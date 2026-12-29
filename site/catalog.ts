@@ -1,3 +1,4 @@
+import { isSummary, papers } from '../src/exam/paperIndex'
 import { createContext, useContext } from 'react'
 import data from 'virtual:teaching-texts'
 import { placeKey, routeHash, type Guide, type Term, type Place, type SummaryLevel } from '../src/model'
@@ -33,10 +34,11 @@ export const address = ({ item, extra, summary }: Reading) =>
     : routeHash({ cid: 'compiler', stage: 'study', place: { ...item.place, summary, note: extra?.anchor } })
 export function resolveReading(paths: Map<string, Item>, path: string, fallback: Item): Reading {
   const [base, anchor] = path.split('/note/')
-  const [key, summary] = base.split(/\/(?=chapter$|section$|exam$)/)
-  const item = paths.get(key)
+  const cut = base.lastIndexOf('/')
+  const summary = base.slice(cut + 1)
+  const item = paths.get(isSummary(summary) ? base.slice(0, cut) : base)
   if (!item) return { item: fallback }
-  if (summary === 'chapter' || summary === 'section' || summary === 'exam') return { item, summary }
+  if (isSummary(summary)) return { item, summary }
   return { item, extra: item.guide.extras.find((e) => e.anchor === anchor) }
 }
 type Passage = Reading & { title: string; text: string; search: string }
@@ -82,6 +84,27 @@ export function catalog(course: Course, packaged = false) {
         search: [main, ...notes].join('\n'),
       }
       passages.push({ item: row, title: guide.title, text: guide.summary, search: main })
+      if (code === 'exam' && i === 0) {
+        for (const paper of papers) {
+          const title = paper.date + ' · ' + paper.label
+          passages.push({
+            item: row,
+            summary: paper.key,
+            title,
+            text: paper.note,
+            search: [
+              '往年原题 期末回忆 真题 参考答案',
+              title,
+              paper.title,
+              paper.keywords,
+              paper.note,
+              paper.author,
+            ]
+              .map(norm)
+              .join('\n'),
+          })
+        }
+      }
       // Index a worked problem once, at a route that opens its solution first.
       const topic = code === '01' ? chapterOne[i] : undefined
       const matches = topic ? goals.filter((g) => g.guide === i + 1) : []

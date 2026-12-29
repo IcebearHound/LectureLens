@@ -60,6 +60,7 @@ import { useCloud } from '../src/sync/Cloud'
 import { compilerRecords, guidePosition } from '../src/sync/records'
 import { visit } from './visit'
 import { Checkpoint, LessonSurface } from '../src/Teaching'
+import { isPaper } from '../src/exam/paperIndex'
 import { ExamNotice } from '../src/exam/ExamLink'
 import { Handoff, Recap, RecapBar } from '../src/summary/Recap'
 import { linkGuide, turnRecap } from '../src/summary/outline'
@@ -442,9 +443,11 @@ function Reader({ connect, cloudButton }: ReaderProps) {
         ? chapter.title + ' · 本章总结'
         : reading.summary === 'section'
           ? guide.section + ' · 本节总结'
-          : reading.summary === 'exam'
-            ? guide.title + ' · 考点精讲'
-            : extra?.title || guide.title) +
+          : isPaper(reading.summary)
+            ? '往年原题'
+            : reading.summary === 'exam'
+              ? guide.title + ' · 考点精讲'
+              : extra?.title || guide.title) +
       ' · ' +
       course.name +
       ' | LectureLens'
@@ -817,6 +820,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
         )}
         {sheet === 'materials' && (
           <CourseMaterials
+            showPapers={() => go({ ...visiblePlace, summary: 'papers' })}
             close={() => {
               close()
               requestAnimationFrame(() => materialsTrigger.current?.focus({ preventScroll: true }))

@@ -1,3 +1,4 @@
+import { isPaper, papers } from '../exam/paperIndex.ts'
 import {
   lessonPlace,
   readingText,
@@ -356,6 +357,10 @@ export function overview(sections: Section[], title: string): Link[] {
 export function turnRecap(source: ChapterSource, place: Place, terms: Map<string, Term>, by: number): Place {
   const { sections, index } = outline(source, place, terms)
   const back = { ...place, summary: undefined }
+  if (isPaper(place.summary)) {
+    const next = papers[papers.findIndex((paper) => paper.key === place.summary) + by]
+    return next ? { ...place, summary: next.key } : back
+  }
   if (place.summary === 'exam') {
     const n = place.n + by
     return place.mode === 'guide' && n > 0 && n <= source.guides.length ? { ...place, n } : back

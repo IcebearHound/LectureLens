@@ -12,6 +12,27 @@ import originals from './compiler-originals.json'
 const sourceBase =
   (hosted ? import.meta.env.BASE_URL : 'https://icebearhound.github.io/LectureLens/') + 'compiler-originals/'
 
+export function ExamAttachment() {
+  const room = useContext(RoomContext)
+  const deck = room?.book.decks.find((d) => d.id === 'compiler-exam')
+  const file = originals.exam.file
+  const label = (
+    <>
+      <Download size={15} />
+      {file}
+    </>
+  )
+  return deck ? (
+    <SourceLink deck={deck} className="link-btn">
+      {label}
+    </SourceLink>
+  ) : (
+    <DownloadLink className="link-btn" href={sourceBase + encodeURIComponent(file)} download={file}>
+      {label}
+    </DownloadLink>
+  )
+}
+
 export function originalPdf(code: string) {
   const original = originals[code as keyof typeof originals]
   return sourceBase + encodeURIComponent(original.file.replace(/\.pptx$/, '.pdf'))

@@ -1,4 +1,8 @@
 /* Materials uses the same reading rhythm and controls as the glossary. */
+.materials .view-top > .row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
 .material-tabs {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

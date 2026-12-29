@@ -1,5 +1,6 @@
 import { useTermClick } from '../ReadingLookup'
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
+import { isPaper } from '../exam/paperIndex'
 import {
   ArrowLeft,
   ArrowRight,
@@ -7,6 +8,7 @@ import {
   BookOpen,
   CheckCheck,
   ChevronRight,
+  Files,
   Layers3,
   ListTree,
   Target,
@@ -31,9 +33,11 @@ import { conclusion } from '../studio/derive'
 import type { Article } from '../studio/types'
 import './recap.css'
 
+const PastPapers = lazy(() => import('../exam/PastPapers'))
+
 type Go = (p: Place) => void
 export function RecapBar({ place, go }: { place: Place; go: Go }) {
-  const { available } = useExam()
+  const { available, compiler } = useExam()
   return (
     <nav className="recap-bar" aria-label="学习脉络">
       <button aria-pressed={place.summary === 'chapter'} onClick={() => go({ ...place, summary: 'chapter' })}>
@@ -52,6 +56,16 @@ export function RecapBar({ place, go }: { place: Place; go: Go }) {
         >
           <Target size={15} />
           考点精讲
+        </button>
+      )}
+      {compiler && (
+        <button
+          className="exam-trigger"
+          aria-pressed={isPaper(place.summary)}
+          onClick={() => go({ ...place, note: undefined, summary: 'papers' })}
+        >
+          <Files size={15} />
+          往年原题
         </button>
       )}
       {place.summary && (
@@ -175,6 +189,18 @@ export function Recap({ source, place, go }: { source: Source; place: Place; go:
   const chapter = place.summary === 'chapter'
   const plan = useMemo(() => outline(source, place, terms), [source, place, terms])
   const { sections, focus, index } = plan
+  if (isPaper(place.summary))
+    return (
+      <Suspense
+        fallback={
+          <p className="exam-sheet" role="status">
+            正在打开往年原题…
+          </p>
+        }
+      >
+        <PastPapers key={place.summary} selected={place.summary} place={place} go={go} />
+      </Suspense>
+    )
   if (place.summary === 'exam')
     return <ExamReview key={place.deck + place.mode + place.n} place={place} go={go} />
   if (!focus) return null

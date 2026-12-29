@@ -63,6 +63,7 @@ import { live, lessonTerm, type Topic } from './studio/types'
 import { Blank, Brand, Spinner } from './common'
 import type { CourseExercise } from './practice/courseExamples'
 import { Jump, StudyView, SourceShelf } from './Study'
+import { isPaper } from './exam/paperIndex'
 import { turnRecap } from './summary/outline'
 import { Materials } from './Materials'
 import { corrected, withReadings } from './pageMarks'
@@ -477,9 +478,11 @@ export default function App() {
         ? '本章总结'
         : here.place.summary === 'section'
           ? '本节总结'
-          : here.place.summary === 'exam'
-            ? '考点精讲'
-            : tabs.find((t) => t.id === route.stage)?.title || '课件学习') +
+          : isPaper(here.place.summary)
+            ? '往年原题'
+            : here.place.summary === 'exam'
+              ? '考点精讲'
+              : tabs.find((t) => t.id === route.stage)?.title || '课件学习') +
       ' | LectureLens'
   }, [
     key,
