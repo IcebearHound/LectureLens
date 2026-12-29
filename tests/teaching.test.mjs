@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { translatedHits, translatedLines } from '../src/translatedPage.ts'
 import { solutions } from '../src/homeworkAnswers.ts'
 import { buildTable, ruleText } from '../src/practice/grammar.ts'
 import { readGoals } from '../src/exam/goals.ts'
@@ -142,6 +143,71 @@ test('recompute SVM support points and row-predicted macro and micro scores from
   }
   const micro = sum(matrix.map((row, i) => row[i])) / sum(matrix.flat())
   assert.ok(metrics.answer.join('').includes(String(100 * micro) + '\\%'))
+})
+
+test('machine learning has a bounded Chinese overlay for every published page', () => {
+  const dir = new URL('../src/ml/', import.meta.url)
+  const files = readdirSync(dir).filter((name) => name.endsWith('.json'))
+  const catalog = JSON.parse(readFileSync(new URL('../site/published-courses.json', import.meta.url)))
+  const { course } = catalog.courses.find((item) => item.slug === 'machine-learning')
+  assert.equal(course.id, mlCourseId)
+  assert.equal(course.revision, 4)
+  assert.equal(files.length, course.decks)
+  const overview = JSON.parse(readFileSync(new URL(mlOverview + '.json', dir)))
+  assert.ok(overview[1].some((line) => line[6] === '机器学习的分类'))
+  let count = 0
+  for (const name of files) {
+    for (const page of JSON.parse(readFileSync(new URL(name, dir)))) {
+      count++
+      assert.ok(page.some((line) => /\p{Script=Han}/u.test(line[6])))
+      for (const [x, y, w, h, left, span, text, ink, background] of page) {
+        assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= 10000 && y + h <= 10000)
+        assert.ok(left >= 0 && left + span <= 10000 && (!text.trim() || span > 0))
+        assert.match(ink, /^#[a-f0-9]{6}$/)
+        assert.match(background, /^(gradient|#[a-f0-9]{6})$/)
+        assert.notEqual(ink, background)
+        assert.doesNotMatch(text, /[\ufffd|]/)
+      }
+    }
+  }
+  assert.equal(count, course.pages)
+})
+
+test('selection replaces English glyphs while retaining math and relocating term links', () => {
+  const page = [[10, 10, 100, 20, 12, 60, '梯度', '#000000', '#ffffff']]
+  const source = [
+    [
+      'abθ',
+      [
+        [12, 10, 40, 30],
+        [40, 10, 88, 30],
+        [115, 10, 129, 30],
+      ],
+    ],
+  ]
+  const result = translatedLines(source, page)
+  assert.deepEqual(
+    result.map(([text]) => text),
+    ['梯度', 'θ'],
+  )
+  assert.deepEqual(result[0][1], [
+    [12, 10, 42, 30],
+    [42, 10, 72, 30],
+  ])
+  assert.deepEqual(
+    translatedHits(
+      [
+        ['Gradient', 12, 10, 75, 20, 1],
+        ['θ', 115, 10, 14, 20, 0],
+      ],
+      page,
+    ),
+    [
+      ['Gradient', 12, 10, 60, 20, 1],
+      ['θ', 115, 10, 14, 20, 0],
+    ],
+  )
+  assert.equal(source[0][0], 'abθ')
 })
 
 test('recalled papers preserve source groupings, answered prompts and references to the four-page brief', () => {

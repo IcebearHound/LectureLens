@@ -5,6 +5,7 @@ import { LessonTag, ReviewHint, ReviewTag } from './exam/ReviewPriority'
 import { levels, pagePriority, reviewCode } from './exam/priorities'
 import { useSlideCover } from './SlideCover'
 import { PptSurface } from './Ppt'
+import { InPlaceTranslation, PdfFit, type PdfView } from './PdfView'
 import { usePptCopy } from './PptCopy'
 import { usePageSelection, type SlideTools } from './PptSelection'
 import { inkKey } from './slideInk'
@@ -663,10 +664,12 @@ function TrailBar() {
 
 function Original({
   fitWidth = false,
+  pdf,
   layer,
   tools,
 }: {
   fitWidth?: boolean
+  pdf?: PdfView
   layer?: ReactNode
   tools?: SlideTools
 }) {
@@ -678,7 +681,9 @@ function Original({
   const [original, showOriginal] = useState(!!reader?.online)
   const preview = p && previewStep(p)
   const step = (!ppt && !original && preview) || 0
-  const [zoom, change] = useState(1)
+  const [localZoom, change] = useState(1)
+  const zoom = pdf?.zoom ?? localZoom
+  const wide = pdf?.wide ?? fitWidth
   const [bad, set] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const path = step ? frameSrc(course.id, deck.id, page.n, step, p!.frames!) : imgUrl(deck.id, page.n)
@@ -686,11 +691,12 @@ function Original({
   const selection = usePageSelection(path, tools?.tool ?? (select ? 'select' : 'pointer'), tools)
   const [ready, loaded] = useState('')
   const pointer = useRef<{ x: number; y: number; top: number; left: number; dragging: boolean } | null>(null)
-  const onZoom = (next: number) => {
+  const onZoom = (next: number, width = wide) => {
     const el = box.current!
     const x = (el.scrollLeft + el.clientWidth / 2) / el.scrollWidth
     const y = (el.scrollTop + el.clientHeight / 2) / el.scrollHeight
-    change(next)
+    if (pdf) pdf.change({ wide: width, zoom: next })
+    else change(next)
     requestAnimationFrame(() => {
       el.scrollLeft = el.scrollWidth * x - el.clientWidth / 2
       el.scrollTop = el.scrollHeight * y - el.clientHeight / 2
@@ -730,9 +736,9 @@ function Original({
       <div className="original" style={{ '--ratio': page.ratio, '--page-zoom': zoom } as React.CSSProperties}>
         <div
           ref={box}
-          className={'image-stage' + (fitWidth ? ' fit-width' : '') + (zoom > 1 ? ' can-drag' : '')}
+          className={'image-stage' + (wide ? ' fit-width' : '') + (zoom > 1 ? ' can-drag' : '')}
           onPointerDown={(e) => {
-            if (zoom === 1 || e.pointerType === 'touch') return
+            if ((!wide && zoom === 1) || e.pointerType === 'touch') return
             pointer.current = {
               x: e.clientX,
               y: e.clientY,
@@ -775,8 +781,16 @@ function Original({
               />
             )}
             {!bad && ready !== path && <Spinner>正在加载原页…</Spinner>}
+            {!bad && ready === path && pdf?.translation && <InPlaceTranslation lines={pdf.translation} />}
             {!bad && ready === path && (
-              <SlideHits did={deck.id} page={page} step={step} current={term?.name} choose={selectTerm} />
+              <SlideHits
+                did={deck.id}
+                page={page}
+                translation={pdf?.translation}
+                step={step}
+                current={term?.name}
+                choose={selectTerm}
+              />
             )}
             {!bad && ready === path && layer}
             {!bad && ready === path && selection.overlay}
@@ -787,6 +801,7 @@ function Original({
       <Controls
         zoomTools={
           <div className="zoom-tools">
+            {pdf && <PdfFit view={pdf} fit={(width) => onZoom(1, width)} />}
             {!ppt && (
               <button
                 className="icon-btn source-select-tool"
@@ -806,7 +821,11 @@ function Original({
             >
               <ZoomOut size={16} />
             </button>
-            <button className="scale" title="恢复适合窗口" onClick={() => onZoom(1)}>
+            <button
+              className="scale"
+              title={wide ? '恢复适应宽度' : '恢复适合窗口'}
+              onClick={() => onZoom(1)}
+            >
               {Math.round(zoom * 100)}%
             </button>
             <button
@@ -1481,7 +1500,7 @@ export function StudyView() {
             </div>
           ) : place.ppt ? (
             <PptSurface assist={assist} copy={copy}>
-              {(layer, tools) => <Original layer={layer} tools={tools} />}
+              {(layer, tools, pdf) => <Original layer={layer} tools={tools} pdf={pdf} />}
             </PptSurface>
           ) : place.summary ? (
             <div className="slide-card">

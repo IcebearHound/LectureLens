@@ -9,12 +9,14 @@ import type { Ink, Pin, Stroke } from './slideInk'
 import { dragBox, limit, readBox, textAt, textRows, textSweep, type Point } from './sourceText'
 import { useSlideText, type SlideSource } from './SlideText'
 import { useSourceText } from './useSourceText'
+import { translatedLines, type TranslationPage } from './translatedPage'
 import { CopyTextAction } from './CopyTextAction'
 import { copyImage, sourceCanvas, type usePptCopy } from './PptCopy'
 import { PageImage } from './lens/Media'
 
 export type SlideTools = {
   tool: string
+  translation?: TranslationPage
   copy: ReturnType<typeof usePptCopy>['actions']
   saveText: (pin: Pin) => void
   add: (mark: Ink | Stroke[], explain?: boolean) => void
@@ -59,7 +61,12 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools, 
   const slideText = useSlideText(source, tools?.saveText)
   const add = tools?.add
   const { page, notice } = useRoom()
-  const { lines, hint } = useSourceText(src)
+  const { lines: original, hint } = useSourceText(src)
+  const translation = tools?.translation
+  const lines = useMemo(
+    () => (translation ? translatedLines(original, translation) : original),
+    [original, translation],
+  )
   const drag = useRef<Drag | null>(null)
   const moved = useRef(false)
   const rows = useMemo(() => textRows(lines), [lines])
@@ -70,7 +77,7 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools, 
   useEffect(() => {
     show(undefined)
     cancel()
-  }, [src, tool])
+  }, [src, tool, translation])
   const cancel = () => {
     drag.current = null
     preview(undefined)
@@ -152,7 +159,8 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools, 
       const [l, t] = point(e.currentTarget, r.left, r.top)
       const [right, bottom] = point(e.currentTarget, r.right, r.bottom)
       const box: Region = [l, t, right, bottom]
-      const text = hit.dataset.sourceText
+      const visible = translation && hit.matches('.hit') ? readBox(lines, box).text : ''
+      const text = visible || hit.dataset.sourceText
       finish(e.currentTarget, { box, flow: text ? { text, highlights: [box] } : undefined }, e.clientX)
       return
     }

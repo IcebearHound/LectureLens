@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react'
 import { useRoom, lessonPlace, type Page } from './model'
+import { usePdfView, type PdfView } from './PdfView'
 import { ExamLink } from './exam/ExamLink'
 import { Markdown, Prose } from './Prose'
 import { ExtractedText } from './PdfText'
@@ -65,7 +66,7 @@ type Assist = Pick<ComponentProps<typeof SelectionEditor>, 'ai' | 'unavailable' 
 type Props = {
   copy: ReturnType<typeof usePptCopy>
   assist: Assist
-  children: (layer: ReactNode, tools: SlideTools) => ReactNode
+  children: (layer: ReactNode, tools: SlideTools, pdf?: PdfView) => ReactNode
 }
 type Options = { tool: Tool; color: number; hidden: boolean }
 const initial: Options = { tool: 'pointer', color: 0, hidden: false }
@@ -74,7 +75,8 @@ const initial: Options = { tool: 'pointer', color: 0, hidden: false }
 export function PptSurface(props: Props) {
   const { deck, page } = useRoom()
   const [options, set] = useState(initial)
-  return <Sheet key={inkKey(deck.id, page.n)} {...props} options={options} set={set} />
+  const pdf = usePdfView()
+  return <Sheet key={inkKey(deck.id, page.n)} {...props} pdf={pdf} options={options} set={set} />
 }
 
 function Sheet({
@@ -83,7 +85,8 @@ function Sheet({
   options,
   set,
   copy,
-}: Props & { options: Options; set: (o: Options) => void }) {
+  pdf,
+}: Props & { pdf?: PdfView; options: Options; set: (o: Options) => void }) {
   const room = useRoom()
   const { deck, page, state, save, immersive, go } = room
   const { sheet } = copy
@@ -241,6 +244,7 @@ function Sheet({
           </>,
           {
             tool,
+            translation: pdf?.translation,
             add,
             copy: copy.actions,
             saveText: (pin) => {
@@ -248,6 +252,7 @@ function Sheet({
               apply([...marks, pin])
             },
           },
+          pdf,
         )}
       </div>
       {!immersive && (

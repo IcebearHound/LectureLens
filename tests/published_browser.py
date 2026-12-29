@@ -11,6 +11,38 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "site/published-courses.json").read_bytes())
 
 
+def check_machine_reading(page, url, course):
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    overview = url + f"#/{course['id']}/study/da4b601de99c4224bb90/ppt/"
+    page.goto(overview + "2")
+    translated = page.locator(".ppt-translation")
+    expect(translated).to_contain_text("机器学习的分类", timeout=90000)
+    expect(button("往年原题")).to_be_visible()
+    page.goto(overview + "6")
+    stage = page.locator(".image-stage")
+    scale = page.locator(".zoom-tools .scale")
+    expect(translated).to_contain_text("微积分", timeout=90000)
+    expect(button("适应宽度")).to_have_attribute("aria-pressed", "true")
+    assert stage.evaluate("el => el.clientWidth === el.querySelector('.image-inner').offsetWidth")
+    button("原文").click()
+    expect(translated).to_have_count(0)
+    button("中文").click()
+    expect(translated).to_contain_text("微积分")
+    button("放大").click()
+    expect(scale).to_have_text("125%")
+    assert stage.evaluate("el => el.scrollWidth > el.clientWidth")
+    button("下一页").click()
+    expect(translated).to_contain_text("什么是机器学习", timeout=90000)
+    expect(scale).to_have_text("125%")
+    button("适应整页").click()
+    expect(button("适应整页")).to_have_attribute("aria-pressed", "true")
+    expect(scale).to_have_text("100%")
+    button("适应宽度").click()
+    expect(button("适应宽度")).to_have_attribute("aria-pressed", "true")
+
+
 def check(base):
     origin = urlsplit(base)
     with sync_playwright() as pw:
@@ -124,6 +156,7 @@ def check(base):
                 page.locator(".study-modes").get_by_role("button", name="双语", exact=True).click()
                 expect(page.locator(".parallel-content")).to_be_visible(timeout=90000)
                 assert any(path.endswith("/translation.json") for path in resources)
+                check_machine_reading(page, url, course)
             if slug == "compiler":
                 page.goto(url + "#/compiler/study/compiler-03/guide/7/note/71")
                 expect(page.locator("#note-71[open]")).to_contain_text("一轮分组为什么不够")

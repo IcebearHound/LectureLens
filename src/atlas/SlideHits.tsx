@@ -3,18 +3,21 @@ import { useTermClick } from '../ReadingLookup'
 import { useEffect, useState } from 'react'
 import { api, useRoom, type Hit, type Page } from '../model'
 import { framePath } from './model'
+import { translatedHits, type TranslationPage } from '../translatedPage'
 
 type Layer = { hits: Hit[]; revision: number }
 
 export function SlideHits({
   did,
   page,
+  translation,
   step = 0,
   current,
   choose,
 }: {
   did: string
   page: Page
+  translation?: TranslationPage
   step?: number
   current?: string
   choose: (word: string) => void
@@ -46,7 +49,7 @@ export function SlideHits({
   return (
     <>
       {!step && <FormulaHits did={did} page={page} />}
-      {hits.map(([name, x, y, w, h, light], i) => (
+      {(translation ? translatedHits(hits, translation) : hits).map(([name, x, y, w, h, light], i) => (
         <button
           key={i}
           className={'hit' + (name === current ? ' current' : '') + (light ? ' inverse' : '')}

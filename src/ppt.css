@@ -401,3 +401,82 @@
   margin-left: auto;
   color: var(--accent-ink);
 }
+.ppt-translation {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  font-family: 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC Variable', sans-serif;
+  font-weight: 500;
+}
+.pdf-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 7px;
+  height: 30px;
+  padding: 0 7px;
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.pdf-option[aria-pressed='true']:not(.language),
+.pdf-option:hover,
+.pdf-option.language {
+  color: var(--accent-ink);
+  background: var(--light);
+}
+.pdf-option.language {
+  margin-right: 5px;
+}
+.ppt-card .zoom-tools:has(.pdf-option) .scale {
+  font-variant-numeric: tabular-nums;
+  min-width: 41px;
+}
+@container (max-width: 900px) {
+  .ppt-card:has(.pdf-option) .reader-switches {
+    gap: 6px;
+  }
+  .ppt-card:has(.pdf-option) .zoom-tools {
+    padding-left: 5px;
+  }
+  .ppt-card:has(.pdf-option) .toggle {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@container (max-width: 735px) {
+  .pdf-option:not(.language) span {
+    display: none;
+  }
+}
+@container (max-width: 610px) {
+  .ppt-card:has(.pdf-option) .slide-controls {
+    grid-template-columns: auto 1fr;
+    padding-block: 5px;
+    row-gap: 5px;
+  }
+  .ppt-card:has(.pdf-option) .reader-switches {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 5px;
+  }
+  .pdf-option:not(.language) span {
+    display: inline;
+  }
+  .ppt-card:has(.pdf-option) .zoom-tools .scale {
+    display: inline-flex;
+  }
+}
+@container (max-width: 355px) {
+  .pdf-option:not(.language) span {
+    display: none;
+  }
+  .pdf-option {
+    padding-inline: 6px;
+  }
+}
