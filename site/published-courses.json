@@ -1,5 +1,5 @@
 {
-  "release": "public-courses-20261225",
+  "release": "public-courses-20261230-ml",
   "courses": [
     {
       "slug": "compiler",
@@ -84,7 +84,7 @@
     },
     {
       "slug": "machine-learning",
-      "size": 22130367,
+      "size": 22303493,
       "course": {
         "id": "a177df17f08945969f43",
         "gid": "default",
@@ -95,14 +95,14 @@
         "decks": 14,
         "pages": 566
       },
-      "createdAt": "2026-12-25T03:14:25.609933+00:00",
+      "createdAt": "2026-12-29T16:24:06.332695+00:00",
       "personal": false,
       "counts": {
         "terms": 373,
         "guides": 235,
-        "lessons": 6,
-        "lessonSteps": 38,
-        "tables": 5,
+        "lessons": 69,
+        "lessonSteps": 587,
+        "tables": 13,
         "cards": 0,
         "translatedPages": 566,
         "timelines": 0,

@@ -14,6 +14,8 @@
 
 - 从「考点精讲」旁的[往年原题](https://icebearhound.github.io/LectureLens/#/exam/1/papers)打开两份编译原理期末回忆和一份[汇编语言拓展](https://icebearhound.github.io/LectureLens/#/exam/1/papers-8086)。先做题，再逐题展开参考答案。条件不全的题会标明补充例题或解法。点「题型.pptx」下载 4 页题型说明，也可从编译题跳到对应原页。
 
+- 机器学习的 **69 节精讲**覆盖第 1–10 章、三份随堂笔记和 SVM 附录。从[学习任务的三要素与评价](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/lesson/30e849d6d1124a419a14)开始，或直接在[混淆矩阵](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/lesson/be6cb770299c45e897de)里算宏微平均、在[二次核五点题](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/954913e42cd143e5b959/lesson/349bf6ca1a0548be8ff7)里逐点验算 KKT 条件。展开「本讲考点自查」先作答，再看解析或跳回对应推导。
+
 - 打开机器学习「往年原题」，按题型练习人工智能实验班的 [2020 年 7 月卷](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/papers-ml-jul-guide/1)、[2020 年 1 月卷](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/papers-ml-jan-guide/1)和[通宵复习概率题](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/papers-ml-bayes-guide/1)。题目来自往届回忆，参考答案可逐题展开，补充条件和改编题均单独标注。
 
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。
@@ -96,7 +98,7 @@ npm run dev:pages
 npm run build:pages
 # 将指定 Release 中的 .lens 下载到 dist-pages/courses/<发布标签>/，再按 Pages 工作流生成在线资源
 python -m pip install PyMuPDF==1.26.5
-python scripts/public_courses.py dist-pages/courses/public-courses-20261225 --stage
+python scripts/public_courses.py dist-pages/courses/public-courses-20261230-ml --stage
 npm run preview:pages -- --port 7415
 ```
 
