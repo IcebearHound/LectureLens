@@ -63,9 +63,15 @@ export function usePptCopy() {
   const [busy, wait] = useState(false)
   const copyPage = (n = page.n) => {
     const current = n === page.n && sheet.current?.querySelector<HTMLImageElement>('.image-inner > img')
-    return copyImage(notice, current || imgUrl(deck.id, n))
+    return copyImage(notice, current && current.naturalWidth ? current : imgUrl(deck.id, n))
   }
-  async function copySlide(n: number) {
+  const isPresentation = /\.pptx?$/i.test(deck.filename)
+  const copyThumbnail = (n: number) => {
+    if (busy) return
+    if (isPresentation && !hosted && navigator.platform.startsWith('Win')) void copySlide(n, true)
+    else void copyImage(notice, imgUrl(deck.id, n))
+  }
+  async function copySlide(n: number, shortcut = false) {
     if (hosted) {
       const hash = routeHash({ cid: course.id, stage: 'study', place: pptPlace(deck.id, n) })
       connect(reader?.online && reader.shelfKey ? '?lens=' + reader.shelfKey + hash : reader ? '?lens' : hash)
@@ -82,6 +88,12 @@ export function usePptCopy() {
         body: form,
       })
       const result = await response.json().catch(() => ({}))
+      // Only the shortcut negotiates a second format. An explicit "copy
+      // editable" action must never silently change the user's requested type.
+      if (shortcut && response.status === 400 && result.error?.includes('改用整页图片')) {
+        await copyImage(notice, imgUrl(deck.id, n))
+        return
+      }
       if (!response.ok || result.copied !== n) throw Error(result.error || '请更新本机版，或改用整页图片。')
       notice('已复制第 ' + n + ' 页，在 PowerPoint 左侧缩略图栏按 Ctrl+V 粘贴')
     } catch (e) {
@@ -105,7 +117,7 @@ export function usePptCopy() {
         <Image size={16} />
         复制整页图片
       </button>
-      {/\.pptx?$/i.test(deck.filename) && (
+      {isPresentation && (
         <button
           role="menuitem"
           type="button"
@@ -125,7 +137,7 @@ export function usePptCopy() {
     </>
   )
   const gateway = target && <Gateway close={() => connect(undefined)} slideTarget={target} />
-  return { copyPage, actions, gateway, busy, sheet }
+  return { copyPage, copyThumbnail, actions, gateway, busy, sheet }
 }
 
 export function CopyButton({ copy: { busy, actions } }: { copy: ReturnType<typeof usePptCopy> }) {

@@ -130,6 +130,7 @@ function Sheet({
         !e.shiftKey &&
         !e.altKey &&
         e.key.toLowerCase() === 'c' &&
+        !(e.target instanceof Element && e.target.closest('.thumb')) &&
         window.getSelection()?.isCollapsed
       ) {
         e.preventDefault()

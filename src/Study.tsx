@@ -96,7 +96,13 @@ function chapterSections(d: Deck) {
   return [...sections]
 }
 
-function Sidebar({ hidden }: { hidden: (n: number) => boolean }) {
+function Sidebar({
+  hidden,
+  copyThumbnail,
+}: {
+  hidden: (n: number) => boolean
+  copyThumbnail: (n: number) => void
+}) {
   const {
     book,
     course,
@@ -111,6 +117,7 @@ function Sidebar({ hidden }: { hidden: (n: number) => boolean }) {
     page,
     showLeft,
     toggleLeft,
+    notice,
     group,
   } = useRoom()
   const homework = book.decks.reduce(
@@ -263,6 +270,24 @@ function Sidebar({ hidden }: { hidden: (n: number) => boolean }) {
                 data-covered={hidden(p.n) || undefined}
                 title={'第 ' + p.n + ' 页 · ' + (hidden(p.n) ? '不讲内容' : p.title)}
                 className="thumb"
+                aria-keyshortcuts="Control+C Meta+C"
+                onKeyDown={(e) => {
+                  if (
+                    e.defaultPrevented ||
+                    e.nativeEvent.isComposing ||
+                    e.altKey ||
+                    e.shiftKey ||
+                    !(e.ctrlKey || e.metaKey) ||
+                    e.key.toLowerCase() !== 'c' ||
+                    !window.getSelection()?.isCollapsed
+                  )
+                    return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  if (e.repeat) return
+                  if (hidden(p.n)) notice('确认查看后可复制此页')
+                  else copyThumbnail(p.n)
+                }}
                 key={p.n}
                 ref={current === p.n ? active : null}
                 data-active={current === p.n}
@@ -1262,7 +1287,7 @@ export function StudyView() {
         save={save}
         pageActions={(close, n) => (hidden(n) ? <small>确认查看后可复制此页</small> : copy.actions(close, n))}
       >
-        <Sidebar hidden={hidden} />
+        <Sidebar hidden={hidden} copyThumbnail={copy.copyThumbnail} />
       </OutlineMarks>
       <ReadingArea {...selection.area}>
         <div className="reading-wrap">

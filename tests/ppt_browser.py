@@ -204,6 +204,25 @@ def copy_thumbnail(page, office):
         const a = pixels(clip), b = pixels(original)
         return a.every((n, i) => n === b[i])
     }""")
+    if not office:
+        # Clicking a different thumbnail changes the open page. The shortcut
+        # must also work if focus is on a non-current thumbnail (keyboard).
+        thumb.click()
+        expect(page).to_have_url(re.compile("/ppt/2$"))
+        expect(thumb).to_be_focused()
+        page.evaluate("navigator.clipboard.writeText('before')")
+        page.keyboard.press("Control+c")
+        page.wait_for_function("async () => (await navigator.clipboard.read())[0].types.includes('image/png')")
+        expect(thumb).to_be_focused()
+        page.locator(".thumb").nth(2).click()
+        expect(page).to_have_url(start)
+        page.evaluate("navigator.clipboard.writeText('before')")
+        thumb.press("Control+c")
+        page.wait_for_function("async () => (await navigator.clipboard.read())[0].types.includes('image/png')")
+        assert png_size(page) == thumb.locator("img").evaluate("""async img => {
+            const full = await createImageBitmap(await (await fetch(img.src.replace('.webp','.png'))).blob())
+            return [full.width,full.height]
+        }""")
     if office:
         # Don't alter the OS clipboard in the automated suite.
         page.route("**/api/clipboard/slides/*", lambda route: route.fulfill(json={"copied": 2}))
@@ -212,6 +231,14 @@ def copy_thumbnail(page, office):
             slide.click()
         assert request.value.url.endswith("/slides/2")
         assert start.split("/study/")[1].split("/")[0].encode() in request.value.post_data_buffer
+        if page.evaluate("navigator.platform.startsWith('Win')"):
+            thumb.click()
+            expect(page).to_have_url(re.compile("/ppt/2$"))
+            with page.expect_request("**/api/clipboard/slides/*") as shortcut:
+                page.keyboard.press("Control+c")
+            assert shortcut.value.url.endswith("/slides/2")
+            page.locator(".thumb").nth(2).click()
+            expect(page).to_have_url(start)
         page.unroute("**/api/clipboard/slides/*")
     assert page.url == start
 
