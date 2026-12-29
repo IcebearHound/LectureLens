@@ -26,6 +26,7 @@ export function Floating({
   close: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const plain = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const node = ref.current!
     node.showPopover()
@@ -82,6 +83,20 @@ export function Floating({
       if (node.matches(':popover-open')) node.hidePopover()
     }
   }, [at, menu])
+  useLayoutEffect(() => {
+    // The selected text can span disjoint lines (or a rendered formula).
+    // Give system Copy one plain-text range, outside the reading/annotation DOM.
+    const node = plain.current
+    const selection = window.getSelection()
+    if (!node || !selection || !copy) return
+    const range = document.createRange()
+    range.selectNodeContents(node)
+    selection.removeAllRanges()
+    selection.addRange(range)
+    return () => {
+      if (node.contains(selection.anchorNode)) selection.removeAllRanges()
+    }
+  }, [at, copy])
   function finish() {
     close()
     at.trigger?.focus({ preventScroll: true })
@@ -136,6 +151,11 @@ export function Floating({
             <X size={17} />
           </button>
         </header>
+      )}
+      {copy && (
+        <span className="source-copy" ref={plain} aria-hidden="true">
+          {copy}
+        </span>
       )}
       {children}
     </div>,

@@ -35,7 +35,7 @@ import { DefinitionText } from './DefinitionText'
 import { DefinitionCard } from './ReadingLookup'
 import { RegionPreview } from './Region'
 import { regionAssistance, type SlideTools } from './PptSelection'
-import { usePptCopy } from './PptCopy'
+import { CopyButton, type usePptCopy } from './PptCopy'
 import { FormulaShelf } from './atlas/Formulas'
 import { SelectionEditor } from './SelectionTools'
 import { inkKey, inkLabels, palette, slideInk, type Ink, type Pin, type Stroke } from './slideInk'
@@ -62,7 +62,11 @@ const hints = {
   erase: '点一下要删除的标记',
 }
 type Assist = Pick<ComponentProps<typeof SelectionEditor>, 'ai' | 'unavailable' | 'connect' | 'definition'>
-type Props = { assist: Assist; children: (layer: ReactNode, tools: SlideTools) => ReactNode }
+type Props = {
+  copy: ReturnType<typeof usePptCopy>
+  assist: Assist
+  children: (layer: ReactNode, tools: SlideTools) => ReactNode
+}
 type Options = { tool: Tool; color: number; hidden: boolean }
 const initial: Options = { tool: 'pointer', color: 0, hidden: false }
 
@@ -73,11 +77,16 @@ export function PptSurface(props: Props) {
   return <Sheet key={inkKey(deck.id, page.n)} {...props} options={options} set={set} />
 }
 
-function Sheet({ assist, children, options, set }: Props & { options: Options; set: (o: Options) => void }) {
+function Sheet({
+  assist,
+  children,
+  options,
+  set,
+  copy,
+}: Props & { options: Options; set: (o: Options) => void }) {
   const room = useRoom()
   const { deck, page, state, save, immersive, go } = room
-  const sheet = useRef<HTMLDivElement>(null)
-  const copy = usePptCopy(sheet)
+  const { sheet } = copy
   const [card, show] = useState<{ id: string; at: Position }>()
   const [explain, lecture] = useState(false)
   const { tool, color, hidden } = options
@@ -139,14 +148,14 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
     window.addEventListener('keydown', keys, true)
     return () => window.removeEventListener('keydown', keys, true)
   })
-  const add = (mark: Ink, ai = false) => {
+  const add = (mark: Ink | Stroke[], ai = false) => {
     lecture(ai)
     if ('body' in mark) {
       set({ ...options, hidden: false, tool: 'pointer' })
       edit(mark)
     } else {
       if (hidden || tool === 'select') set({ ...options, hidden: false, tool: 'pointer' })
-      apply([...marks, mark])
+      apply(marks.concat(mark))
     }
   }
   const regionAI =
@@ -160,7 +169,9 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
             <button
               key={id}
               aria-pressed={id === tool}
-              title={id === 'pointer' ? '拖选文字后按 Ctrl+C 复制，按住 Alt 拖动平移放大的原页' : label}
+              title={
+                id === 'pointer' ? '从文字上拖选可跨行复制，从空白处拖动可框选，按住 Alt 拖动可平移' : label
+              }
               aria-label={label}
               onClick={() => pick(id)}
             >
@@ -168,7 +179,7 @@ function Sheet({ assist, children, options, set }: Props & { options: Options; s
               <span>{label}</span>
             </button>
           ))}
-          {copy.button}
+          <CopyButton copy={copy} />
           <i />
           <button aria-label="撤销" title="撤销 (Ctrl+Z)" disabled={hidden || !back.length} onClick={undo}>
             <Undo2 size={17} />

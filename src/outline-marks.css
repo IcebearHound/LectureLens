@@ -92,3 +92,20 @@
 .outline-mark-check {
   color: var(--accent-ink);
 }
+
+.outline-mark-menu:has(.outline-page-actions) {
+  width: 196px;
+}
+.outline-page-actions {
+  padding-bottom: 5px;
+  margin-bottom: 5px;
+  border-bottom: 1px solid var(--edge);
+}
+.outline-page-actions button {
+  grid-template-columns: 16px 1fr;
+}
+.outline-page-actions small {
+  display: block;
+  padding: 4px 9px;
+  color: var(--dim);
+}

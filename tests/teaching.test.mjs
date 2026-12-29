@@ -5,7 +5,7 @@ import { readGoals } from '../src/exam/goals.ts'
 import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
 import { formulaRegions, plainFormulas, textLines } from '../src/formulaDetection.ts'
-import { dragBox, readableLayer, readBox } from '../src/sourceText.ts'
+import { dragBox, readableLayer, readBox, textRows, textSweep } from '../src/sourceText.ts'
 import { openLayer } from '../src/lens/textLayer.ts'
 import { gzipSync } from 'node:zlib'
 import { formulaGloss } from '../src/formulaGloss.ts'
@@ -170,6 +170,23 @@ test('dragging horizontally selects real Unicode glyphs and isolates rows, inclu
     assert.equal(readBox(data, [0, 2000, 1300, 3000]).text, '')
   }
   assert.deepEqual(readableLayer([['X', [[0, 0, NaN, 4]]], null]), [])
+})
+
+test('a PDF sweep copies from one caret to the next, in either direction and visual order', () => {
+  const line = (s, y) => [s, [...s].map((_, i) => [i * 100, y, i * 100 + 100, y + 180])]
+  const rows = textRows([line('第三行', 800), line('甲𝑏丙', 100), line('甲𝑏丙', 100), line('中间行', 450)])
+  const from = [102, 170],
+    to = [205, 840]
+  const forward = textSweep(rows, from, to)
+  assert.equal(forward.text, '𝑏丙\n中间行\n第三')
+  assert.deepEqual(forward.highlights, [
+    [100, 100, 300, 280],
+    [0, 450, 300, 630],
+    [0, 800, 200, 980],
+  ])
+  assert.deepEqual(forward.box, [0, 100, 300, 980])
+  assert.deepEqual(textSweep(rows, to, from), forward)
+  assert.equal(textSweep(rows, [700, 170], to), undefined)
 })
 
 test('formula definitions preserve indices and case without turning TeX commands into variables', () => {

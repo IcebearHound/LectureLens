@@ -45,6 +45,10 @@ export function dragBox([x, y]: Point, [r, b]: Point, layer: TextLayer): Region 
   return nearest ? [left, limit(nearest[1]), right, limit(nearest[3])] : [left, top, right, bottom]
 }
 
+// Office can paint the same text twice for emphasis. Keep distinct occurrences.
+const rowKey = (x: number, y: number, line: string) =>
+  [Math.round(x / 10), Math.round(y / 10), line].join(':')
+
 export function readBox(layer: TextLayer, [l, t, r, b]: Region) {
   const rows: string[] = [],
     highlights: Region[] = []
@@ -71,13 +75,82 @@ export function readBox(layer: TextLayer, [l, t, r, b]: Region) {
     }
     line = line.trim()
     if (!line || !area) continue
-    // Office sometimes paints highlights as a second copy in the same spot.
-    // Preserve repeated lines at different locations.
-    const key = [Math.round(area[0] / 10), Math.round(area[1] / 10), line].join(':')
+    const key = rowKey(area[0], area[1], line)
     if (seen.has(key)) continue
     seen.add(key)
     highlights.push([limit(area[0]), limit(area[1]), limit(area[2]), limit(area[3])])
     rows.push(line)
   }
   return { text: rows.join('\n'), highlights }
+}
+
+function bounds(boxes: Region[]): Region {
+  const result: Region = [10000, 10000, 0, 0]
+  for (const [x, y, r, b] of boxes) {
+    result[0] = Math.min(result[0], x)
+    result[1] = Math.min(result[1], y)
+    result[2] = Math.max(result[2], r)
+    result[3] = Math.max(result[3], b)
+  }
+  return result.map(limit) as Region
+}
+
+// PDF extraction can put the footer first and append OCR after native text.
+// Index the visible rows once, in page order, without changing the formula layer.
+export function textRows(layer: TextLayer) {
+  const seen = new Set<string>()
+  return layer
+    .flatMap((line) => {
+      if (!line[1].length) return []
+      const [l, t, r, b] = bounds(line[1])
+      const key = rowKey(l, t, line[0])
+      if (seen.has(key)) return []
+      seen.add(key)
+      return [{ line, l, t, r, b, y: (t + b) / 2 }]
+    })
+    .sort((a, b) => a.y - b.y || a.l - b.l)
+}
+
+// Start on a glyph to select in reading order. Starting in blank space, or
+// choosing the explicit box tool, leaves the two-dimensional crop intact.
+export function textSweep(rows: ReturnType<typeof textRows>, start: Point, end: Point) {
+  function nearest([x, y]: Point, requireHit: boolean) {
+    let index = -1,
+      best = Infinity
+    rows.forEach((row, i) => {
+      const outside = Math.max(0, row.l - x, x - row.r)
+      if (
+        requireHit &&
+        (outside ||
+          y < row.t ||
+          y > row.b ||
+          !row.line[1].some(([l, t, r, b]) => l <= x && x <= r && t <= y && y <= b))
+      )
+        return
+      const distance = Math.abs(y - row.y) + outside * 0.025
+      if (distance < best) {
+        best = distance
+        index = i
+      }
+    })
+    return index
+  }
+  const a = nearest(start, true)
+  if (a < 0) return
+  const b = nearest(end, false)
+  const forward = a < b || (a === b && start[0] <= end[0])
+  const [first, last, left, right] = forward ? [a, b, start[0], end[0]] : [b, a, end[0], start[0]]
+  const parts: string[] = []
+  const highlights: Region[] = []
+  for (let i = first; i <= last; i++) {
+    const { text, highlights: rects } = readBox(
+      [rows[i].line],
+      [i === first ? left : 0, 0, i === last ? right : 10000, 10000],
+    )
+    if (!text) continue
+    parts.push(text)
+    highlights.push(...rects)
+  }
+  if (!highlights.length) return
+  return { box: bounds(highlights), text: parts.join('\n'), highlights }
 }

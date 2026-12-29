@@ -1,6 +1,31 @@
 .selection-menu button.selection-action {
   grid-template-columns: 17px 1fr;
 }
+.selection-menu .source-copy {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre;
+  user-select: text;
+  -webkit-user-select: text;
+  opacity: 0;
+}
+.selection-menu:has(.selection-text) {
+  width: 202px;
+}
+.selection-menu button.selection-text {
+  grid-template-columns: 17px 1fr auto;
+  color: var(--accent-ink);
+  white-space: nowrap;
+}
+.selection-text kbd {
+  font: 12px var(--sans, sans-serif);
+  color: var(--dim);
+}
 .selection-menu .selection-highlight > svg:first-child {
   color: #986000;
 }

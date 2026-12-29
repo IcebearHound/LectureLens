@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { BookOpenText, Copy, Highlighter, MessageSquare, MessageSquareQuote, Sparkles } from 'lucide-react'
+import { CopyTextAction } from './CopyTextAction'
 import { Modal, Spinner } from './common'
 import { Markdown } from './Prose'
 import { Floating, near, type Position as AnchorPoint } from './Floating'
@@ -311,6 +312,9 @@ export function useSelectionTools({
             copy={inDefinition ? point.quote : undefined}
             close={() => setPoint(undefined)}
           >
+            {inDefinition && (
+              <CopyTextAction text={point.quote} notice={notice} close={() => setPoint(undefined)} />
+            )}
             {(CSS.highlights || marked) && (
               <button
                 className="selection-action selection-highlight"
@@ -359,25 +363,26 @@ export function useSelectionTools({
                     : titles[action]}
               </button>
             ))}
-            <button
-              className="selection-action"
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(point.quote)
-                  notice('已复制选中文字')
-                } catch {
-                  notice('请按 Ctrl+C 或 ⌘C 复制选中文字')
-                  if (inDefinition) return
-                }
-                setPoint(undefined)
-              }}
-            >
-              <Copy size={16} />
-              复制
-            </button>
+            {!inDefinition && (
+              <button
+                className="selection-action"
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(point.quote)
+                    notice('已复制选中文字')
+                  } catch {
+                    notice('请按 Ctrl+C 或 ⌘C 复制选中文字')
+                  }
+                  setPoint(undefined)
+                }}
+              >
+                <Copy size={16} />
+                复制
+              </button>
+            )}
           </Floating>
         )}
         {listing && (

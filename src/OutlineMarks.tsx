@@ -12,6 +12,7 @@ const choices = [
   { value: null, label: '无标记', icon: CircleMinus },
 ] as const
 type Target = {
+  page?: number
   canOmit?: boolean
   markKey: string
   title: string
@@ -36,8 +37,10 @@ const Marks = createContext<{
 export function OutlineMarks({
   state,
   save,
+  pageActions,
   children,
 }: {
+  pageActions?: (close: () => void, page: number) => ReactNode
   state: Study
   save: (patch: Study) => void
   children: ReactNode
@@ -72,6 +75,10 @@ export function OutlineMarks({
     }
     const moved = (event: Event) => {
       if (event.target instanceof Node && node.contains(event.target)) return
+      if (event.type === 'scroll') {
+        const current = target.anchor.getBoundingClientRect()
+        if (current.left === r.left && current.top === r.top) return
+      }
       setTarget(null)
       if (node.contains(document.activeElement)) target.anchor.focus({ preventScroll: true })
     }
@@ -117,7 +124,7 @@ export function OutlineMarks({
           }
           if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
           e.preventDefault()
-          const items = [...e.currentTarget.querySelectorAll('button')]
+          const items = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')]
           const current = items.indexOf(document.activeElement as HTMLButtonElement)
           const next =
             e.key === 'Home'
@@ -128,6 +135,12 @@ export function OutlineMarks({
           items[next]?.focus()
         }}
       >
+        {target?.page && pageActions && (
+          <div className="outline-page-actions">
+            <div className="outline-mark-heading">第 {target.page} 页</div>
+            {pageActions(close, target.page)}
+          </div>
+        )}
         <div className="outline-mark-heading" aria-hidden="true">
           学习标记
         </div>
@@ -160,18 +173,19 @@ export function OutlineMarks({
 
 export function OutlineRow({
   markKey,
+  page,
   canOmit,
   title,
   children,
   ...button
-}: ComponentPropsWithRef<'button'> & { markKey: string; title: string; canOmit?: boolean }) {
+}: ComponentPropsWithRef<'button'> & { markKey: string; title: string; canOmit?: boolean; page?: number }) {
   const marks = useContext(Marks)!
   const mark = choices.find(({ value }) => value != null && value === marks.state[markKey])
   const Icon = mark?.icon || Ellipsis
   const actions = useRef<HTMLButtonElement>(null)
   const expanded = marks.active === markKey
   const open = (point?: [number, number]) => {
-    if (actions.current) marks.toggle({ markKey, canOmit, title, anchor: actions.current, point })
+    if (actions.current) marks.toggle({ markKey, canOmit, page, title, anchor: actions.current, point })
   }
   const label = '学习标记：' + title + (mark ? '（' + mark.label + '）' : '')
   return (

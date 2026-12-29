@@ -1,6 +1,7 @@
 import { ReadingLookup, useTermClick } from './ReadingLookup'
 import { useSlideCover } from './SlideCover'
 import { PptSurface } from './Ppt'
+import { usePptCopy } from './PptCopy'
 import { usePageSelection, type SlideTools } from './PptSelection'
 import { inkKey } from './slideInk'
 import { Inline } from './Prose'
@@ -256,6 +257,7 @@ function Sidebar({ hidden }: { hidden: (n: number) => boolean }) {
             {(filtered ? markedPages : deck.pages).map((p) => (
               <OutlineRow
                 markKey={outlineMarkKey('slide', deck.id, p.n)}
+                page={p.n}
                 canOmit={lecture}
                 data-covered={hidden(p.n) || undefined}
                 title={'第 ' + p.n + ' 页 · ' + (hidden(p.n) ? '不讲内容' : p.title)}
@@ -1244,13 +1246,20 @@ export function StudyView() {
   const switchMode = (mode: 'guide' | 'page') =>
     go({ deck: deck.id, mode, n: mode === 'page' ? page.n : gid })
   const { cover, hidden, restore } = useSlideCover()
+  const copy = usePptCopy()
   const overlay = mobile || immersive
   return (
     <div className={'study-layout' + (!showLeft ? ' no-left' : '') + (!showRight ? ' no-right' : '')}>
       {overlay && (showLeft || showRight) && (
         <button aria-label="收起侧栏" className="overlay" onClick={closeDrawers} />
       )}
-      <OutlineMarks state={state} save={save}>
+      {copy.gateway}
+      <OutlineMarks
+        key={deck.id}
+        state={state}
+        save={save}
+        pageActions={(close, n) => (hidden(n) ? <small>确认查看后可复制此页</small> : copy.actions(close, n))}
+      >
         <Sidebar hidden={hidden} />
       </OutlineMarks>
       <ReadingArea {...selection.area}>
@@ -1390,7 +1399,7 @@ export function StudyView() {
               <Controls />
             </div>
           ) : place.ppt ? (
-            <PptSurface assist={assist}>
+            <PptSurface assist={assist} copy={copy}>
               {(layer, tools) => <Original layer={layer} tools={tools} />}
             </PptSurface>
           ) : place.summary ? (

@@ -132,6 +132,28 @@ def copy_original(page, office):
         assert page.evaluate("navigator.clipboard.readText()").replace("\r\n","\n") == chosen
         page.keyboard.press("Escape")
         if not office:
+            # First-line suffix + next-line prefix, not the narrow column between the two points.
+            chosen = sweep(91 / 840, 159 / 480, 127 / 840, 213 / 480)
+            assert chosen == "缓存（Cache）：存储最近访问的数据副本。\n什么是缓", chosen
+            expect(paper.locator(".source-highlight")).to_have_count(2)
+            page.keyboard.press("Control+c")
+            assert page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n") == chosen
+            page.screenshot(path=CHECKS / f"flow-{mode}.png")
+            if mode == "ppt":
+                page.get_by_role("menuitem", name="高亮", exact=True).click()
+                expect(paper.locator('[data-ink="highlight"]')).to_have_count(2)
+                page.get_by_role("button", name="撤销", exact=True).click()
+                expect(paper.locator('[data-ink="highlight"]')).to_have_count(0)
+            else:
+                page.keyboard.press("Escape")
+            # Explicit box selection retains the existing geometric crop.
+            page.get_by_role("button", name="框选", exact=True).click()
+            bounds = paper.bounding_box()
+            block = sweep(91 / 840, 153 / 480, 127 / 840, 222 / 480)
+            assert block == "缓存\n是缓", block
+            page.keyboard.press("Escape")
+            page.get_by_role("button", name="框选", exact=True).click()
+            bounds = paper.bounding_box()
             chosen = sweep(0.04, 0.28, 0.7, 0.49)
             assert chosen == "高速缓存（Cache）：存储最近访问的数据副本。\n什么是缓存命中？", chosen
             page.screenshot(path=CHECKS / f"copy-{mode}.png")
@@ -149,6 +171,44 @@ def png_size(page):
         const bitmap = await createImageBitmap(await item.getType("image/png"))
         return [bitmap.width, bitmap.height]
     }""")
+
+
+def copy_thumbnail(page, office):
+    # Read page 3, but copy page 2 without navigating. Check the pixels, not just the toast.
+    start = page.url
+    thumb = page.locator(".thumb").nth(1)
+    menu = page.get_by_role("menu", name=re.compile("学习标记：第 2 页"))
+    thumb.locator("img").click(button="right")
+    expect(menu.get_by_role("menuitemradio", name="重点")).to_be_visible()
+    slide = menu.get_by_role("menuitem", name="复制为 PPT 页")
+    expect(slide).to_have_count(1 if office else 0)
+    page.screenshot(path=CHECKS / "thumb-copy.png")
+    menu.get_by_role("menuitem", name="复制整页图片").click()
+    expect(page.get_by_text("已复制整页图片", exact=True)).to_be_visible()
+    assert thumb.locator("img").evaluate("""async img => {
+        const [item] = await navigator.clipboard.read()
+        const clip = await createImageBitmap(await item.getType('image/png'))
+        const file = await fetch(img.src.replace('.webp', '.png'))
+        const original = await createImageBitmap(await file.blob())
+        if (clip.width !== original.width || clip.height !== original.height || clip.width <= img.naturalWidth) return false
+        const ctx = new OffscreenCanvas(clip.width, clip.height).getContext('2d')
+        const pixels = source => {
+            ctx.drawImage(source, 0, 0)
+            return ctx.getImageData(0, 0, clip.width, clip.height).data
+        }
+        const a = pixels(clip), b = pixels(original)
+        return a.every((n, i) => n === b[i])
+    }""")
+    if office:
+        # Don't alter the OS clipboard in the automated suite.
+        page.route("**/api/clipboard/slides/*", lambda route: route.fulfill(json={"copied": 2}))
+        thumb.press("Shift+F10")
+        with page.expect_request("**/api/clipboard/slides/*") as request:
+            slide.click()
+        assert request.value.url.endswith("/slides/2")
+        assert start.split("/study/")[1].split("/")[0].encode() in request.value.post_data_buffer
+        page.unroute("**/api/clipboard/slides/*")
+    assert page.url == start
 
 
 def select_region(page, endpoint, office):
@@ -270,6 +330,7 @@ def run(page, base, office, endpoint):
     page.keyboard.press("ArrowRight")
     page.keyboard.press("ArrowRight")
     expect(page).to_have_url(re.compile("/ppt/3$"))
+    copy_thumbnail(page, office)
     copy_original(page, office)
     annotate(page)
     select_region(page, endpoint, office)

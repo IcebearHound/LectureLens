@@ -1,9 +1,9 @@
-import { useState, type RefObject } from 'react'
+import { useRef, useState } from 'react'
 import { Copy, Image, LoaderCircle, Presentation } from 'lucide-react'
 import { Floating, near, type Position } from './Floating'
 import { Gateway } from './control/Connect'
-import { reader } from './lens/portable'
-import { errorText, useRoom, type Region, type Room } from './model'
+import { imageBlob, reader } from './lens/portable'
+import { errorText, imgUrl, pptPlace, routeHash, useRoom, type Region, type Room } from './model'
 import { hosted, serviceFetch } from './service'
 
 // Read source pixels only. Neither overlays nor the reader's zoom affect the PNG.
@@ -24,15 +24,26 @@ export function sourceCanvas(image: HTMLImageElement, region?: Region, maxSide =
   return canvas
 }
 
-export async function copyImage(notice: Room['notice'], image?: HTMLImageElement | null, region?: Region) {
+export async function copyImage(
+  notice: Room['notice'],
+  image?: HTMLImageElement | string | null,
+  region?: Region,
+) {
   try {
-    if (!image?.naturalWidth) throw Error('原页未加载，请稍后再试。')
     if (!navigator.clipboard?.write || !window.ClipboardItem)
       throw Error('当前浏览器不支持复制图片，请使用新版 Edge 或 Chrome。')
-    const canvas = sourceCanvas(image, region)
-    const png = new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(Error('无法读取图片。'))), 'image/png'),
-    )
+    // A thumbnail uses the full PNG, not its low-resolution preview. Fetch it
+    // inside the clipboard promise to keep the original user gesture.
+    const png =
+      typeof image === 'string'
+        ? imageBlob(image, new AbortController().signal)
+        : new Promise<Blob>((resolve, reject) => {
+            if (!image?.naturalWidth) throw Error('原页未加载，请稍后再试。')
+            sourceCanvas(image, region).toBlob(
+              (blob) => (blob ? resolve(blob) : reject(Error('无法读取图片。'))),
+              'image/png',
+            )
+          })
     // Start the write during the gesture, before asynchronous PNG encoding finishes.
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
     notice(region ? '已复制选区图片' : '已复制整页图片')
@@ -45,15 +56,19 @@ export async function copyImage(notice: Room['notice'], image?: HTMLImageElement
   }
 }
 
-export function usePptCopy(sheet: RefObject<HTMLDivElement | null>) {
-  const { deck, page, notice } = useRoom()
-  const [at, show] = useState<Position>()
-  const [gateway, connect] = useState(false)
+export function usePptCopy() {
+  const { course, deck, page, notice } = useRoom()
+  const sheet = useRef<HTMLDivElement>(null)
+  const [target, connect] = useState<string>()
   const [busy, wait] = useState(false)
-  const copyPage = () => copyImage(notice, sheet.current?.querySelector('.image-inner > img'))
-  async function copySlide() {
+  const copyPage = (n = page.n) => {
+    const current = n === page.n && sheet.current?.querySelector<HTMLImageElement>('.image-inner > img')
+    return copyImage(notice, current || imgUrl(deck.id, n))
+  }
+  async function copySlide(n: number) {
     if (hosted) {
-      connect(true)
+      const hash = routeHash({ cid: course.id, stage: 'study', place: pptPlace(deck.id, n) })
+      connect(reader?.online && reader.shelfKey ? '?lens=' + reader.shelfKey + hash : reader ? '?lens' : hash)
       return
     }
     wait(true)
@@ -61,22 +76,21 @@ export function usePptCopy(sheet: RefObject<HTMLDivElement | null>) {
       const form = new FormData()
       if (reader) form.append('slide', await reader.original(deck.id), deck.filename)
       else form.append('deck', deck.id)
-      const response = await serviceFetch('/api/clipboard/slides/' + page.n, {
+      const response = await serviceFetch('/api/clipboard/slides/' + n, {
         method: 'POST',
         headers: { 'X-LectureLens': '1' },
         body: form,
       })
       const result = await response.json().catch(() => ({}))
-      if (!response.ok || result.copied !== page.n)
-        throw Error(result.error || '请更新本机版，或改用整页图片。')
-      notice('已复制第 ' + page.n + ' 页，在 PowerPoint 左侧缩略图栏按 Ctrl+V 粘贴')
+      if (!response.ok || result.copied !== n) throw Error(result.error || '请更新本机版，或改用整页图片。')
+      notice('已复制第 ' + n + ' 页，在 PowerPoint 左侧缩略图栏按 Ctrl+V 粘贴')
     } catch (e) {
       notice('未能复制 PPT 页：' + errorText(e))
     } finally {
       wait(false)
     }
   }
-  const actions = (close: () => void) => (
+  const actions = (close: () => void, n = page.n) => (
     <>
       <button
         role="menuitem"
@@ -85,7 +99,7 @@ export function usePptCopy(sheet: RefObject<HTMLDivElement | null>) {
         className="selection-action"
         onClick={() => {
           close()
-          void copyPage()
+          void copyPage(n)
         }}
       >
         <Image size={16} />
@@ -101,7 +115,7 @@ export function usePptCopy(sheet: RefObject<HTMLDivElement | null>) {
           title="需要 Windows 桌面版 PowerPoint，保留原稿中的对象和备注"
           onClick={() => {
             close()
-            void copySlide()
+            void copySlide(n)
           }}
         >
           <Presentation size={16} />
@@ -110,8 +124,14 @@ export function usePptCopy(sheet: RefObject<HTMLDivElement | null>) {
       )}
     </>
   )
+  const gateway = target && <Gateway close={() => connect(undefined)} slideTarget={target} />
+  return { copyPage, actions, gateway, busy, sheet }
+}
+
+export function CopyButton({ copy: { busy, actions } }: { copy: ReturnType<typeof usePptCopy> }) {
+  const [at, show] = useState<Position>()
   const close = () => show(undefined)
-  const button = (
+  return (
     <>
       <button
         type="button"
@@ -130,19 +150,6 @@ export function usePptCopy(sheet: RefObject<HTMLDivElement | null>) {
           {actions(close)}
         </Floating>
       )}
-      {gateway && (
-        <Gateway
-          close={() => connect(false)}
-          slideTarget={
-            reader?.online && reader.shelfKey
-              ? '?lens=' + reader.shelfKey + location.hash
-              : reader
-                ? '?lens'
-                : location.hash
-          }
-        />
-      )}
     </>
   )
-  return { copyPage, actions, button }
 }

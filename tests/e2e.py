@@ -192,7 +192,11 @@ def check_definition_selection(page):
     expect(card).to_be_visible()
     page.evaluate("document.fonts.ready")
     drag(card.locator("p").first, (0.02, 0.15), (0.87, 0.85))
-    expect(menu.get_by_role("menuitem")).to_have_text(["高亮", "AI 讲解", "写评论", "生成释义", "复制"])
+    expect(menu.get_by_role("menuitem")).to_have_text(
+        [re.compile("^复制文字"), "高亮", "AI 讲解", "写评论", "生成释义"]
+    )
+    quote = page.evaluate("String(window.getSelection())")
+    assert "开始符号" in quote and quote.count("G=") == 1, quote
     choose("高亮")
     expect(card.get_by_role("button", name="查看释义批注")).to_be_visible()
     expect(sidebar.get_by_role("button", name="查看释义批注")).to_be_visible()
@@ -236,6 +240,10 @@ def check_slide_cover(page, base):
     expect(cover).to_contain_text("不讲内容")
     expect(cover).to_contain_text("4.2 算符优先分析法")
     expect(loc(".thumb[data-covered]")).to_have_count(38)
+    loc('.thumb[data-active="true"]').click(button="right")
+    expect(loc(".outline-page-actions")).to_contain_text("确认查看后可复制此页")
+    expect(loc(".outline-page-actions button")).to_have_count(0)
+    page.keyboard.press("Escape")
     expect(loc(".image-inner, .ppt-tools")).to_have_count(0)
     assert cover.locator("img").evaluate("e=>getComputedStyle(e).filter").startswith("blur(")
     click("确认查看")

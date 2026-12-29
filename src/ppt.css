@@ -279,26 +279,9 @@
   background: #6446e910;
   pointer-events: none;
 }
-.source-copy {
-  display: block;
-  white-space: pre;
-  user-select: text;
-  -webkit-user-select: text;
-  opacity: 0;
-  overflow: hidden;
-  height: 100%;
-}
-.selection-menu:has(.selection-text) {
-  width: 202px;
-}
-.selection-menu button.selection-text {
-  grid-template-columns: 17px 1fr auto;
-  color: var(--accent-ink);
-  white-space: nowrap;
-}
-.selection-text kbd {
-  font: 12px var(--sans, sans-serif);
-  color: var(--dim);
+.ppt-selection[data-flow='true'] {
+  box-shadow: none;
+  background: none;
 }
 .source-empty {
   display: block;
