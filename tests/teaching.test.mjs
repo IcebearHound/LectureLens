@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { solutions } from '../src/homeworkAnswers.ts'
+import { buildTable } from '../src/practice/grammar.ts'
 import { readGoals } from '../src/exam/goals.ts'
 import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
@@ -494,4 +496,114 @@ test('sentence links preserve formulas and stop when a topic changes', () => {
   assert.equal(sentence('当 $a=3.14$ 时，$f(a)$ 不是整数。为什么？'), '当 $a=3.14$ 时，$f(a)$ 不是整数。')
   a.thread = { joins: [{ step: 2, text: '知道了系数，代回去会怎样？' }] }
   assert.equal(joinStep(a, 1), a.thread.joins[0].text)
+})
+
+test('homework reuses the exact original, not a neighbouring question or another chapter', () => {
+  const first = { n: 1, end: 1, label: '作业1-1', title: '求值' }
+  const second = { ...first, label: '作业1-2' }
+  const d = {
+    id: 'other',
+    kind: 'lecture',
+    title: '原课',
+    filename: '原课.pdf',
+    tasks: [first, second],
+    pages: [
+      { n: 1, text: '【作业1-1】求值\n【答案】42\n【作业1-2】求和' },
+      { n: 2, text: '参考答案：不是第一问' },
+    ],
+  }
+  const b = { id: 'other', decks: [d] }
+  assert.equal(solutions(b, d, first).originals[0].text, '42')
+  assert.equal(solutions(b, d, second).gaps[0].question, '【作业1-2】求和')
+  assert.equal(solutions(b, d, { ...second, answer: '教师的原解' }).originals[0].text, '教师的原解')
+  assert.equal(solutions(b, d, second).prepared.length, 0)
+  const solo = {
+    ...d,
+    tasks: [first],
+    pages: [
+      { n: 1, text: '求值' },
+      { n: 2, text: '参考答案：42' },
+    ],
+  }
+  assert.equal(solutions({ decks: [solo] }, solo, first).originals[0].n, 2)
+})
+
+test('separate solution keys: exact exercise ids, continuation pages and missing items', () => {
+  const t = { n: 1, end: 1, label: 'Exercises', title: '习题' }
+  const d = {
+    id: 'db',
+    title: '数据库',
+    filename: '数据库.pdf',
+    kind: 'lecture',
+    tasks: [t],
+    pages: [{ n: 1, text: '11.83\nExercises\nPractice Exercises: 11.1 11.10\nExercises: 11.2' }],
+  }
+  const key = {
+    ...d,
+    id: 'key',
+    title: '作业答案汇总',
+    kind: 'homework',
+    pages: [
+      { n: 1, text: '11.1 第一题\n甲' },
+      { n: 2, text: '乙\n11.10 第十题\n丙' },
+    ],
+  }
+  const result = solutions({ decks: [d, key] }, d, t)
+  assert.deepEqual(
+    result.originals.map((a) => a.n),
+    [1, 2],
+  )
+  assert.match(result.originals[0].text, /甲\n乙/)
+  assert.doesNotMatch(result.originals[0].text, /丙/)
+  assert.deepEqual(result.gaps[0].numbers, ['11.2'])
+  const sameName = { ...key, title: '数据库参考答案' }
+  assert.equal(solutions({ decks: [d, sameName] }, { ...d, kind: 'homework' }, t).originals[0].d, sameName)
+})
+
+test('compiler exercises use the original chapter workshop and an independently replayable LR(1) table', () => {
+  const answer = (code, n, label) => {
+    const d = {
+      id: 'compiler-' + code,
+      title: '编译',
+      filename: '编译.pdf',
+      kind: 'lecture',
+      pages: [],
+      tasks: [],
+    }
+    d.pages[n - 1] = { n, text: label }
+    return solutions({ id: 'compiler', decks: [d] }, d, { n, end: n, label })
+  }
+  assert.equal(answer('01', 127, '作业1-2').topic, 6)
+  const s = answer('04', 173, '作业4-2').prepared[0]
+  const table = buildTable('E→E∨E|EE|E*|(E)|i', 'LR(1)')
+  const blocks = s.split('~~~')
+  const data = blocks[5]
+    .trim()
+    .split('\n')
+    .slice(1)
+    .map((x) => x.trim().split(/\s+/).slice(1))
+  assert.equal(data.length, table.states.length)
+  for (const [i, row] of data.entries()) {
+    assert.equal(row.length, table.columns.length)
+    row.forEach((op, j) => {
+      const options = table.rows.get(String(i)).get(table.columns[j]) ?? ['-']
+      assert.ok(options.includes(op), i + ':' + table.columns[j] + ' ' + op)
+    })
+  }
+  const stack = [0],
+    input = [...'(i∨i)*(ii∨ii)(i∨i)*#']
+  const next = (c) => data[stack.at(-1)][table.columns.indexOf(c)]
+  for (const op of blocks[7].trim().split(/\s+/)) {
+    assert.equal(op, next(input[0]))
+    if (op === 'acc') break
+    if (op[0] === 's') {
+      stack.push(Number(op.slice(1)))
+      input.shift()
+    } else {
+      stack.length -= table.grammar.rules[Number(op.slice(1))].rhs.length
+      stack.push(Number(next('E')))
+    }
+  }
+  assert.deepEqual(input, ['#'])
+  assert.equal(next('#'), 'acc')
 })

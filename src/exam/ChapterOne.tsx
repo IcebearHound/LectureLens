@@ -49,7 +49,7 @@ const priorities = [
   [4, '1-3', '声明 32 位量 a=10、b=20 和未初始化的 c，用汇编将 a+b 写入 c。'],
 ] as const
 
-function TaskAnswer({ topic }: { topic: number }) {
+export function TaskAnswer({ topic }: { topic: number }) {
   return topic === 8 ? <Pipeline /> : topic === 6 ? <Postfix initial={4} /> : <Assembly />
 }
 

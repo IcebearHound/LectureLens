@@ -16,6 +16,7 @@ export type Category = Kind | ''
 export type Suggestion = { kind: Category; basis: string }
 export type TocItem = { n: number; title: string; level: number }
 export type Task = {
+  answer?: string
   kind: 'lab' | 'homework'
   n: number
   end: number

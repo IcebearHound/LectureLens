@@ -1487,6 +1487,7 @@ export function StudyView() {
               </button>
             </div>
           )}
+          {!cover && place.ppt && !immersive && <PageTasks />}
           {!cover && !place.ppt && !place.summary && (
             <>
               {!immersive && !guided && <PageTasks />}

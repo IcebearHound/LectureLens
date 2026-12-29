@@ -1,3 +1,4 @@
+import { HomeworkAnswer } from './HomeworkAnswer'
 import { Inline, Prose } from './Prose'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader } from './lens/portable'
@@ -239,10 +240,13 @@ function Assignment({ d, t }: { d: Deck; t: Task }) {
         </small>
       </button>
       <Lessons d={d} task={t} />
-      <button className="open-task link-btn" onClick={() => go({ deck: d.id, n: t.n, mode: 'page' })}>
-        看原题
-        <ChevronRight size={15} />
-      </button>
+      <div className="assignment-actions">
+        <HomeworkAnswer d={d} t={t} />
+        <button className="open-task link-btn" onClick={() => go({ deck: d.id, n: t.n, mode: 'page' })}>
+          看原题
+          <ChevronRight size={15} />
+        </button>
+      </div>
     </article>
   )
 }
@@ -465,6 +469,7 @@ export function PageTasks() {
             <strong>
               <Inline text={t.title === t.label ? t.title : t.label + ' · ' + t.title} />
             </strong>
+            {t.kind === 'homework' && <HomeworkAnswer d={deck} t={t} />}
             <Lessons d={deck} task={t} inline />
           </div>
         </div>
