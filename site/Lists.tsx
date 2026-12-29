@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { Blank, Marked, Modal } from '../src/common'
 import { OutlineMarks, OutlineRow, outlineMarkKey } from '../src/OutlineMarks'
+import { LessonTag } from '../src/exam/ReviewPriority'
 import { DefinitionText } from '../src/DefinitionText'
 import { exportAnnotations } from '../src/selectionRecords'
 import { download, useTeaching, type Activity } from '../src/model'
@@ -100,6 +101,7 @@ export function Outline({ current, jump, history }: { history: () => void } & Li
                   {groups.get(c.code)!.map((item) => (
                     <OutlineRow
                       markKey={outlineMarkKey('lesson', c.code, item.path)}
+                      badge={<LessonTag code={c.code} lesson={item.guide} />}
                       aria-current={item === current ? 'page' : undefined}
                       title={item.guide.title}
                       key={item.id}

@@ -175,10 +175,17 @@ export function OutlineRow({
   markKey,
   page,
   canOmit,
+  badge,
   title,
   children,
   ...button
-}: ComponentPropsWithRef<'button'> & { markKey: string; title: string; canOmit?: boolean; page?: number }) {
+}: ComponentPropsWithRef<'button'> & {
+  markKey: string
+  title: string
+  canOmit?: boolean
+  page?: number
+  badge?: ReactNode
+}) {
   const marks = useContext(Marks)!
   const mark = choices.find(({ value }) => value != null && value === marks.state[markKey])
   const Icon = mark?.icon || Ellipsis
@@ -204,6 +211,7 @@ export function OutlineRow({
       <button {...button} type="button" title={title}>
         {children}
       </button>
+      {badge}
       <button
         ref={actions}
         type="button"

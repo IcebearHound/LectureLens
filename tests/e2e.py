@@ -287,6 +287,24 @@ def check_slide_cover(page, base):
         page.get_by_role("menuitemradio", name=name, exact=True).click()
         expect(cover).to_have_count(count)
 
+    visit(51, chapter="11")
+    expect(loc(".review-hint .review-tag")).to_have_text("可跳过")
+    expect(cover).to_have_count(0)
+    choices = page.get_by_label("按复习建议筛选原页")
+    choices.select_option("重点")
+    expect(loc('.thumb[title^="第 51 页"]')).to_have_count(0)
+    loc('.thumb[title^="第 52 页"]').click()
+    expect(loc(".review-hint")).to_contain_text("作业 11-1")
+    expect(loc(".thumb .ppt-dot")).to_have_count(0)
+    thumb.click(button="right")
+    page.get_by_role("menuitemradio", name="待复习", exact=True).click()
+    click("已标记 1")
+    expect(loc(".thumb")).to_have_count(1)
+    expect(thumb.locator(".review-tag")).to_have_text("重点")
+    thumb.click(button="right")
+    page.get_by_role("menuitemradio", name="无标记", exact=True).click()
+    expect(loc(".thumb")).to_have_count(53)
+
 
 def run(page, base, model, home, *, atlas_only=False):
     page.set_default_timeout(6500)

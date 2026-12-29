@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Check, Circle, CircleCheck, Lightbulb, RotateCcw, Target, X } from 'lucide-react'
 import { useTeaching, placeKey, schedule, type Grade, type Place } from './model'
 import { ExamLink } from './exam/ExamLink'
+import { ReviewHint } from './exam/ReviewPriority'
 import { Marked } from './common'
 import { Prose, Inline } from './Prose'
 import { LessonBody } from './Labs'
@@ -22,6 +23,7 @@ export function LessonSurface({ children, go }: { children?: ReactNode; go: (p: 
       <h1>
         <Inline text={guide.title} />
       </h1>
+      <ReviewHint />
       <p className="slide-summary">
         <Marked text={guide.summary} only={guide.terms} />
       </p>

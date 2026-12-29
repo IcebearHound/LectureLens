@@ -1,0 +1,99 @@
+.review-tag {
+  display: inline-block;
+  vertical-align: middle;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #576073;
+  background: #edf0f5;
+}
+.review-tag[data-priority='重点'] {
+  color: #a33c26;
+  background: #ffebe4;
+}
+.review-tag[data-priority='了解'] {
+  color: #146657;
+  background: #e2f4ee;
+}
+.sections .outline-row:has(> .review-tag) {
+  grid-template-columns: minmax(0, 1fr) auto 29px;
+}
+.sections .outline-row:has(> .review-tag) > button:first-child {
+  gap: 6px;
+  padding-right: 3px;
+}
+.sections .outline-row:has(> .review-tag) > button:first-child > span {
+  white-space: normal;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.thumb small .review-tag {
+  margin: 0 5px 1px 0;
+}
+.priority-filter {
+  min-width: 0;
+  max-width: 108px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--accent-ink);
+  background: var(--light);
+  padding: 3px 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.review-hint {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #535d75;
+  margin: 0 0 12px;
+}
+.raw-card .review-hint {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.review-line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  text-align: left;
+}
+.review-line .review-tag {
+  font-size: 13px;
+  padding: 0 7px;
+}
+.review-line strong {
+  font-weight: 590;
+  font-variant-numeric: tabular-nums;
+}
+.review-hint summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+.review-hint summary::-webkit-details-marker {
+  display: none;
+}
+.review-hint summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--accent-ink);
+  font-weight: 540;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.review-hint details[open] svg {
+  transform: rotate(180deg);
+}
+.review-hint details > .review-line {
+  margin-top: 7px;
+}

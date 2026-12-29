@@ -1,5 +1,7 @@
 import { ReadingLookup, useTermClick } from './ReadingLookup'
 import { ExamNotice } from './exam/ExamLink'
+import { LessonTag, ReviewHint, ReviewTag } from './exam/ReviewPriority'
+import { levels, pagePriority, reviewCode } from './exam/priorities'
 import { useSlideCover } from './SlideCover'
 import { PptSurface } from './Ppt'
 import { usePptCopy } from './PptCopy'
@@ -126,10 +128,11 @@ function Sidebar({
   )
   const [expanded, setExpanded] = useState(deck.id)
   const [thumbs, setThumbs] = useState(!!place.ppt)
-  const [onlyMarked, filter] = useState(false)
+  const [filter, setFilter] = useState('')
+  const code = reviewCode(book, deck.code)
   useEffect(() => {
     setThumbs(!!place.ppt)
-    filter(false)
+    setFilter('')
   }, [place.ppt])
   const annotated = (n: number) => {
     const key = deck.id + ':page:' + n
@@ -142,7 +145,15 @@ function Sidebar({
     )
   }
   const markedPages = thumbs && place.ppt ? deck.pages.filter((p) => annotated(p.n)) : []
-  const filtered = !!(place.ppt && onlyMarked && markedPages.length)
+  const personal = filter === 'marked' && markedPages.length > 0
+  const buckets = useMemo(() => {
+    if (!code) return []
+    return levels
+      .map((level) => ({ level, pages: deck.pages.filter((p) => pagePriority(code, p)?.[2] === level) }))
+      .filter((group) => group.pages.length)
+  }, [code, deck.pages])
+  const reviewed = buckets.find((group) => group.level === filter)
+  const visiblePages = personal ? markedPages : (reviewed?.pages ?? deck.pages)
   const lecture = deck.kind === 'lecture'
   const siblings = book.decks.filter((d) => d.kind === deck.kind)
   const location = place.ppt
@@ -175,7 +186,7 @@ function Sidebar({
     if (r.y < b.y + 8 || r.bottom > b.bottom - 8) {
       parent.scrollTop += r.top - b.top - parent.clientHeight * 0.3
     }
-  }, [expanded, showLeft, thumbs, filtered, deck.id, gid, page.n, place.mode, place.n])
+  }, [expanded, showLeft, thumbs, filter, personal, deck.id, gid, page.n, place.mode, place.n])
   const choose = (d: Deck) => {
     if (d === deck) {
       setExpanded(expanded === d.id ? '' : d.id)
@@ -224,23 +235,40 @@ function Sidebar({
         </button>
       )}
       <div className="side-label spread">
-        <span>
-          {thumbs
-            ? '原页 · ' + deck.count + ' 页'
-            : lecture
-              ? '课程目录'
-              : deck.kind === 'textbook'
-                ? '教材目录'
-                : kindNames[deck.kind] + '目录'}
-        </span>
+        {thumbs && place.ppt && buckets.length > 0 ? (
+          <select
+            className="priority-filter"
+            aria-label="按复习建议筛选原页"
+            value={personal ? 'marked' : (reviewed?.level ?? '')}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="">全部 {deck.count} 页</option>
+            {buckets.map(({ level, pages }) => (
+              <option value={level} key={level}>
+                {level} {pages.length} 页
+              </option>
+            ))}
+            {personal && <option value="marked">个人标记</option>}
+          </select>
+        ) : (
+          <span>
+            {thumbs
+              ? '原页 · ' + deck.count + ' 页'
+              : lecture
+                ? '课程目录'
+                : deck.kind === 'textbook'
+                  ? '教材目录'
+                  : kindNames[deck.kind] + '目录'}
+          </span>
+        )}
         {thumbs && place.ppt && (
           <button
             className="link-quiet ppt-filter"
             disabled={!markedPages.length}
-            aria-pressed={filtered}
-            onClick={() => filter(!filtered)}
+            aria-pressed={personal}
+            onClick={() => setFilter(personal ? '' : 'marked')}
           >
-            {filtered ? '全部页' : '已标记 ' + markedPages.length}
+            {personal ? '全部页' : '已标记 ' + markedPages.length}
           </button>
         )}
         {!thumbs && lecture && !place.ppt && <PathEntry />}
@@ -262,7 +290,7 @@ function Sidebar({
                 <Inline text={deck.title} />
               </span>
             </button>
-            {(filtered ? markedPages : deck.pages).map((p) => (
+            {visiblePages.map((p) => (
               <OutlineRow
                 markKey={outlineMarkKey('slide', deck.id, p.n)}
                 page={p.n}
@@ -304,7 +332,16 @@ function Sidebar({
                     alt={hidden(p.n) ? '' : p.title}
                     style={{ aspectRatio: p.ratio }}
                   />
-                  <small>{hidden(p.n) ? '不讲内容' : <Inline text={p.title} />}</small>
+                  <small>
+                    {hidden(p.n) ? (
+                      '不讲内容'
+                    ) : (
+                      <>
+                        <ReviewTag span={pagePriority(code, p)} />
+                        <Inline text={p.title} />
+                      </>
+                    )}
+                  </small>
                 </div>
               </OutlineRow>
             ))}
@@ -314,6 +351,7 @@ function Sidebar({
             const open = expanded === d.id
             const isCurrent = d.id === deck.id
             const sections = lecture ? chapterSections(d) : []
+            const chapterCode = open && lecture ? reviewCode(book, d.code) : ''
             const toc = lecture
               ? []
               : d.toc.length
@@ -374,6 +412,7 @@ function Sidebar({
                       return (
                         <OutlineRow
                           markKey={outlineMarkKey('lesson', d.id, g.id)}
+                          badge={<LessonTag code={chapterCode} lesson={g} />}
                           key={g.id}
                           ref={here ? active : null}
                           aria-current={here ? 'location' : undefined}
@@ -397,9 +436,13 @@ function Sidebar({
                         const current = isCurrent && indices.includes(gid)
                         const complete = indices.every((idx) => state['done:' + d.id + ':guide:' + idx])
                         const start = d.guides[indices[0] - 1]
+                        const end = d.guides[indices[indices.length - 1] - 1]
                         return (
                           <OutlineRow
                             markKey={outlineMarkKey('section', d.id, sectionIdentity(d.id, label))}
+                            badge={
+                              <LessonTag code={chapterCode} lesson={{ start: start.start, end: end.end }} />
+                            }
                             canOmit={!!label}
                             key={label}
                             ref={current ? active : null}
@@ -654,6 +697,7 @@ function Original({
   }
   return (
     <>
+      <ReviewHint page={page} />
       {!ppt && d && p && (p.metrics.steps > 0 || !!p.examplePage) && (
         <div className="stage-ribbon">
           <StepButton d={d} p={p} />

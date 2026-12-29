@@ -105,6 +105,8 @@ def verify(base, output=None, sweep=False):
         first = element(".side-nav .sections .outline-row").first
         lesson = first.locator("button").first
         expect(lesson).to_have_text("编译器的定义与输入输出")
+        expect(first.locator(".review-tag")).to_have_text("了解")
+        expect(element(".lesson .review-hint")).to_contain_text("P9–11")
         flag = first.locator(".outline-mark-trigger")
         chapter = element(".side-nav .chapter-row").first
         menu = page.get_by_role("menu")
@@ -130,6 +132,7 @@ def verify(base, output=None, sweep=False):
         flag.click()
         item.filter(has_text="跳过").click()
         expect(flag).to_have_attribute("data-mark", "skip")
+        expect(first.locator(".review-tag")).to_have_text("了解")
         lesson.click()
         expect(page).to_have_url(base + "#/01/1")
         heading = element(".lesson h1")

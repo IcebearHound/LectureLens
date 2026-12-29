@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs'
 import { solutions } from '../src/homeworkAnswers.ts'
 import { buildTable, ruleText } from '../src/practice/grammar.ts'
 import { readGoals } from '../src/exam/goals.ts'
+import {
+  lessonPriorities,
+  mainPriority,
+  pagePriority,
+  priorities,
+  reviewCode,
+} from '../src/exam/priorities.ts'
 import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
 import { formulaRegions, plainFormulas, textLines } from '../src/formulaDetection.ts'
@@ -147,6 +154,54 @@ test('recalled state diagram and worked parser tables agree with the practice en
       )
     }
   }
+})
+
+test('compiler revision labels cover the teaching guides and key exercises but never replace omitted sections', () => {
+  const refs = JSON.parse(readFileSync(new URL('../site/compiler-originals.json', import.meta.url), 'utf8'))
+  const decks = Object.entries(refs).map(([code, { pages }]) => {
+    const text = readFileSync(new URL('../materials/' + code + '.guide', import.meta.url), 'utf8')
+    const guides = [...text.matchAll(/^(\d+)-(\d+):/gm)].map(([, a, b]) => ({ start: +a, end: +b }))
+    return { id: 'compiler-' + code, kind: 'lecture', code, count: pages, guides }
+  })
+  const book = { id: 'compiler', decks }
+  const at = (code, n) => pagePriority(code, { n, outline: false })?.[2]
+  for (const { code, count, guides } of decks) {
+    if (code === 'exam') continue
+    assert.equal(reviewCode(book, code), code)
+    let last = 0
+    for (const [a, b, , cue] of priorities[code]) {
+      assert.ok(last < a && a <= b && b <= count && cue.length > 0, code + ':' + a)
+      last = b
+    }
+    for (const guide of guides) {
+      const omit =
+        (code === '02' && guide.start === 65) || (code === '04' && guide.start >= 59 && guide.end <= 96)
+      assert.equal(!!mainPriority(lessonPriorities(code, guide)), !omit, code + ':' + guide.start)
+    }
+  }
+  for (const [code, pages] of Object.entries({
+    '01': [99, 112, 117, 127],
+    '02': [31, 39, 61, 63],
+    '03': [4, 40, 78, 82, 98, 122],
+    '04': [2, 12, 25, 57, 116, 143, 151, 160, 173],
+    '07': [63, 103, 135, 146, 208],
+    '08': [85, 93],
+    11: [19, 25, 44, 52],
+  }))
+    for (const n of pages) assert.equal(at(code, n), '重点', code + ':' + n)
+  assert.equal(at('08', 98), '可跳过')
+  assert.equal(at('07', 112), '了解')
+  assert.equal(at('04', 153), '可跳过')
+  const slr = { start: 128, end: 141, anchor: 134 }
+  assert.equal(mainPriority(lessonPriorities('04', slr), slr)[2], '可跳过')
+  assert.equal(at('11', 51), '可跳过')
+  assert.equal(mainPriority(lessonPriorities('11', { start: 48, end: 52 }))[2], '可跳过')
+  assert.equal(mainPriority(lessonPriorities('04', { start: 128, end: 158, pages: [134, 154] }))[2], '可跳过')
+  assert.equal(pagePriority('04', { n: 148, outline: true }), undefined)
+  assert.equal(reviewCode({ ...book, id: 'other' }, '04'), '')
+  assert.equal(reviewCode(book, 'exam'), '')
+  book.decks.find((d) => d.code === '04').count--
+  assert.equal(reviewCode(book, '04'), '')
 })
 
 test('every published exam objective has a worked problem, criterion and valid evidence pages', () => {

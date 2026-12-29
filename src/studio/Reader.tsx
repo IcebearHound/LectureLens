@@ -1,4 +1,5 @@
 import { useTermClick } from '../ReadingLookup'
+import { ReviewHint } from '../exam/ReviewPriority'
 import { ServiceDownload } from '../lens/Media'
 import { Clip, TextWithMath } from '../PdfText'
 import { regions } from '../pdfRanges'
@@ -466,6 +467,7 @@ export function StudioLesson({ unit, preview = false }: { unit: Article; preview
       <h1>
         <Prose text={unit.title} terms={false} />
       </h1>
+      {!preview && <ReviewHint lesson={unit} />}
       <p className="opening-question">
         <Prose text={unit.question} />
       </p>
