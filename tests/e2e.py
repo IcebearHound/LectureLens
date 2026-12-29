@@ -893,7 +893,7 @@ def run(page, base, model, home, *, atlas_only=False):
     goto("materials/homework")
     expect(loc(".assignment")).to_have_count(17)
     loc(".assignment").filter(has_text="作业1-2").locator(".answer-toggle").click()
-    expect(loc(".homework-answer .exam-result")).to_contain_text("后缀式")
+    expect(loc(".homework-answer .exam-result").first).to_contain_text("后缀式")
     press("Escape")
     loc(".assignment").filter(has_text="作业7-2").locator(".answer-toggle").click()
     expect(loc(".homework-answer")).to_contain_text("5.25")
