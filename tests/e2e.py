@@ -229,12 +229,25 @@ def check_slide_cover(page, base):
     loc = page.locator
     cover = loc(".slide-cover")
 
-    def visit(n, mode="ppt"):
-        page.goto(base + f"/#/compiler/study/compiler-04/{mode}/{n}")
+    def visit(n, mode="ppt", chapter="04"):
+        page.goto(base + f"/#/compiler/study/compiler-{chapter}/{mode}/{n}")
         expect(loc(".page-target b")).to_have_text(str(n), timeout=25000)
 
     def click(name):
         page.get_by_role("button", name=name, exact=True).click()
+
+    visit(65, chapter="02")
+    expect(cover).to_contain_text("2.4 文法的等价变换 · 第 65–82 页")
+    expect(loc(".thumb[data-covered]")).to_have_count(18)
+    click("确认查看")
+    expect(loc(".ppt-ink")).to_be_visible()
+    expect(loc(".thumb[data-covered]")).to_have_count(17)
+    for n in (66, 68, 73, 77, 82):
+        visit(n, chapter="02")
+        expect(cover).to_be_visible()
+    for n in (64, 83):
+        visit(n, chapter="02")
+        expect(cover).to_have_count(0)
 
     visit(59)
     expect(cover).to_contain_text("不讲内容")
@@ -256,9 +269,14 @@ def check_slide_cover(page, base):
     visit(96)
     click("全部确认查看")
     expect(loc(".thumb[data-covered]")).to_have_count(0)
+    visit(78, chapter="02")
+    expect(loc(".ppt-ink")).to_be_visible()
+    expect(loc(".thumb[data-covered]")).to_have_count(0)
     visit(75)
     expect(loc(".ppt-ink")).to_be_visible()
     click("恢复全部遮罩")
+    expect(cover).to_be_visible()
+    visit(65, "page", chapter="02")
     expect(cover).to_be_visible()
     for n in (58, 97):
         visit(n)

@@ -6,6 +6,7 @@ import { postfix, compareAnswer } from '../src/exam/expressionTrace.ts'
 import katex from 'katex'
 import { formulaRegions, plainFormulas, textLines } from '../src/formulaDetection.ts'
 import { dragBox, readableLayer, readBox, textRows, textSweep } from '../src/sourceText.ts'
+import { withOutlineTitles, sectionIdentity } from '../src/outlineTitles.ts'
 import { openLayer } from '../src/lens/textLayer.ts'
 import { gzipSync } from 'node:zlib'
 import { formulaGloss } from '../src/formulaGloss.ts'
@@ -149,6 +150,21 @@ test('translation uses the chosen session connection without reusing credentials
   assert.equal(translationChoice(), undefined)
   saveTranslation()
   assert.equal(translationChoice().local, true)
+})
+
+test('compiler §2.4 inherits the course correction in old packages without renaming personal marks', () => {
+  const section = '2.4 文法的等价变换'
+  const updated = section + '（不讲）'
+  const guide = { section, title: '保持语言不变的文法化简', start: 65, end: 82 }
+  const deck = { id: 'compiler-02', kind: 'lecture', guides: [guide] }
+  const book = { id: 'compiler', decks: [deck] }
+  const fixed = withOutlineTitles(book)
+  assert.equal(fixed.decks[0].guides[0].section, updated)
+  assert.equal(guide.section, section)
+  assert.equal(sectionIdentity(deck.id, updated), section)
+  assert.deepEqual(withOutlineTitles(fixed), fixed)
+  assert.equal(withOutlineTitles({ ...book, id: 'other' }).decks[0].guides[0].section, section)
+  assert.ok(readFileSync(new URL('../materials/02.guide', import.meta.url), 'utf8').includes('# ' + updated))
 })
 
 test('dragging horizontally selects real Unicode glyphs and isolates rows, including local OCR', async () => {

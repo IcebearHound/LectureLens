@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { EyeOff } from 'lucide-react'
 import { imgUrl, useRoom, type Book, type Study } from './model'
 import { outlineMarkKey } from './OutlineMarks'
+import { sectionIdentity } from './outlineTitles'
 import { PageImage } from './lens/Media'
 import { tab } from './preferences'
 
@@ -30,7 +31,8 @@ function omittedPages(book: Book, state: Study) {
     for (let i = 0; i < guides.length; i++) {
       const { section, start, end, title } = guides[i]
       const whole =
-        section && (label.test(section) || state[outlineMarkKey('section', id, section)] === 'omit')
+        section &&
+        (label.test(section) || state[outlineMarkKey('section', id, sectionIdentity(id, section))] === 'omit')
       if (!whole && !label.test(title)) continue
       let last = end
       if (whole) {

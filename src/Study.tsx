@@ -5,7 +5,7 @@ import { usePptCopy } from './PptCopy'
 import { usePageSelection, type SlideTools } from './PptSelection'
 import { inkKey } from './slideInk'
 import { Inline } from './Prose'
-import { outlineTitle } from './outlineTitles'
+import { outlineTitle, sectionIdentity } from './outlineTitles'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader, preload } from './lens/portable'
 import { hosted } from './service'
@@ -373,7 +373,7 @@ function Sidebar({ hidden }: { hidden: (n: number) => boolean }) {
                         const start = d.guides[indices[0] - 1]
                         return (
                           <OutlineRow
-                            markKey={outlineMarkKey('section', d.id, label)}
+                            markKey={outlineMarkKey('section', d.id, sectionIdentity(d.id, label))}
                             canOmit={!!label}
                             key={label}
                             ref={current ? active : null}

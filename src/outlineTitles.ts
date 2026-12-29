@@ -99,6 +99,14 @@ function readingLesson(article: Article): Article {
   }
 }
 
+// The published course package and older local snapshots predate this correction.
+// Keep the original section identity for previously saved outline marks.
+const grammarSection = '2.4 文法的等价变换'
+const omittedGrammar = grammarSection + '（不讲）'
+export function sectionIdentity(deck: string, section: string) {
+  return deck === 'compiler-02' && section === omittedGrammar ? grammarSection : section
+}
+
 export function withOutlineTitles(book: Book): Book {
   return {
     ...book,
@@ -108,7 +116,11 @@ export function withOutlineTitles(book: Book): Book {
         ...deck,
         guides: deck.guides.map((guide) => {
           const title = outlineTitle(guide.title)
-          return title === guide.title ? guide : { ...guide, title }
+          const section =
+            book.id === 'compiler' && deck.id === 'compiler-02' && guide.section === grammarSection
+              ? omittedGrammar
+              : guide.section
+          return title === guide.title && section === guide.section ? guide : { ...guide, title, section }
         }),
         lessons: deck.lessons?.map(readingLesson),
       }
