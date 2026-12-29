@@ -43,7 +43,7 @@
   padding: 4px;
   gap: 4px;
   border-radius: 12px;
-  background: #f1f2f9;
+  background: var(--track);
 }
 .past-tabs button {
   display: flex;
@@ -52,7 +52,7 @@
   padding: 10px 4px;
   border-radius: 9px;
   text-align: center;
-  color: #626780;
+  color: var(--dim);
 }
 .past-tabs span {
   font-size: 13px;
@@ -159,13 +159,13 @@
 .past-graph svg {
   width: min(100%, 410px);
   margin: 0 auto 6px;
-  color: #443994;
+  color: var(--accent-ink);
 }
 .past-actions :is(button, a) {
   min-height: 32px;
 }
 .past-actions > :nth-child(2) {
-  color: #626780;
+  color: var(--dim);
   font-size: 13px;
 }
 .past-actions [aria-expanded='true'] svg {
@@ -174,7 +174,7 @@
 .past-answer {
   margin: 9px 0;
   padding: 6px 0 6px clamp(12px, 2.5cqw, 26px);
-  border-left: 3px solid #c9beff;
+  border-left: 3px solid var(--accent-edge);
 }
 .past-answer p + p {
   margin-top: 12px;

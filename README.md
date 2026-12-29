@@ -10,6 +10,8 @@
 
 ## 在浏览器里试一遍
 
+- 点右上角齿轮，在「外观」选择「跟随系统」（默认）、「浅色」或「深色」。切换立即生效，浏览器会分别记住网页版和本机版的选择。原始课件和图片保留原色。
+
 - 从「考点精讲」旁的[往年原题](https://icebearhound.github.io/LectureLens/#/exam/1/papers)打开两份编译原理期末回忆和一份[汇编语言拓展](https://icebearhound.github.io/LectureLens/#/exam/1/papers-8086)。先做题，再逐题展开参考答案。条件不全的题会标明补充例题或解法。点「题型.pptx」下载 4 页题型说明，也可从编译题跳到对应原页。
 
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。

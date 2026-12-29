@@ -125,7 +125,7 @@
   width: fit-content;
   max-width: 100%;
   overflow: hidden;
-  border: 1px solid #dcd8f3;
+  border: 1px solid var(--accent-line);
   cursor: zoom-in;
 }
 .region-preview {

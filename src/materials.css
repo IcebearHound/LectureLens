@@ -24,16 +24,16 @@
     box-shadow 0.18s;
 }
 .material-tabs [data-kind='homework'] {
-  --tint: #fff1e2;
-  --color: #ae5b16;
+  --tint: var(--orange-bg);
+  --color: var(--orange);
 }
 .material-tabs [data-kind='lab'] {
-  --tint: #e3f9f4;
-  --color: #0e7d6b;
+  --tint: var(--mint-bg);
+  --color: var(--mint);
 }
 .material-tabs [data-kind='textbook'] {
-  --tint: #e7f2ff;
-  --color: #336bc5;
+  --tint: var(--blue-bg);
+  --color: var(--blue);
 }
 .material-tabs i,
 .lecture-number {
@@ -60,7 +60,7 @@
 }
 .material-tabs button[aria-pressed='true'] {
   border-color: #8972f6;
-  background: linear-gradient(120deg, #f5f3ff, #fff);
+  background: linear-gradient(120deg, var(--wash), var(--surface));
   box-shadow:
     0 0 0 1px #ac9aff,
     0 4px 15px #6432c90c;
@@ -95,7 +95,7 @@
 }
 .material-tools .filter {
   width: 252px;
-  background: white;
+  background: var(--surface);
 }
 .material-tools h3 svg,
 .volume-outline h4 svg,
@@ -147,7 +147,7 @@
   border-radius: 9px;
 }
 .homework-entry:hover {
-  background: #f3f1ff;
+  background: var(--wash);
 }
 .homework-entry span,
 .list-homework > h3 small {
@@ -242,8 +242,8 @@
 }
 .task-shortcut {
   font-weight: 540;
-  color: #875218;
-  background: #fff6ec;
+  color: var(--orange);
+  background: var(--orange-bg);
   gap: 6px;
   font-size: 12.5px;
   border-radius: 7px;
@@ -287,9 +287,9 @@
 }
 .task-title > span {
   font-size: 13px;
-  color: #825324;
+  color: var(--orange);
   font-weight: 620;
-  background: #fff5e9;
+  background: var(--orange-bg);
   border-radius: 7px;
   padding: 3px 9px;
   text-align: center;
@@ -308,7 +308,7 @@
   grid-column: 1/-1;
 }
 .task-check {
-  color: #adb4c9;
+  color: var(--muted);
   width: 26px;
   height: 30px;
   flex-shrink: 0;
@@ -320,7 +320,7 @@
 .completed .project-title strong {
   color: var(--dim);
   text-decoration: line-through;
-  text-decoration-color: #b4bbca;
+  text-decoration-color: var(--edge);
 }
 .completed .task-title span {
   background: var(--mint-bg);
@@ -467,9 +467,9 @@
   margin-left: 41px;
 }
 .project-files button {
-  background: #f6faf9;
-  color: #256c63;
-  border: 1px solid #d4ece8;
+  background: var(--mint-bg);
+  color: var(--mint);
+  border: 1px solid var(--mint-edge);
   font-family: var(--code);
   padding: 6px 10px;
 }
@@ -686,7 +686,7 @@
   font-size: 13px;
   margin: 0;
   color: var(--text);
-  background-color: #f8f9fd;
+  background-color: var(--soft);
   border: 1px solid var(--line);
   border-radius: 7px;
 }
@@ -730,7 +730,7 @@
 }
 @media (hover: hover) {
   .material-tabs button:hover {
-    border-color: #baaefe;
+    border-color: var(--accent-edge);
   }
   .slide-name:hover strong,
   .project-title:hover strong,
@@ -745,10 +745,10 @@
     color: var(--accent-ink);
   }
   .project-files button:hover {
-    background: #e1f6f0;
+    background: var(--mint-bg);
   }
   .task-shortcut:hover {
-    background: #ffe8ca;
+    background: var(--gold-bg);
   }
 }
 @media (max-width: 1040px) {
@@ -1011,7 +1011,7 @@
   }
 }
 .read-text {
-  background: #fff;
+  background: var(--surface);
 }
 .text-tools {
   display: flex;
@@ -1019,7 +1019,7 @@
   gap: 6px;
   color: var(--dim);
   padding: 10px 18px 10px 24px;
-  background: #fafaff;
+  background: var(--wash);
   border-bottom: 1px solid var(--line);
 }
 .text-tools > svg {
@@ -1079,17 +1079,17 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: inherit;
-  color: #232a42;
+  color: var(--ink);
   tab-size: 4;
 }
 .source-line .syntax-comment {
-  color: #488168;
+  color: var(--mint);
 }
 .source-line .syntax-str {
-  color: #a85916;
+  color: var(--orange);
 }
 .source-line .syntax-key {
-  color: #7043cf;
+  color: var(--accent-ink);
   font-weight: 650;
 }
 .app.immersive .text-body {
@@ -1214,7 +1214,7 @@
   white-space: pre;
   overflow-x: auto;
   padding: 14px;
-  background: #f5f6fc;
+  background: var(--soft);
   border-radius: 9px;
   line-height: 1.65;
   font-size: 14px;
@@ -1231,7 +1231,7 @@
   border: 1px solid var(--edge);
   border-radius: 8px;
   color: inherit;
-  background: white;
+  background: var(--surface);
   font: inherit;
 }
 .answer-generate textarea {
@@ -1245,7 +1245,7 @@
   margin-block: 10px;
 }
 .answer-generate [role='alert'] {
-  color: #ae3c28;
+  color: var(--danger);
 }
 .answer-source img {
   display: block;

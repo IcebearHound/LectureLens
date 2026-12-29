@@ -20,7 +20,7 @@ button.path-entry {
   align-items: center;
   border-radius: 10px;
   font-size: 13.5px;
-  background: #eeebff;
+  background: var(--light);
   color: var(--accent-ink);
 }
 .path-bar {
@@ -53,7 +53,7 @@ button.path-entry {
   font-weight: 400;
   color: var(--dim);
   padding-left: 9px;
-  border-left: 1px solid #d5cef7;
+  border-left: 1px solid var(--accent-line);
   min-width: 0;
   text-align: left;
 }
@@ -113,7 +113,7 @@ button.path-entry {
   min-height: 0;
 }
 .path-options {
-  background: #f9f9fd;
+  background: var(--soft);
   border-right: 1px solid var(--line);
   padding: 16px 12px;
 }
@@ -160,7 +160,7 @@ button.path-entry {
 }
 .path-lab {
   background: var(--wash);
-  border: 1px solid #e8e5fd;
+  border: 1px solid var(--accent-line);
   padding: 13px 16px;
 }
 .path-lab > span {
@@ -192,7 +192,7 @@ button.path-entry {
 }
 .path-list button {
   padding: 11px 9px;
-  color: #b9bed2;
+  color: var(--muted);
 }
 .path-list button > span {
   font-size: 12px;
@@ -227,7 +227,7 @@ button.path-entry {
   gap: 10px;
   padding: 21px 16px;
   justify-content: flex-start;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: var(--shadow);
@@ -258,7 +258,7 @@ button.path-entry {
   flex-direction: column;
   padding: 23px;
   gap: 17px;
-  background: #f9f9fd;
+  background: var(--soft);
   border-right: 1px solid var(--line);
   min-width: 0;
 }
@@ -303,7 +303,7 @@ button.path-entry {
   gap: clamp(14px, 2vw, 29px);
   border-bottom: 1px solid var(--line);
   margin-bottom: 22px;
-  background: white;
+  background: var(--surface);
   position: sticky;
   top: 68px;
   z-index: 1;
@@ -343,7 +343,7 @@ button.path-entry {
 .work-hint {
   background: var(--wash);
   border-radius: 9px;
-  color: #504b74;
+  color: var(--secondary);
   padding: 11px 15px;
   margin: 16px 0 0;
 }
@@ -390,15 +390,15 @@ button.path-entry {
 }
 .work-table .conflict,
 .work-table .current-cell {
-  color: #ae4d17;
-  background: #fff0de;
+  color: var(--orange);
+  background: var(--orange-bg);
   padding: 2px 6px;
   border-radius: 5px;
 }
 .work-table .current-cell {
   background: var(--light);
   color: var(--accent-ink);
-  outline: 1px solid #d4cef9;
+  outline: 1px solid var(--accent-line);
 }
 .work-lines {
   display: flex;
@@ -406,7 +406,7 @@ button.path-entry {
   gap: 9px;
   padding: 14px 17px;
   border-radius: 10px;
-  background: #fafafe;
+  background: var(--soft);
   border: 1px solid var(--line);
 }
 .work-lines > div {
@@ -447,7 +447,7 @@ button.path-entry {
   border-radius: 6px;
   font-size: 13px;
   background: var(--paper);
-  color: #615683;
+  color: var(--secondary);
 }
 .step-bar {
   margin-top: 16px;
@@ -477,7 +477,7 @@ button.path-entry {
 .outgoing button {
   color: var(--accent-ink);
   background: var(--light);
-  border-color: #cec5ff;
+  border-color: var(--accent-edge);
 }
 .outgoing button {
   border-color: transparent;
@@ -485,7 +485,7 @@ button.path-entry {
 .item-box {
   margin-top: 15px;
   padding: 15px 20px;
-  background: #fbfbfe;
+  background: var(--soft);
   border-radius: 11px;
   border: 1px solid var(--line);
   display: grid;
@@ -524,8 +524,8 @@ button.path-entry {
   line-height: 1.7;
   padding: 12px 14px;
   border-radius: 9px;
-  background: #fff5e9;
-  color: #9e5027;
+  background: var(--orange-bg);
+  color: var(--orange);
   margin: 16px 0 5px;
 }
 .lab-warning > svg {
@@ -534,19 +534,19 @@ button.path-entry {
 @media (hover: hover) {
   .path-list button:hover,
   .path-options button:not([aria-pressed='true']):hover {
-    background: #f2f3fb;
+    background: var(--track);
   }
   .path-entry:hover,
   .work-tabs button:hover {
-    color: #4022c9;
+    color: var(--accent-ink);
   }
   .review-labs > div + div button:hover,
   .path-lab:hover,
   .practice-link:hover,
   .state-chips button:hover {
     color: var(--accent-ink);
-    border-color: #c7bdfe;
-    background: #e9e5ff;
+    border-color: var(--accent-edge);
+    background: var(--accent-hover);
   }
 }
 @media (min-width: 981px) and (max-width: 1190px) {

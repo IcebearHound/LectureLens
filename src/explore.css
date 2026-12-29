@@ -75,13 +75,13 @@
   gap: 9px;
   border: 1px solid var(--edge);
   border-radius: 10px;
-  background: #fafbfe;
-  color: #81889b;
+  background: var(--soft);
+  color: var(--muted);
   padding: 0 12px;
   min-width: 0;
 }
 .filter:focus-within {
-  border-color: #b4a6ff;
+  border-color: var(--accent-edge);
 }
 .filter input {
   flex: 1;
@@ -127,7 +127,7 @@
   font-weight: 610;
 }
 .first-look span {
-  color: #345d55;
+  color: var(--mint);
 }
 .term-sources button[aria-pressed='true'],
 .term-sources button:hover {
@@ -227,8 +227,8 @@
   color: var(--dim);
 }
 .filter-saved[aria-pressed='true'] {
-  background: #fdf2d9;
-  color: #a36a16;
+  background: var(--gold-bg);
+  color: var(--gold);
 }
 .term-list {
   flex: 1;
@@ -266,10 +266,10 @@
   font-weight: 500;
 }
 .term-list button > svg {
-  color: #9da3b5;
+  color: var(--muted);
 }
 .term-list button:hover {
-  background: #f8f9fc;
+  background: var(--soft);
 }
 .term-list button[aria-pressed='true'] {
   background: var(--light);
@@ -279,7 +279,7 @@
   color: var(--accent);
 }
 .term-list button[aria-pressed='true'] span {
-  color: #776ba6;
+  color: var(--accent);
 }
 .list-stats {
   padding: 12px 21px;
@@ -375,7 +375,7 @@
   overflow: hidden;
 }
 .batch-scroll .batch-item.chosen {
-  border-color: #b7aff7;
+  border-color: var(--accent-edge);
 }
 .batch-scroll .draft {
   display: block;
@@ -545,10 +545,10 @@
   align-items: center;
   justify-content: space-between;
   background:
-    radial-gradient(farthest-side at 78% 60%, #dfd6ff 0, #efeaff00 110%),
-    linear-gradient(112deg, #f3f1ff 10%, #edebff 90%);
+    radial-gradient(farthest-side at 78% 60%, var(--accent-hover) 0, #efeaff00 110%),
+    linear-gradient(112deg, var(--wash) 10%, var(--light) 90%);
   padding: 32px 42px;
-  border-color: #e2ddfa;
+  border-color: var(--accent-line);
 }
 .review-banner > div:first-child {
   min-width: 0;
@@ -568,7 +568,7 @@
 }
 .review-banner p {
   font-size: 14px;
-  color: #636580;
+  color: var(--dim);
   margin: 6px 0 18px;
 }
 .review-banner .primary-btn {
@@ -584,9 +584,9 @@
 .fast-actions select {
   width: auto;
   padding: 8px;
-  background: #ffffff9c;
+  background: var(--surface);
   color: var(--text);
-  border-color: #d8d4f6;
+  border-color: var(--accent-line);
 }
 .why-card {
   margin-left: 10px;
@@ -691,16 +691,16 @@
   flex-shrink: 0;
 }
 .review-grid > button:nth-child(1) > span {
-  color: #be7040;
-  background: #fff2e8;
+  color: var(--orange);
+  background: var(--orange-bg);
 }
 .review-grid > button:nth-child(3) > span {
-  color: #148f76;
-  background: #e4f8f3;
+  color: var(--mint);
+  background: var(--mint-bg);
 }
 .review-grid > button:nth-child(4) > span {
-  color: #7280e4;
-  background: #eef1ff;
+  color: var(--accent);
+  background: var(--blue-bg);
 }
 .review-grid > button > svg {
   margin-left: auto;
@@ -721,7 +721,7 @@
   font-weight: 450;
 }
 .review-grid > button:hover:enabled {
-  border-color: #cebefd;
+  border-color: var(--accent-edge);
   box-shadow: 0 6px 24px #2b20660a;
   transform: translateY(-2px);
 }
@@ -761,7 +761,7 @@
 }
 .review-run .progress-track {
   height: 6px;
-  background: #e6e7ef;
+  background: var(--track);
 }
 .practice {
   margin-top: 24px;
@@ -829,8 +829,8 @@
   padding-top: 25px;
 }
 .rating button {
-  color: #a45324;
-  background: #fff1e6;
+  color: var(--orange);
+  background: var(--orange-bg);
   flex-direction: column;
   padding: 11px 14px;
   gap: 3px;
@@ -840,11 +840,11 @@
   max-width: 190px;
 }
 .rating button:nth-child(2) {
-  color: #5640d3;
+  color: var(--accent-ink);
   background: var(--light);
 }
 .rating button:nth-child(3) {
-  color: #09725c;
+  color: var(--mint);
   background: var(--mint-bg);
 }
 .rating button:hover {
@@ -867,7 +867,7 @@
   flex-wrap: wrap;
 }
 .notebook-tools .filter {
-  background: white;
+  background: var(--surface);
   max-width: 260px;
 }
 .clip {
@@ -904,6 +904,7 @@
 /* Dialogs share native focus management and Escape behavior. */
 .modal {
   border: none;
+  background: var(--surface);
   padding: 0;
   border-radius: 19px;
   box-shadow:
@@ -919,7 +920,7 @@
   margin: auto;
 }
 .modal::backdrop {
-  background: #21233e52;
+  background: var(--scrim);
   backdrop-filter: blur(3px);
 }
 .modal > header {
@@ -931,7 +932,7 @@
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
-  background: white;
+  background: var(--surface);
   z-index: 2;
 }
 .modal > header h2 {
@@ -1049,7 +1050,7 @@
 }
 .course-row.current {
   background: var(--wash);
-  border-color: #d7d0fa;
+  border-color: var(--accent-line);
 }
 .course-row .course-pick {
   flex: 1;
@@ -1200,8 +1201,8 @@
   overflow-wrap: anywhere;
 }
 .dropzone {
-  border: 1.5px dashed #b8aaf7;
-  background: #faf9ff;
+  border: 1.5px dashed var(--accent-edge);
+  background: var(--wash);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1211,7 +1212,7 @@
   padding: 25px 16px;
 }
 .dropzone.dragging {
-  background: #f0eaff;
+  background: var(--light);
   border-color: var(--accent);
 }
 .dropzone.compact {
@@ -1223,7 +1224,7 @@
 .import-modal .form-actions {
   position: sticky;
   bottom: 0;
-  background: white;
+  background: var(--surface);
   padding: 14px 0;
   margin-top: 15px;
   z-index: 1;
@@ -1329,7 +1330,7 @@
 }
 .job[data-state='error'] svg,
 .job[data-state='error'] small {
-  color: #b75239;
+  color: var(--danger);
 }
 .job[data-state='active'] svg,
 .job[data-state='waiting'] svg {
@@ -1395,7 +1396,7 @@
   margin: 1px 0 3px;
 }
 .import-progress progress::-webkit-progress-bar {
-  background-color: #deddf4;
+  background-color: var(--accent-line);
 }
 .import-progress progress::-webkit-progress-value {
   border-radius: 6px;
@@ -1451,7 +1452,7 @@
 }
 .model-choices button[aria-pressed='true'] {
   background: var(--wash);
-  border-color: #c3b8fd;
+  border-color: var(--accent-edge);
   color: var(--accent-ink);
 }
 .model-choices button div {
@@ -1665,7 +1666,7 @@
 .result-list > button > span {
   font-size: 12px;
   color: var(--accent);
-  background: #f0edff;
+  background: var(--light);
   flex-shrink: 0;
   padding: 5px 7px;
   border-radius: 7px;

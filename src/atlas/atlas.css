@@ -52,7 +52,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: white;
+  background: var(--surface);
   border-right: 1px solid var(--line);
   --inset: clamp(16px, 1.42vw, 24px);
 }
@@ -105,14 +105,14 @@
 .atlas-search:focus-within {
   border-color: #a493ff;
   box-shadow: 0 0 0 3px var(--wash);
-  background: white;
+  background: var(--surface);
 }
 .index-modes {
   display: flex;
   margin: 16px var(--inset) 12px;
   padding: 4px;
   border-radius: 10px;
-  background: #f1f2f8;
+  background: var(--track);
   gap: 3px;
 }
 .index-modes button {
@@ -124,7 +124,7 @@
   gap: 4px;
 }
 .index-modes button[aria-pressed='true'] {
-  background: white;
+  background: var(--surface);
   box-shadow: 0 1px 5px #2d357512;
   color: var(--accent-ink);
   font-weight: 620;
@@ -179,14 +179,14 @@
   z-index: 1;
   gap: 10px;
   padding: 12px 8px;
-  background: white;
+  background: var(--surface);
 }
 .index-chapter em,
 .index-chapter small,
 .index-item small {
   font-size: 12px;
   font-weight: 520;
-  color: #828aa1;
+  color: var(--muted);
   font-style: normal;
 }
 .index-chapter em {
@@ -236,7 +236,7 @@
 }
 .index-item:hover,
 .staged-list button:hover {
-  background: #f6f7fb;
+  background: var(--soft);
 }
 .index-item[aria-current],
 .staged-list button[aria-current='true'] {
@@ -354,9 +354,9 @@
 .atlas-paper,
 .study-atlas,
 .recall-entry {
-  border: 1px solid #e1e4ef;
+  border: 1px solid var(--edge);
   border-radius: 16px;
-  background: white;
+  background: var(--surface);
   box-shadow: var(--shadow);
 }
 .chapter-strip {
@@ -403,7 +403,7 @@
   --peak: 53%;
 }
 .band-meta {
-  --band: #d8dbea;
+  --band: var(--scroll);
   --peak: 24%;
 }
 .band-concern {
@@ -441,7 +441,7 @@
   content: '';
   position: absolute;
   inset: 0 -1px -4px;
-  background: #f2efff;
+  background: var(--light);
   z-index: -1;
   border-radius: 2px;
 }
@@ -450,11 +450,11 @@
 }
 .atlas-plot button[aria-current] i {
   height: 100%;
-  background: #4a30c7;
+  background: var(--accent-ink);
 }
 .atlas-plot button[aria-current]:after {
   content: '';
-  background: #452ac3;
+  background: var(--accent-ink);
   width: 7px;
   height: 7px;
   position: absolute;
@@ -494,8 +494,8 @@
 .strip-pages button {
   font-size: 12px;
   line-height: 1;
-  background: #f5f6fb;
-  border: 1px solid #eceef6;
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: 6px;
   min-width: 27px;
   padding: 0 7px;
@@ -504,7 +504,7 @@
 .strip-pages button[aria-current] {
   color: var(--accent-ink);
   background: var(--light);
-  border-color: #d0c6ff;
+  border-color: var(--accent-edge);
   font-weight: 690;
 }
 .strip-footer small {
@@ -603,7 +603,7 @@
   display: block;
   width: 100%;
   cursor: zoom-in;
-  background: #fafbfe;
+  background: var(--soft);
   border-radius: 11px;
   border: 1px solid var(--edge);
   overflow: hidden;
@@ -625,7 +625,7 @@
   border-top: 1px solid var(--edge);
 }
 .atlas-zoom:hover {
-  border-color: #bcaeff;
+  border-color: var(--accent-edge);
 }
 .atlas-zoom:hover > span {
   color: var(--accent-ink);
@@ -655,14 +655,14 @@
   font-weight: 610;
 }
 .atlas-step-btn:hover {
-  background: #e1dcff;
+  background: var(--accent-hover);
 }
 .stage-ribbon {
   display: flex;
   align-items: center;
   gap: 14px;
   padding: 6px 15px;
-  background: #fbfaff;
+  background: var(--wash);
   color: var(--dim);
   font-size: 13px;
   border-bottom: 1px solid var(--line);
@@ -678,12 +678,12 @@
   font-size: 13px;
 }
 .stage-ribbon .atlas-step-btn {
-  background: var(--accent);
+  background: var(--primary);
   color: white;
   padding: 6px 11px;
 }
 .stage-ribbon .atlas-step-btn:hover {
-  background: var(--accent-ink);
+  background: var(--primary-hover);
 }
 @container (max-width: 420px) {
   .stage-ribbon {
@@ -806,7 +806,7 @@
   z-index: 2;
 }
 .native-grid .unfilled {
-  background: repeating-linear-gradient(135deg, #fafbfe 0 4px, #f3f4fa 4px 5px);
+  background: repeating-linear-gradient(135deg, var(--soft) 0 4px, var(--soft) 4px 5px);
 }
 .table-shelf > div .native-grid tr:hover td:not(.unfilled),
 .native-grid .test-cell[data-guide] {
@@ -845,7 +845,7 @@
   background: var(--light);
 }
 .test-cell button[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--primary);
   color: white;
   font-weight: 600;
 }
@@ -909,7 +909,7 @@
   display: block;
   width: 100%;
   field-sizing: content;
-  background: white;
+  background: var(--surface);
   cursor: text;
 }
 .modal .fg-values input[data-lit],
@@ -950,8 +950,8 @@
 }
 .fg-check button[data-bad],
 .modal .fg-values input[aria-invalid='true'] {
-  color: #a23824;
-  background: #ffe0d4;
+  color: var(--danger);
+  background: var(--danger-bg);
   font-weight: 700;
 }
 .fg-check button:hover,
@@ -1081,7 +1081,7 @@
   padding: 6px 0;
 }
 .expression-links button {
-  background: white;
+  background: var(--surface);
   color: var(--accent-ink);
   font-size: 13px;
   padding: 5px 9px;
@@ -1126,7 +1126,7 @@
 .reason > div span,
 .inspect-thumbs button {
   font-size: 12px;
-  color: #636b87;
+  color: var(--dim);
   border-radius: 6px;
   background: var(--paper);
   padding: 3px 7px;
@@ -1230,8 +1230,8 @@
 }
 .atlas-insight.caution,
 .pending-line {
-  background: #fff6ec;
-  color: #98511a;
+  background: var(--orange-bg);
+  color: var(--orange);
   padding: 11px 14px;
   border-radius: 9px;
   font-size: 14px;
@@ -1291,7 +1291,7 @@
   border-radius: 7px;
 }
 .claim-compare > div {
-  color: #98511a;
+  color: var(--orange);
 }
 .claim-compare > button {
   background: var(--wash);
@@ -1325,8 +1325,8 @@
   display: inline-block;
   max-width: 100%;
   vertical-align: top;
-  background: #ffedba;
-  color: #793e04;
+  background: var(--gold-bg);
+  color: var(--gold);
   border-radius: 3px;
 }
 .page-intel .pending-line > span {
@@ -1369,7 +1369,7 @@
   margin-top: 10px;
 }
 .recall-answer {
-  border-top: 1px solid #e2defb;
+  border-top: 1px solid var(--accent-line);
   padding-top: 5px;
 }
 .recall-answer p {
@@ -1389,7 +1389,7 @@
 .atlas-tags button {
   font-size: 13px;
   border-radius: 8px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   padding: 6px 11px;
   min-height: 33px;
@@ -1402,7 +1402,7 @@
 .atlas-tags button:hover,
 .strip-pages button:hover {
   background: var(--light);
-  border-color: #c7bfff;
+  border-color: var(--accent-edge);
   color: var(--accent-ink);
 }
 .atlas-references {
@@ -1425,7 +1425,7 @@
   flex-wrap: wrap;
 }
 .atlas-tags button {
-  background: #f6f7fc;
+  background: var(--soft);
   text-align: left;
   overflow-wrap: anywhere;
 }
@@ -1560,7 +1560,7 @@
   margin-left: auto;
 }
 .recall-entry:hover {
-  border-color: #b9adff;
+  border-color: var(--accent-edge);
 }
 .practice .recall-flash h2 {
   font-size: clamp(20px, 2.4vw, 27px);
@@ -1662,7 +1662,7 @@
 }
 .staged-changes .step-cue span {
   color: var(--accent-ink);
-  background: #e8e4ff;
+  background: var(--light);
 }
 .staged-changes :is(.step-cue, .step-meaning) p {
   font-family: inherit;
@@ -1772,18 +1772,18 @@
   font-size: 12px;
   font-weight: 620;
   color: var(--mint);
-  background: #daf5ee;
+  background: var(--mint-bg);
   padding: 2px 8px;
   flex: none;
   border-radius: 5px;
 }
 .staged-changes .event-out span {
   color: var(--orange);
-  background: #ffe8da;
+  background: var(--orange-bg);
 }
 .staged-changes :is(.event-move, .event-accent) span {
   color: var(--accent-ink);
-  background: #e6e2ff;
+  background: var(--light);
 }
 .staged-changes p {
   font-family: var(--code);
@@ -1840,7 +1840,7 @@
 .paired-grid > aside {
   padding-inline: 17px;
   min-width: 0;
-  background: #fafafe;
+  background: var(--soft);
 }
 .method-pair {
   display: flex;
@@ -1940,7 +1940,7 @@
 }
 .rule-nav button {
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   width: 28px;
   height: 28px;
 }
@@ -2167,7 +2167,7 @@
   margin: 8px 0;
 }
 .connect-info p {
-  color: #216655;
+  color: var(--mint);
   font-size: 13px;
 }
 

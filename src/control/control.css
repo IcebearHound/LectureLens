@@ -12,7 +12,7 @@
   height: 8px;
 }
 .top-actions .service-link i {
-  box-shadow: 0 0 0 2px white;
+  box-shadow: 0 0 0 2px var(--surface);
   position: absolute;
   top: 6px;
   left: 20px;
@@ -108,7 +108,7 @@
   justify-self: start;
 }
 .pair-form .port-input {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--edge);
   border-radius: 9px;
   display: flex;
@@ -170,7 +170,7 @@
 .control-grid > aside {
   padding: 20px 13px;
   border-right: 1px solid var(--line);
-  background: #f9faff;
+  background: var(--soft);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -193,7 +193,7 @@
   gap: 12px;
   line-height: 1.55;
   border-radius: 9px;
-  color: #515771;
+  color: var(--secondary);
   font-size: 14px;
   text-decoration: none;
 }
@@ -239,15 +239,15 @@
   border-radius: 16px;
   padding: 15px 21px;
   overflow: hidden;
-  background: linear-gradient(107deg, #f4f2ff 0%, #ececff 58%, #e1f7f7 100%);
-  border: 1px solid #e1e2fc;
+  background: linear-gradient(107deg, var(--wash) 0%, var(--light) 58%, var(--mint-bg) 100%);
+  border: 1px solid var(--accent-line);
 }
 .control-hero .control-status {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 19px;
-  color: #292657;
+  color: var(--heading);
   font-weight: 680;
 }
 .control-hero .control-status i {
@@ -259,12 +259,12 @@
   background: none;
   padding: 0;
   font: 500 13px/1.8 var(--code);
-  color: #534a8d;
+  color: var(--accent-ink);
   margin: 2px 0;
 }
 .control-hero p {
   font-size: 13px;
-  color: #555d84;
+  color: var(--secondary);
 }
 .control-hero .link-btn {
   margin-top: 10px;
@@ -284,7 +284,7 @@
   width: 66px;
   padding: 17px;
   border-radius: 18px;
-  background: white;
+  background: var(--surface);
   box-shadow: 0 7px 20px #372dcb0e;
   stroke-width: 1.7;
 }
@@ -306,7 +306,7 @@
   height: 10px;
   border-radius: 50%;
   background: #16ab8e;
-  box-shadow: 0 0 0 5px #e9fcf7;
+  box-shadow: 0 0 0 5px var(--mint-bg);
 }
 .backend-update {
   font-size: 13px;
@@ -409,7 +409,7 @@
   font-size: 15px;
   font-style: normal;
   font-weight: 550;
-  color: #686498;
+  color: var(--accent);
 }
 .control-metrics small,
 .control-job small,
@@ -466,7 +466,7 @@
   overflow-wrap: anywhere;
 }
 .control-tools svg {
-  color: #8487a5;
+  color: var(--muted);
   width: 16px;
   height: 16px;
 }
@@ -532,7 +532,7 @@
   font-size: 16px;
 }
 .control-callout p {
-  color: #316354;
+  color: var(--mint);
   overflow-wrap: anywhere;
 }
 .control-callout.problem,
@@ -562,7 +562,7 @@
   align-items: center;
   gap: 10px;
   color: var(--accent-ink);
-  border: 1px solid #c7c0f9;
+  border: 1px solid var(--accent-edge);
   background: var(--wash);
   padding: 5px 9px 5px 15px;
   border-radius: 10px;

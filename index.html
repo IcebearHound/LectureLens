@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <meta name="referrer" content="no-referrer" />
@@ -11,18 +12,21 @@
       content="阅读公开课和 .lens 课程包，连接本机服务，把课件变成可操作的分步精讲。"
     />
     <title>LectureLens · 课件学习</title>
+    <script type="module" blocking="render" src="/src/entry.tsx"></script>
   </head>
   <body>
     <div id="root">
-      <div role="status" style="margin: 36vh auto; text-align: center; color: #626b85; font: 15px system-ui">
+      <div
+        role="status"
+        style="margin: 36vh auto; text-align: center; color: var(--dim); font: 15px system-ui"
+      >
         正在打开 LectureLens…
         <progress
           aria-label="加载学习界面"
-          style="display: block; margin: 14px auto; accent-color: #6043df"
+          style="display: block; margin: 14px auto; accent-color: var(--accent)"
         ></progress>
       </div>
     </div>
     <noscript>请启用 JavaScript，以使用术语解析与交互推演。</noscript>
-    <script type="module" src="/src/entry.tsx"></script>
   </body>
 </html>

@@ -44,22 +44,22 @@
   color: var(--accent-ink);
 }
 .tour-meter [aria-current] i {
-  background: var(--accent);
+  background: var(--primary);
   color: white;
 }
 .tour-showcase {
   background-color: var(--wash);
-  background-image: radial-gradient(#cec7fa 0.8px, transparent 0.8px);
+  background-image: radial-gradient(var(--accent-edge) 0.8px, transparent 0.8px);
   background-size: 14px 14px;
   padding: 23px 32px;
   border-block: 1px solid var(--line);
 }
 .tour-paper {
-  background: white;
+  background: var(--surface);
   min-height: 208px;
   padding: 23px 27px;
   box-shadow: 0 6px 18px #46319412;
-  border: 1px solid #e1dcff;
+  border: 1px solid var(--accent-hover);
   border-radius: 15px;
 }
 .tour-paper > small {
@@ -219,7 +219,7 @@
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 15px;
-  background: white;
+  background: var(--surface);
   text-align: left;
   text-decoration: none;
   color: var(--dim);

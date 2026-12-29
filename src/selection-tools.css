@@ -27,10 +27,10 @@
   color: var(--dim);
 }
 .selection-menu .selection-highlight > svg:first-child {
-  color: #986000;
+  color: var(--gold);
 }
 ::highlight(lecture-selection) {
-  background-color: #ffcc3d85;
+  background-color: var(--highlight);
 }
 ::highlight(lecture-comment) {
   background-color: #aa80ff4f;
@@ -38,7 +38,7 @@
 }
 ::highlight(lecture-definition) {
   background-color: #52d9af30;
-  text-decoration: underline double #08775d;
+  text-decoration: underline double var(--mint);
 }
 .selection-dialog {
   width: min(580px, 94vw);
@@ -91,7 +91,7 @@
   overflow-wrap: anywhere;
 }
 .selection-content .selection-error {
-  color: #9c283d;
+  color: var(--danger);
 }
 .selection-list > button {
   display: grid;

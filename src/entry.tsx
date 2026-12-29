@@ -1,3 +1,4 @@
+import './theme'
 import { createRoot } from 'react-dom/client'
 import { address, hosted, launchPort } from './service'
 import { launch } from './landing'
@@ -28,7 +29,13 @@ async function startReader() {
       <img src="./mark.svg" width={42} height={42} alt="LectureLens" />
       <p role="status">正在连接网页版…</p>
       <button
-        style={{ border: 'none', background: 'none', color: '#593bd6', cursor: 'pointer', font: 'inherit' }}
+        style={{
+          border: 'none',
+          background: 'none',
+          color: 'var(--accent-ink)',
+          cursor: 'pointer',
+          font: 'inherit',
+        }}
         onClick={() => skip.abort()}
       >
         直接打开本机版

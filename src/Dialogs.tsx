@@ -1,5 +1,6 @@
 import { ServiceDownload } from './lens/Media'
 import { Versions } from './control/Version'
+import { Appearance } from './control/WorkspaceTools'
 import { BackgroundDownload } from './studio/OfflineModels'
 import { ImportProgress } from './ImportProgress'
 import { jobPercent } from './importTotals'
@@ -1375,6 +1376,7 @@ export function Settings({
   return (
     <Modal title="学习设置" close={close} className="settings-modal">
       <form className="modal-content" onSubmit={submit}>
+        <Appearance />
         <Versions launcher={lib.launcher} />
         <h3>问答方式</h3>
         <div className="model-choices">

@@ -10,13 +10,13 @@
   font-size: 1.015em;
   line-height: 1.73;
   font-weight: 530;
-  color: #48436c;
+  color: var(--text);
 }
 .studio-lesson .opening-bridge {
   margin: 12px 0 0;
   padding: 13px 16px;
-  color: #39375c;
-  background: #f6f6fb;
+  color: var(--ink);
+  background: var(--soft);
   border-radius: 10px;
   font-size: 0.96em;
 }
@@ -75,7 +75,7 @@
 .step-toolbar .step-index span {
   font-size: 12px;
   font-weight: 500;
-  color: #7769bd;
+  color: var(--accent);
 }
 .step-toolbar h2 {
   min-width: 0;
@@ -93,7 +93,7 @@
   margin-left: auto;
 }
 .step-buttons .icon-btn {
-  color: #504777;
+  color: var(--secondary);
   width: 32px;
   height: 32px;
   border: 1px solid var(--edge);
@@ -105,7 +105,7 @@
 .next-step,
 .work-walk .primary-btn {
   color: white;
-  background: var(--accent);
+  background: var(--primary);
   border-radius: 9px;
   padding: 7px 11px 7px 14px;
   min-height: 33px;
@@ -117,7 +117,7 @@
 }
 .step-buttons .next-step:enabled:hover,
 .work-walk .primary-btn:enabled:hover {
-  background: var(--accent-ink);
+  background: var(--primary-hover);
   color: white;
 }
 .step-track {
@@ -133,7 +133,7 @@
   height: 20px;
   padding: 8px 0;
   background-clip: content-box;
-  background-color: #e9eaf4;
+  background-color: var(--track);
   border-radius: 10px;
 }
 .step-track button[aria-current='step'],
@@ -141,7 +141,7 @@
   background-color: var(--accent);
 }
 .step-track button.played {
-  background-color: #b9affc;
+  background-color: var(--accent-edge);
 }
 .board-index {
   margin-bottom: 16px;
@@ -174,12 +174,12 @@
 .diagram {
   padding: clamp(14px, 2.6cqw, 27px);
   background:
-    radial-gradient(#deddff 0.85px, transparent 0.9px) 0 0 /16px 16px,
-    linear-gradient(112deg, #f5f4ff 5%, #f0f4ff 76%, #ecf9f8);
-  border: 1px solid #e1e4fb;
+    radial-gradient(var(--light) 0.85px, transparent 0.9px) 0 0 /16px 16px,
+    linear-gradient(112deg, var(--wash) 5%, var(--light) 76%, var(--mint-bg));
+  border: 1px solid var(--accent-line);
   border-radius: 16px;
   line-height: 1.55;
-  color: #302960;
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 .diagram-title {
@@ -197,7 +197,7 @@
   display: flex;
   gap: 5px;
   align-items: center;
-  color: #626886;
+  color: var(--dim);
   font-size: 12px;
   flex: none;
 }
@@ -220,17 +220,17 @@
   top: 50%;
   left: calc(100% + clamp(11px, 2.25cqw, 28px));
   transform: translate(-50%, -50%);
-  color: #7d73cd;
+  color: var(--accent);
 }
 .diagram-card,
 .branch-root {
   gap: 5px;
-  border: 1px solid #dadcf1;
+  border: 1px solid var(--accent-line);
   border-radius: 12px;
   padding: 15px 9px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 2px 4px #4640920b;
-  color: #383274;
+  color: var(--text);
   transition:
     border-color 0.16s,
     box-shadow 0.16s;
@@ -243,11 +243,11 @@
 }
 .diagram-card[aria-pressed='true'],
 .branch-root[aria-pressed='true'] {
-  border-color: #6550eb;
+  border-color: var(--accent);
   box-shadow:
-    0 0 0 1px #6550eb,
+    0 0 0 1px var(--accent),
     0 5px 15px #573ebe18;
-  color: #4c32dc;
+  color: var(--accent-ink);
 }
 .diagram-card:hover,
 .branch-root:hover {
@@ -259,7 +259,7 @@
   position: absolute;
   left: 11px;
   top: 7px;
-  color: #918db2;
+  color: var(--muted);
 }
 .diagram-card[aria-pressed='true'] .diagram-tag {
   color: var(--accent);
@@ -271,13 +271,13 @@
   top: 10px;
   width: 7px;
   height: 7px;
-  background: #5b45ef;
+  background: var(--accent);
   border-radius: 50%;
 }
 .diagram-card strong {
   font-size: clamp(13px, 1.85cqw, 16px);
   font-weight: 540;
-  color: #333357;
+  color: var(--ink);
   max-width: 100%;
 }
 .diagram-value {
@@ -300,7 +300,7 @@
 }
 .diagram-compare .diagram-stop:nth-child(even) .diagram-value,
 .diagram-split .diagram-stop:nth-child(even) .diagram-value {
-  color: #0a837a;
+  color: var(--mint);
 }
 .diagram-compare .diagram-stop + .diagram-stop:before {
   content: '∕';
@@ -309,7 +309,7 @@
   right: calc(100% + clamp(11px, 2.25cqw, 28px));
   top: 50%;
   transform: translate(50%, -50%);
-  color: #7970b2;
+  color: var(--accent);
 }
 .diagram-compare .diagram-track.many .diagram-stop + .diagram-stop:before {
   right: calc(100% + 11px);
@@ -342,7 +342,7 @@
   position: absolute;
   left: 50%;
   width: 1.5px;
-  background: #9b94ce;
+  background: var(--accent-edge);
   height: 14px;
   top: -14px;
 }
@@ -355,7 +355,7 @@
   position: absolute;
   left: -14px;
   right: -14px;
-  background: #9b94ce;
+  background: var(--accent-edge);
   height: 1.5px;
   top: -15px;
 }
@@ -367,13 +367,13 @@
 }
 .diagram-return {
   margin: -4px auto 10px;
-  border: 1.5px dashed #aaa4d7;
+  border: 1.5px dashed var(--accent-edge);
   border-top: 0;
   border-radius: 0 0 10px 10px;
   width: 75%;
   gap: 4px;
   font-size: 12.5px;
-  color: #6a60b7;
+  color: var(--accent);
 }
 .diagram-info {
   display: flex;
@@ -381,7 +381,7 @@
   gap: 7px;
   font-size: clamp(14px, 1.84cqw, 16px);
   line-height: 1.75;
-  color: #30365d;
+  color: var(--ink);
   animation: appear 0.18s;
 }
 .diagram-info > div,
@@ -475,7 +475,7 @@
 .graph-y,
 .graph-x {
   font-size: 13px;
-  color: #595c95;
+  color: var(--secondary);
   position: absolute;
 }
 .graph-y {
@@ -510,7 +510,7 @@
 .graph-plot small {
   position: absolute;
   font: 500 11.5px var(--code);
-  color: #646584;
+  color: var(--dim);
   white-space: nowrap;
 }
 .graph-t,
@@ -545,7 +545,7 @@
   width: 12px;
   height: 12px;
   border: 2px solid currentColor;
-  background: white;
+  background: var(--surface);
   border-radius: 50%;
   color: var(--accent);
 }
@@ -572,10 +572,10 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   font-weight: 620;
-  color: #4e43cf;
+  color: var(--accent-ink);
 }
 .graph-control output:last-child {
-  color: #077969;
+  color: var(--mint);
 }
 .graph-control input {
   flex: 1;
@@ -585,9 +585,9 @@
 }
 .graph-labels button {
   padding: 4px 9px;
-  color: #473b96;
+  color: var(--accent-ink);
   line-height: 1.55;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--edge);
   border-radius: 8px;
   font-size: 13px;
@@ -758,22 +758,25 @@
   order: -1;
 }
 .screen-content[data-tone='teal'] {
-  --accent: #00786e;
-  --accent-ink: #04675d;
-  --light: #dff7ee;
+  --primary: #00786e;
+  --accent: var(--mint);
+  --accent-ink: var(--mint);
+  --light: var(--mint-bg);
 }
 .screen-content[data-tone='blue'] {
-  --accent: #235ab7;
-  --accent-ink: #194e9e;
-  --light: #e2efff;
+  --primary: #235ab7;
+  --accent: var(--blue);
+  --accent-ink: var(--blue);
+  --light: var(--blue-bg);
 }
 .screen-content[data-tone='amber'] {
-  --accent: #ab5608;
-  --accent-ink: #8f480d;
-  --light: #fff0d5;
+  --primary: #ab5608;
+  --accent: var(--gold);
+  --accent-ink: var(--gold);
+  --light: var(--gold-bg);
 }
 .screen-content[data-tone] .diagram {
-  background: linear-gradient(115deg, var(--light), white);
+  background: linear-gradient(115deg, var(--light), var(--surface));
   border-color: var(--light);
 }
 .screen-content[data-tone] .diagram [aria-pressed='true'] {
@@ -811,7 +814,7 @@
   padding: 0;
 }
 .lab-cells > div {
-  background: white;
+  background: var(--surface);
   padding: 9px 12px;
   border: 1px solid var(--edge);
   border-radius: 10px;
@@ -862,7 +865,7 @@
   height: 100%;
 }
 .hotspot-figure button {
-  border: 2px solid var(--accent);
+  border: 2px solid var(--primary);
   background: #8876ff0e;
   position: absolute;
   border-radius: 4px;
@@ -879,7 +882,7 @@
   border-radius: 22px;
   min-width: 21px;
   color: white;
-  background: var(--accent);
+  background: var(--primary);
 }
 .hotspot-figure button[aria-pressed='true'] b {
   background: #068667;
@@ -900,7 +903,7 @@
   align-items: center;
   gap: 4px;
   font-size: 13px;
-  color: #645b9c;
+  color: var(--accent);
   flex: none;
 }
 .reset-demo:hover {
@@ -913,7 +916,7 @@
 .balance-explainer {
   margin: 0.5em 0 0;
   line-height: 1.7;
-  color: #363763;
+  color: var(--ink);
   font-size: 0.97em;
 }
 .balance-modes,
@@ -954,11 +957,11 @@
 .balance-test {
   padding: 14px 18px 10px;
   border-radius: 12px;
-  border: 1px solid #dedff3;
-  background: #ffffffdf;
+  border: 1px solid var(--accent-line);
+  background: var(--surface);
 }
 .balance-rule {
-  color: #555481;
+  color: var(--secondary);
   font-size: 14px;
   justify-content: flex-start;
 }
@@ -971,7 +974,7 @@
   grid-template-columns: 3.5em 1fr 4.5em;
   gap: 10px;
   padding: 7px 0;
-  color: #107665;
+  color: var(--mint);
   font-variant-numeric: tabular-nums;
 }
 .balance-row[data-first] {
@@ -984,7 +987,7 @@
 }
 .balance-axis {
   height: 6px;
-  background: #dbd8fa;
+  background: var(--accent-line);
   border-radius: 5px;
   position: relative;
   margin: 0 7px;
@@ -1017,15 +1020,15 @@
   cursor: ew-resize;
 }
 .balance-check {
-  border-top: 1px solid #e0e5f1;
+  border-top: 1px solid var(--line);
   margin-top: 8px;
   padding-top: 10px;
-  color: #077869;
+  color: var(--mint);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
 .balance-check[data-ok='false'] {
-  color: #ad4931;
+  color: var(--danger);
 }
 .balance-check button {
   gap: 3px;
@@ -1033,7 +1036,7 @@
 }
 .balance > small {
   display: block;
-  color: #605e85;
+  color: var(--dim);
   margin-top: 8px;
   font-size: 13px;
 }
@@ -1061,8 +1064,8 @@
   font-size: 11px;
 }
 .curve-params {
-  background: #ffffffba;
-  border: 1px solid #e4e3f6;
+  background: var(--surface);
+  border: 1px solid var(--accent-line);
   padding: 12px 16px;
   border-radius: 12px;
 }
@@ -1077,7 +1080,7 @@
 }
 .curve-param {
   font-size: 14px;
-  color: #464379;
+  color: var(--text);
   line-height: 1.45;
   padding-top: 6px;
 }
@@ -1089,7 +1092,7 @@
   color: inherit;
   border-radius: 6px;
   border: 1px solid var(--edge);
-  background: #fff;
+  background: var(--surface);
 }
 .curve-param input[type='range'] {
   display: block;
@@ -1097,7 +1100,7 @@
   height: 22px;
 }
 .curve-param[data-axis='true'] {
-  color: #007366;
+  color: var(--mint);
 }
 .curve-param[data-axis='true'] input[type='range'] {
   accent-color: #118373;
@@ -1106,7 +1109,7 @@
   border-color: #af4809;
 }
 .curve-param small {
-  color: #90400f;
+  color: var(--orange);
   line-height: 1.5;
 }
 .curve-sign {

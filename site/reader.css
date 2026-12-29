@@ -11,7 +11,7 @@
 }
 .web-deep:hover,
 .web-material-actions button:hover {
-  background: var(--accent);
+  background: var(--primary);
   color: white;
 }
 .web-source-label {
@@ -54,7 +54,7 @@
   font: inherit;
   padding: 10px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   color: var(--heading);
   border-radius: 9px;
 }

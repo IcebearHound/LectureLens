@@ -124,7 +124,7 @@
   margin-top: 14px;
 }
 .formula-notes [role='alert'] {
-  color: #a02c40;
+  color: var(--danger);
 }
 .formula-zoom-body h3 {
   margin-top: 18px;

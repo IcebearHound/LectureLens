@@ -2,7 +2,7 @@
   min-height: 100dvh;
 }
 .lens-desk > header {
-  background: white;
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .lens-desk > header > div,
@@ -63,7 +63,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  border: 1.5px dashed #b8b0ec;
+  border: 1.5px dashed var(--accent-edge);
   padding: 42px 24px;
   transition: background 0.15s;
 }
@@ -72,7 +72,7 @@
   border-color: var(--accent);
 }
 .lens-drop.preview {
-  border: 1px solid #c6c0f6;
+  border: 1px solid var(--accent-edge);
 }
 .lens-drop h2 {
   margin: 17px 0 6px;
@@ -196,7 +196,7 @@
 .lens-error,
 .lens-drop .lens-error {
   margin-top: 18px;
-  color: #ae4220;
+  color: var(--danger);
   overflow-wrap: anywhere;
 }
 .lens-list {
@@ -308,7 +308,7 @@
   margin-top: 20px;
 }
 .lens-item:hover {
-  border-color: #cec5f5;
+  border-color: var(--accent-edge);
 }
 .lens-export-btn,
 .lens-shelf-link,
@@ -500,7 +500,7 @@
   color: var(--dim);
 }
 .app img[aria-busy='true'] {
-  background: linear-gradient(110deg, #f0f1f6, #fafbfe, #f0f1f6);
+  background: linear-gradient(110deg, var(--track), var(--soft), var(--track));
 }
 @media (max-width: 800px) {
   .lens-intro {

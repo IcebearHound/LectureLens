@@ -30,17 +30,25 @@ export default defineConfig(({ command }) => ({
     pdfAssets(),
     {
       name: 'reader-release',
-      transformIndexHtml() {
-        return [
-          {
-            tag: 'meta',
-            attrs: {
-              name: 'lecturelens-release',
-              content: version,
-              'data-build': process.env.GITHUB_RUN_NUMBER || '0',
+      transformIndexHtml(html) {
+        // Vite regenerates the module tag on build. Keep the saved theme in
+        // place before first paint without an inline script in the local CSP.
+        return {
+          html:
+            command === 'build'
+              ? html.replace('<script type="module"', '<script type="module" blocking="render"')
+              : html,
+          tags: [
+            {
+              tag: 'meta',
+              attrs: {
+                name: 'lecturelens-release',
+                content: version,
+                'data-build': process.env.GITHUB_RUN_NUMBER || '0',
+              },
             },
-          },
-        ]
+          ],
+        }
       },
     },
     {

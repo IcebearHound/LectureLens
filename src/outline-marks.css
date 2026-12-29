@@ -32,17 +32,17 @@
   }
 }
 [data-mark='focus'] {
-  --mark-ink: #985600;
-  --mark-wash: #fff3d9;
+  --mark-ink: var(--gold);
+  --mark-wash: var(--gold-bg);
 }
 [data-mark='review'] {
-  --mark-ink: #2863ac;
-  --mark-wash: #eaf3ff;
+  --mark-ink: var(--blue);
+  --mark-wash: var(--blue-bg);
 }
 [data-mark='omit'],
 [data-mark='skip'] {
-  --mark-ink: #59647b;
-  --mark-wash: #eff1f6;
+  --mark-ink: var(--secondary);
+  --mark-wash: var(--track);
 }
 .outline-mark-menu {
   position: fixed;

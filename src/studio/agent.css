@@ -84,7 +84,7 @@
 }
 .agent-draft:hover {
   background: var(--paper);
-  border-color: #bfb6ff;
+  border-color: var(--accent-edge);
 }
 .agent-draft small {
   display: block;

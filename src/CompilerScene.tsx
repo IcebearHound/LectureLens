@@ -39,7 +39,7 @@ function Sheet({ binary = false }: { binary?: boolean }) {
           width="126.4"
           height="121.4"
           rx="8"
-          stroke="white"
+          stroke="var(--sheet-inset, white)"
           strokeWidth="1.8"
           fill="none"
           opacity=".92"
@@ -60,7 +60,7 @@ function Sheet({ binary = false }: { binary?: boolean }) {
                 fontFamily="'IBM Plex Mono',monospace"
                 fontWeight="600"
                 letterSpacing="4.9"
-                fill={idx % 2 ? '#58c7b4' : '#259e97'}
+                fill={idx % 2 ? '#58c7b4' : 'var(--sheet-bits, #259e97)'}
               >
                 {row}
               </text>
@@ -234,8 +234,8 @@ function Palette() {
   return (
     <defs>
       {[
-        ['violetPage', '#fdfcff', '#eeeaff'],
-        ['tealPage', '#fbffff', '#d9f9ef'],
+        ['violetPage', 'var(--sheet-code, #fdfcff)', 'var(--sheet-base, #eeeaff)'],
+        ['tealPage', 'var(--sheet-binary, #fbffff)', 'var(--sheet-base, #d9f9ef)'],
         ['violetEdge', '#e7deff', '#a398ff'],
         ['tealEdge', '#aeefe4', '#60c4b3'],
         ['violetBadge', '#a78aff', '#6248eb'],

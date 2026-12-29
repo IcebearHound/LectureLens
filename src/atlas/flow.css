@@ -42,7 +42,7 @@
   color: var(--accent-ink);
 }
 .fl-code {
-  background: #f6f7fb;
+  background: var(--soft);
   border-radius: 15px;
   padding: 14px;
   display: grid;
@@ -59,7 +59,7 @@
 }
 .fl-code > button {
   border: 1px solid var(--edge);
-  background: white;
+  background: var(--surface);
   border-radius: 9px;
   display: flex;
   align-items: flex-start;
@@ -157,7 +157,7 @@ button.fl-row:hover {
 .fl-row:first-child {
   color: var(--dim);
   font-size: 13px;
-  background: #f6f7fb;
+  background: var(--soft);
 }
 .fl-row + .fl-row {
   border-top: 1px solid var(--line);
@@ -214,8 +214,8 @@ button.fl-row:hover {
   margin-right: 1em;
 }
 .fl-caution {
-  background: #fff6e9;
-  color: #9e521d;
+  background: var(--orange-bg);
+  color: var(--orange);
   text-align: left;
   padding: 9px 12px;
   margin-top: 10px;
@@ -251,13 +251,13 @@ button.fl-row:hover {
   font-family: var(--code);
 }
 .fl-chips button[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--primary);
   color: white;
 }
 .fl-peer {
   color: var(--accent-ink);
   text-align: left;
-  background: white;
+  background: var(--surface);
   padding: 7px 11px;
   border-radius: 7px;
   border: 1px solid var(--line);

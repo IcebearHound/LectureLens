@@ -89,8 +89,13 @@ def check(dist, output=None, live=False):
         # Local services, deep links and offline launches must never loop.
         page.goto(local + "/?backend")
         expect(page.locator(".control-panel")).to_be_visible()
+        page.locator(".control-panel").get_by_role("button", name="学习设置").click()
+        page.get_by_label("深色", exact=True).check()
+        expect(page.locator("html")).to_have_css("color-scheme", "dark")
+        shot("local-theme")
         page.goto(local + "/?new=ppt&launch")
         expect(button("PPT 原稿模式")).to_have_attribute("aria-pressed", "true")
+        expect(page.locator("html")).to_have_css("color-scheme", "dark")
         assert not seen
         page.add_init_script("""Object.defineProperty(navigator, 'onLine', {
             get: () => !location.search.includes('offline')

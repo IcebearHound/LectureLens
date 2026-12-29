@@ -144,7 +144,7 @@ function Chart({ plot, data }: { plot: Plot; data: NonNullable<ReturnType<typeof
             <path
               d={'M0 ' + Y(at.y) + ' H' + X(at.x) + ' V100'}
               fill="none"
-              stroke="#128775"
+              stroke="var(--mint)"
               strokeDasharray="5 3"
               strokeWidth={1.4}
             />

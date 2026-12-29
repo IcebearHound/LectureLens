@@ -44,7 +44,7 @@
   line-height: 1.82;
   color: var(--text);
   overflow-wrap: anywhere;
-  background: radial-gradient(ellipse 53% 290px at 103% -34px, #f3f0ff, transparent 83%);
+  background: radial-gradient(ellipse 53% 290px at 103% -34px, var(--light), transparent 83%);
 }
 .exam-line {
   display: flex;
@@ -86,7 +86,7 @@
   display: grid;
   grid-template-columns: 1fr 1.15fr 1.15fr 1fr;
   gap: 4px;
-  background: #f1f2f9;
+  background: var(--track);
   padding: 4px;
   border-radius: 11px;
 }
@@ -137,8 +137,8 @@
 .exercise-choices button[aria-pressed='true'],
 .stack-tape button[aria-pressed='true'],
 .exam-input button {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--primary);
+  border-color: var(--primary);
   color: #fff;
 }
 .exam-input {
@@ -157,7 +157,7 @@
   font-size: 15px;
 }
 .exam-sheet small {
-  color: #626880;
+  color: var(--dim);
   font-size: 13px;
   font-weight: 550;
 }
@@ -185,7 +185,7 @@
 .exam-sheet code,
 .exam-sheet pre,
 .exam-code-table td {
-  color: #35365a;
+  color: var(--ink);
   font-family: var(--code);
   font-size: 0.96em;
   white-space: pre-wrap;
@@ -194,13 +194,13 @@
 .exam-sheet pre {
   padding: 15px 18px;
   margin: 14px 0;
-  background: #f5f6fa;
+  background: var(--paper);
   border-radius: 10px;
   line-height: 1.7;
 }
 .exam-sheet .current-op {
-  background: #d8f5ea;
-  color: #106452;
+  background: var(--mint-bg);
+  color: var(--mint);
   font-weight: 650;
 }
 .exam-sheet :is(ol, ul) {
@@ -229,9 +229,9 @@
   white-space: normal;
 }
 .exam-sheet th {
-  color: #575d78;
+  color: var(--secondary);
   font-weight: 610;
-  background: #f5f6fa;
+  background: var(--paper);
 }
 .exam-code-table td {
   padding: 6px;
@@ -293,18 +293,18 @@
 }
 .exam-sheet .exam-pitfall,
 .exam-checks .exam-pitfall {
-  border-left: 3px solid #e7ad78;
-  background: #fff8ef;
+  border-left: 3px solid var(--orange-edge);
+  background: var(--orange-bg);
   padding: 10px 13px;
-  color: #70482a;
+  color: var(--orange);
   margin: 15px 0;
 }
 .exam-pitfall b {
-  color: #864510;
+  color: var(--orange);
 }
 .exam-prompt {
   background: var(--wash);
-  color: #3c3068;
+  color: var(--ink);
   border-radius: 10px;
   padding: 14px 16px;
   margin: 15px 0;
@@ -328,7 +328,7 @@
   border-block: 1px solid var(--line);
 }
 .exam-result code {
-  color: #174e49;
+  color: var(--mint);
   font-weight: 570;
 }
 .exam-ok {
@@ -354,15 +354,15 @@
   padding: 10px 6px;
   text-align: center;
   background: var(--light);
-  color: #45348a;
+  color: var(--accent-ink);
 }
 .exam-t b + b {
-  background: #def3ef;
-  color: #175e4e;
+  background: var(--mint-bg);
+  color: var(--mint);
 }
 .exam-t b:last-child {
   grid-column: 2/4;
-  background: #edf0f9;
+  background: var(--track);
   color: var(--text);
 }
 .phase-chart {
@@ -371,7 +371,7 @@
   display: grid;
   grid-template-columns: clamp(32px, 6cqw, 46px) minmax(0, 1fr) clamp(32px, 6cqw, 46px);
   text-align: center;
-  color: #59658b;
+  color: var(--secondary);
 }
 .phase-chart button {
   line-height: 1.5;
@@ -387,8 +387,8 @@
   cursor: default;
 }
 .phase-chart .phase-rail {
-  background: #ddf4ef;
-  color: #185b52;
+  background: var(--mint-bg);
+  color: var(--mint);
   writing-mode: vertical-rl;
   letter-spacing: 0.25em;
   border-radius: 8px;
@@ -398,7 +398,7 @@
 .phase-chart .phase-edge {
   margin: 0 auto;
   min-height: 30px;
-  color: #545e78;
+  color: var(--secondary);
   font-size: 14px;
   gap: 6px;
   padding: 1px 6px;
@@ -414,25 +414,25 @@
   stroke-width: 1.8;
 }
 .phase-chart .phase-node {
-  background: #f1effe;
-  color: #433684;
-  border: 1px solid #dad6f6;
+  background: var(--light);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent-line);
   min-height: 38px;
   border-radius: 7px;
   padding: 6px;
 }
 .phase-chart button:not(:disabled):hover {
-  background: #e3defe;
+  background: var(--accent-hover);
 }
 .phase-chart .phase-node[aria-pressed='true'] {
-  background: var(--accent);
+  background: var(--primary);
   color: white;
-  border-color: var(--accent);
+  border-color: var(--primary);
 }
 .phase-chart .covered {
-  background: #f4f5fa;
-  color: #6b7188;
-  outline: 1px dashed #bec4db;
+  background: var(--soft);
+  color: var(--dim);
+  outline: 1px dashed var(--edge);
   outline-offset: -3px;
   border: none;
 }
@@ -440,7 +440,7 @@
   scroll-margin-bottom: 20px;
   border-left: 3px solid var(--mint);
   padding: 12px 16px;
-  background: #f1faf7;
+  background: var(--mint-bg);
 }
 .phase-detail h2 {
   margin-top: 4px;
@@ -565,9 +565,9 @@
   max-height: 42dvh;
   overflow: auto;
   border-radius: 12px;
-  border: 1px solid #edd8ae;
-  background: #fffaef;
-  color: #49381e;
+  border: 1px solid var(--orange-edge);
+  background: var(--gold-bg);
+  color: var(--gold);
   font-size: 15px;
   line-height: 1.7;
 }
@@ -578,7 +578,7 @@
   padding: 10px 16px;
   align-items: center;
   cursor: pointer;
-  color: #86510c;
+  color: var(--gold);
   font-weight: 700;
   position: sticky;
   top: 0;
@@ -600,7 +600,7 @@
   padding-left: 1.65em;
 }
 .exam-notice li::marker {
-  color: #98611a;
+  color: var(--gold);
   font-weight: 600;
 }
 .exam-notice :is(button, a) {

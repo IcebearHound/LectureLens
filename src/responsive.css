@@ -210,7 +210,7 @@
   display: block;
   position: fixed;
   inset: 0;
-  background: #16193259;
+  background: var(--scrim);
   z-index: 20;
   backdrop-filter: blur(2px);
 }

@@ -83,11 +83,11 @@
 }
 .workspace-tools [data-status='已同步'] .account-icon {
   color: var(--mint);
-  background: #e1f7f0;
+  background: var(--mint-bg);
 }
 .workspace-tools :is([data-status='同步未完成'], [data-status='等待同步']) .account-icon {
   color: var(--orange);
-  background: #fff1dc;
+  background: var(--orange-bg);
 }
 .workspace-tools .account-name {
   max-width: 5em;
@@ -146,6 +146,66 @@
 .preference-option .toggle {
   margin-left: auto;
   flex: none;
+}
+.appearance {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.theme-options {
+  display: flex;
+  padding: 4px;
+  gap: 3px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+.modal .theme-options label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 7px;
+  color: var(--dim);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.modal .theme-options input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.theme-options label:hover {
+  color: var(--accent-ink);
+}
+.theme-options label:has(:checked) {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow:
+    inset 0 0 0 1px var(--accent-edge),
+    var(--shadow);
+}
+.theme-options label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (max-width: 430px) {
+  .appearance {
+    gap: 8px;
+  }
+  .theme-options {
+    flex: 1;
+  }
+  .modal .theme-options label {
+    flex: 1 0 auto;
+    padding: 7px 5px;
+    font-size: 13px;
+    gap: 4px;
+  }
 }
 .preference-option strong,
 .version-row strong {

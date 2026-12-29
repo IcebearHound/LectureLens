@@ -9,7 +9,7 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 565;
-  color: #626780;
+  color: var(--dim);
   line-height: 1.5;
   padding: 3px 1px;
 }
@@ -24,7 +24,7 @@
   content: '';
   width: 1px;
   height: 14px;
-  background: #d5d9e6;
+  background: var(--edge);
   margin-right: 6px;
 }
 .recap-bar .back-to-lesson {
@@ -47,7 +47,7 @@
 .recap {
   padding: clamp(18px, 4.5cqw, 45px);
   line-height: 1.82;
-  color: #353954;
+  color: var(--ink);
   overflow-wrap: anywhere;
   font-size: clamp(15px, 2cqw, 17px);
 }
@@ -115,7 +115,7 @@
 }
 .recap-passage p {
   font-size: 0.925em;
-  color: #5c657e;
+  color: var(--secondary);
   margin-top: 4px;
 }
 .recap-passage .recap-number {
@@ -126,7 +126,7 @@
   font: 600 13px var(--code);
   color: var(--accent);
   background: var(--wash);
-  border: 1px solid #e5e1fe;
+  border: 1px solid var(--accent-line);
   height: 29px;
   width: 31px;
   border-radius: 9px;
@@ -168,7 +168,7 @@
 }
 .recap-goals {
   border-radius: 13px;
-  background: linear-gradient(112deg, #f4f3ff, #f1f7ff);
+  background: linear-gradient(112deg, var(--wash), var(--blue-bg));
   padding: 1.2em 1.5em;
 }
 .recap-goals .recap-passage {
@@ -190,12 +190,12 @@
 .recap-terms button {
   max-width: 100%;
   font-size: 14px;
-  color: #433f73;
+  color: var(--text);
   line-height: 1.6;
   padding: 5px 11px;
   border-radius: 8px;
-  background: #f7f7fd;
-  border: 1px solid #e3e5f3;
+  background: var(--soft);
+  border: 1px solid var(--line);
 }
 .recap-terms button:hover {
   color: var(--accent-ink);
@@ -235,10 +235,10 @@
 .handoff {
   margin: 14px 0;
   text-align: left;
-  color: #505676;
-  background: linear-gradient(100deg, #f1f0fe, #efeffd);
+  color: var(--secondary);
+  background: linear-gradient(100deg, var(--light), var(--light));
   line-height: 1.75;
-  border: 1px solid #e6e4fc;
+  border: 1px solid var(--accent-line);
   padding: 12px 18px;
   border-radius: 13px;
   overflow-wrap: anywhere;
@@ -263,7 +263,7 @@
   font-weight: 560;
 }
 .handoff > button strong {
-  color: #413389;
+  color: var(--accent-ink);
   font-weight: 560;
   max-width: 100%;
 }

@@ -25,12 +25,58 @@ def text_menu(page, target):
     return menu
 
 
+def check_theme(page, base, shot):
+    root = page.locator("html")
+    settings = page.get_by_role("button", name="设置", exact=True)
+    modes = page.get_by_role("radiogroup", name="外观")
+    card = page.locator(".slide-card")
+    page.emulate_media(color_scheme="light")
+    expect(root).to_have_css("color-scheme", "light")
+    light = card.evaluate("el => getComputedStyle(el).backgroundColor")
+    page.emulate_media(color_scheme="dark")
+    expect(root).to_have_css("color-scheme", "dark")
+    expect(card).not_to_have_css("background-color", light)
+    shot("reader-dark")
+    settings.click()
+    expect(modes.get_by_label("跟随系统")).to_be_checked()
+    modes.get_by_label("浅色").check()
+    expect(card).to_have_css("background-color", light)
+    page.reload(wait_until="domcontentloaded")
+    expect(root).to_have_css("color-scheme", "light")
+    settings.click()
+    expect(modes.get_by_label("浅色")).to_be_checked()
+    modes.get_by_label("浅色").press("ArrowRight")
+    expect(modes.get_by_label("深色")).to_be_checked()
+    page.emulate_media(color_scheme="light")
+    expect(root).to_have_css("color-scheme", "dark")
+    shot("settings-dark")
+
+    shelf = page.context.new_page()
+    try:
+        shelf.emulate_media(color_scheme="light")
+        shelf.set_viewport_size({"width": 360, "height": 800})
+        shelf.goto(base + "?lens")
+        shelf.get_by_role("button", name="设置", exact=True).click()
+        expect(shelf.get_by_label("深色", exact=True)).to_be_checked()
+        expect(shelf.locator("html")).to_have_css("color-scheme", "dark")
+        assert shelf.get_by_role("dialog").evaluate("el => el.scrollWidth <= el.clientWidth")
+        shelf.get_by_label("跟随系统", exact=True).check()
+        expect(shelf.locator("html")).to_have_css("color-scheme", "light")
+        expect(modes.get_by_label("跟随系统")).to_be_checked()
+        expect(root).to_have_css("color-scheme", "light")
+    finally:
+        shelf.close()
+    page.keyboard.press("Escape")
+    expect(page).to_have_url(base + "#/01/1")
+
+
 def verify(base, output=None, sweep=False):
     problems = []
     requests = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
-        page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        browser_context = browser.new_context(viewport={"width": 1440, "height": 1000})
+        page = browser_context.new_page()
         page.set_default_timeout(20000)
         page.on("pageerror", lambda e: problems.append(str(e)))
         page.on("response", lambda r: problems.append(f"{r.status} {r.url}") if r.status >= 400 else None)
@@ -81,6 +127,7 @@ def verify(base, output=None, sweep=False):
         with ZipFile(downloaded.value.path()) as pptx:
             assert "ppt/slides/slide140.xml" in pptx.namelist()
         shot("reader")
+        check_theme(page, base, shot)
         materials_trigger = button("课程资料")
         materials_trigger.click()
         materials = page.get_by_role("dialog", name="课程资料")

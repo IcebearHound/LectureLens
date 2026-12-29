@@ -35,7 +35,7 @@ function unavailable(req) {
   const message = '本机服务未启动。请在启动器面板启动，再回到这里重试。'
   if (req.mode === 'navigate')
     return new Response(
-      '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>LectureLens</title><h2>LectureLens</h2><p>' +
+      '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width"><title>LectureLens</title><h2>LectureLens</h2><p>' +
         message +
         '</p><a href="' +
         controller +

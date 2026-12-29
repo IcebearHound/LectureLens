@@ -43,14 +43,14 @@
   font: 600 13px var(--code);
 }
 .setup-steps li:first-child i {
-  background: #e1f7f1;
-  color: #047d61;
+  background: var(--mint-bg);
+  color: var(--mint);
 }
 .setup-steps [aria-current] {
   color: var(--accent-ink);
 }
 .setup-steps [aria-current] i {
-  background: var(--accent);
+  background: var(--primary);
   color: white;
 }
 .setup-window > footer {
@@ -75,7 +75,7 @@
 .setup-charge {
   margin: 14px 0;
   color: var(--orange);
-  background: #fff6e8;
+  background: var(--orange-bg);
   padding: 11px 14px;
   border-radius: 9px;
 }

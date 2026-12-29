@@ -344,7 +344,7 @@ export function Curve({
                     <path
                       d={'M0 ' + Y(y) + ' H' + X(x) + ' V100'}
                       fill="none"
-                      stroke="#128775"
+                      stroke="var(--mint)"
                       strokeDasharray="5 3"
                       strokeWidth={1.4}
                     />

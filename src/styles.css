@@ -1,31 +1,12 @@
 /* LectureLens · paper, ink and violet */
 :root {
-  --paper: #f5f6fb;
-  --surface: #fff;
-  --ink: #202337;
-  --heading: #191d33;
-  --text: #40465b;
-  --dim: #6d7489;
-  --muted: #868ca1;
-  --line: #e6e8f0;
-  --edge: #dce0eb;
-  --accent: #6446e9;
-  --accent-ink: #5b3fde;
-  --light: #efedff;
-  --wash: #f7f6ff;
-  --mint: #128269;
-  --mint-bg: #eafaf3;
-  --orange: #ae5e25;
   --code: 'IBM Plex Mono', 'Noto Sans SC Variable', Consolas, monospace;
   --left: clamp(240px, 18.35vw, 284px);
   --right: clamp(308px, 23.7vw, 392px);
   --bar: 68px;
   --pad: clamp(18px, 2vw, 36px);
   --rail-pad: clamp(20px, 1.6vw, 28px);
-  --shadow: 0 3px 10px #29276205, 0 1px 2px #26274c04;
   font-family: 'Manrope Variable', 'Noto Sans SC Variable', 'Microsoft YaHei', sans-serif;
-  color: var(--ink);
-  background: var(--paper);
   font-size: 14px;
   line-height: 1.6;
   font-weight: 460;
@@ -38,15 +19,15 @@
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: #d5d8e5 transparent;
+  scrollbar-color: var(--scroll) transparent;
 }
 *:focus-visible {
   outline: 3px solid #8c76ff;
   outline-offset: 3px;
 }
 ::selection {
-  color: #281f6c;
-  background: #dcd6ff;
+  color: var(--heading);
+  background: var(--selection);
 }
 body,
 h1,
@@ -185,14 +166,14 @@ select:focus {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #9198ad;
+  color: var(--muted);
   font-weight: 440;
 }
 input[type='search']::-webkit-search-cancel-button {
   cursor: pointer;
 }
 input[readonly] {
-  background: #f5f6fa;
+  background: var(--paper);
   color: var(--dim);
 }
 select {
@@ -249,13 +230,13 @@ pre {
 .primary-btn,
 .send-btn {
   color: #fff;
-  background: var(--accent);
+  background: var(--primary);
   box-shadow:
     0 2px 4px #5d49cc1d,
     inset 0 1px #fff2;
 }
 .outline-btn {
-  background: #fff;
+  background: var(--surface);
   border-color: var(--edge);
   color: var(--text);
   box-shadow: var(--shadow);
@@ -274,7 +255,7 @@ pre {
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  color: #626981;
+  color: var(--dim);
   border-radius: 8px;
 }
 .link-btn,
@@ -301,7 +282,7 @@ pre {
   color: var(--mint) !important;
 }
 .no {
-  color: #bf5142 !important;
+  color: var(--danger) !important;
 }
 .favorited {
   color: #db8e1b !important;
@@ -398,8 +379,8 @@ pre {
   justify-content: center;
   align-items: center;
   gap: 6px;
-  background: #fff1ea;
-  color: #9f4418;
+  background: var(--orange-bg);
+  color: var(--orange);
   font-size: 13px;
 }
 .sync-alert button {
@@ -427,7 +408,7 @@ pre {
   align-items: center;
   gap: 10px;
   white-space: nowrap;
-  color: #1c2037;
+  color: var(--heading);
   font:
     830 22px/1.25 'Manrope Variable',
     sans-serif;
@@ -491,15 +472,15 @@ pre {
   padding: 0 9px 0 12px;
   border-radius: 10px;
   gap: 9px;
-  background: #f6f7fb;
-  border: 1px solid #eceef5;
-  color: #767e94;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--dim);
   font-size: 13px;
   font-weight: 440;
 }
 .search-btn kbd {
   margin-left: auto;
-  color: #858ba0;
+  color: var(--muted);
 }
 .study-layout {
   display: grid;
@@ -558,8 +539,8 @@ pre {
   gap: 11px;
   border-radius: 12px;
   justify-content: flex-start;
-  background: #f7f7fc;
-  border: 1px solid #e9e9f5;
+  background: var(--soft);
+  border: 1px solid var(--line);
   text-align: left;
 }
 .course-mark {
@@ -637,7 +618,7 @@ pre {
 }
 .chapter-row > span,
 .chapter-row > svg {
-  color: #8b91a5;
+  color: var(--muted);
 }
 .chapter-row > span {
   font-size: 13px;
@@ -647,7 +628,7 @@ pre {
 .chapter-row strong {
   font-size: 14px;
   line-height: 1.56;
-  color: #343a51;
+  color: var(--ink);
   font-weight: 550;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -685,7 +666,7 @@ pre {
   border-radius: 8px;
   margin-bottom: 2px;
   font-size: 13.5px;
-  color: #687086;
+  color: var(--dim);
   font-weight: 450;
 }
 .sections button > span {
@@ -699,11 +680,11 @@ pre {
 .sections button i {
   width: 6px;
   height: 6px;
-  background: #ced2de;
+  background: var(--scroll);
   display: inline-block;
   border-radius: 100%;
   justify-self: center;
-  box-shadow: 0 0 0 3px white;
+  box-shadow: 0 0 0 3px var(--surface);
 }
 .sections button.active {
   background: var(--light);
@@ -714,10 +695,10 @@ pre {
   width: 7px;
   height: 7px;
   background: var(--accent);
-  box-shadow: 0 0 0 3px #e4dfff;
+  box-shadow: 0 0 0 3px var(--accent-hover);
 }
 .sections button > svg {
-  background: #fff;
+  background: var(--surface);
   border-radius: 50%;
 }
 .side-footer {
@@ -741,7 +722,7 @@ pre {
   height: 5px;
   border-radius: 6px;
   overflow: hidden;
-  background: #eeeff5;
+  background: var(--track);
 }
 .progress-track div {
   height: 100%;
@@ -753,7 +734,7 @@ pre {
   margin-right: -5px;
 }
 .thumbs .back-list {
-  background: white;
+  background: var(--surface);
   position: sticky;
   top: 0;
   z-index: 1;
@@ -862,13 +843,13 @@ pre {
   gap: 7px;
   font-size: 14px;
   font-weight: 570;
-  color: #444a60;
+  color: var(--text);
 }
 .term-selector .label-row h3 span {
   display: inline-grid;
   place-items: center;
   color: var(--dim);
-  background: #f1f2f7;
+  background: var(--track);
   border-radius: 6px;
   min-width: 20px;
   padding: 0 5px;
@@ -889,20 +870,20 @@ pre {
 .term-chips button,
 .reply-terms button,
 .search-suggest button {
-  background: #f6f7fb;
+  background: var(--soft);
   color: var(--text);
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 490;
-  border: 1px solid #eaedf4;
+  border: 1px solid var(--line);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 .term-chips button[aria-pressed='true'] {
-  border-color: #c6baff;
+  border-color: var(--accent-edge);
   color: var(--accent-ink);
-  background: #efecff;
+  background: var(--light);
   font-weight: 600;
 }
 .term-chips .more-terms {
@@ -928,7 +909,7 @@ pre {
   font-weight: 710;
 }
 .term-title span {
-  color: #80869b;
+  color: var(--muted);
   font-size: 13.5px;
   display: block;
   font-weight: 520;
@@ -942,16 +923,16 @@ pre {
   flex-shrink: 0;
 }
 .term-title .row button {
-  color: #7e859a;
+  color: var(--muted);
 }
 .term-title .row .edit-term {
-  color: #9aa0b3;
+  color: var(--muted);
 }
 .term-body {
   font-size: 15px;
   margin-top: 15px;
   line-height: 1.9;
-  color: #343a51;
+  color: var(--ink);
   font-weight: 450;
   white-space: pre-wrap;
 }
@@ -966,7 +947,7 @@ pre {
 .example-box {
   background: var(--wash);
   padding: 14px 15px 15px;
-  border: 1px solid #edebfc;
+  border: 1px solid var(--accent-line);
   border-radius: 11px;
   margin-top: 18px;
 }
@@ -1034,7 +1015,7 @@ pre {
   min-width: 0;
 }
 .source-link svg:last-child {
-  color: #989eb0;
+  color: var(--muted);
 }
 .term-locations {
   display: flex;
@@ -1045,7 +1026,7 @@ pre {
 }
 .term-locations .source-link {
   border: none;
-  background: #f6f7fb;
+  background: var(--soft);
   width: 100%;
   justify-content: flex-start;
 }
@@ -1077,12 +1058,12 @@ pre {
   padding: 9px 10px 9px 15px;
   flex: none;
   gap: 9px;
-  background: #fafaff;
-  border: 1px solid #dedaf6;
+  background: var(--wash);
+  border: 1px solid var(--accent-line);
   box-shadow: 0 2px 9px #38316f08;
   border-radius: 13px;
   font-weight: 450;
-  color: #7f849c;
+  color: var(--muted);
   justify-content: flex-start;
 }
 .ask-entry > svg {
@@ -1095,7 +1076,7 @@ pre {
   width: 31px;
   height: 31px;
   border-radius: 9px;
-  background: var(--accent);
+  background: var(--primary);
   color: #fff;
   margin-left: auto;
 }
@@ -1145,7 +1126,7 @@ pre {
   height: 7px;
   width: 7px;
   border-radius: 100%;
-  background: #9ca2b5;
+  background: var(--muted);
 }
 .chat-top:has(.chat-modes) {
   padding-block: 10px;
@@ -1254,7 +1235,7 @@ pre {
   box-shadow: var(--shadow);
 }
 .composer:focus-within {
-  border-color: #b5a8fa;
+  border-color: var(--accent-edge);
   box-shadow: 0 0 0 3px #6b4ef314;
 }
 .composer > div:last-child {
@@ -1291,7 +1272,7 @@ pre {
 }
 .query {
   font-size: 14px;
-  color: #3f327a;
+  color: var(--accent-ink);
   background: var(--light);
   margin: 0 0 14px auto;
   width: fit-content;
@@ -1366,7 +1347,7 @@ pre {
   overflow-wrap: anywhere;
 }
 .reply-lesson:hover {
-  box-shadow: inset 0 0 0 1px #c9c0ff;
+  box-shadow: inset 0 0 0 1px var(--accent-edge);
 }
 .reply-refs {
   margin-top: 12px;
@@ -1381,12 +1362,12 @@ pre {
 }
 .chat-error,
 .form-error {
-  background: #fff2ec;
+  background: var(--danger-bg);
   padding: 12px;
   border-radius: 9px;
   line-height: 1.65;
   font-size: 13px;
-  color: #a74326;
+  color: var(--danger);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1408,7 +1389,7 @@ pre {
   .primary-btn:enabled:hover,
   .send-btn:enabled:hover,
   .step-next:enabled:hover {
-    background: #5235d7;
+    background: var(--primary-hover);
     color: #fff;
   }
   .outline-btn:enabled:hover,
@@ -1419,7 +1400,7 @@ pre {
   .ask-entry:hover,
   .course-choice:hover {
     color: var(--accent-ink);
-    border-color: #c9c0ff;
+    border-color: var(--accent-edge);
     background: var(--wash);
   }
   .icon-btn:enabled:hover,
@@ -1434,6 +1415,6 @@ pre {
     color: var(--accent-ink);
   }
   .sections button.active:hover {
-    background: #e9e5ff;
+    background: var(--accent-hover);
   }
 }

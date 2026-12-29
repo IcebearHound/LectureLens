@@ -1,0 +1,92 @@
+/* Shared by the loading screen, reader, bookshelf and local workspace.
+   Keep filled actions separate from accent text: their labels stay white. */
+:root {
+  --paper: #f5f6fb;
+  --surface: #fff;
+  --soft: #f7f8fc;
+  --track: #eef0f6;
+  --ink: #202337;
+  --heading: #191d33;
+  --text: #40465b;
+  --secondary: #555d75;
+  --dim: #606980;
+  --muted: #697188;
+  --line: #e6e8f0;
+  --edge: #dce0eb;
+  --scroll: #cdd2e0;
+  --primary: #6446e9;
+  --primary-hover: #5235d7;
+  --accent: #6446e9;
+  --accent-ink: #5b3fde;
+  --accent-edge: #c5bbfa;
+  --accent-line: #e2def9;
+  --accent-hover: #e7e3ff;
+  --light: #efedff;
+  --wash: #f7f6ff;
+  --mint: #107963;
+  --mint-bg: #eafaf3;
+  --mint-edge: #9adbc4;
+  --blue: #2863ac;
+  --blue-bg: #eaf3ff;
+  --orange: #a0521e;
+  --orange-bg: #fff4e8;
+  --orange-edge: #efd5b5;
+  --gold: #925800;
+  --gold-bg: #fff1d2;
+  --danger: #aa402c;
+  --danger-bg: #fff0eb;
+  --danger-edge: #efb7ad;
+  --selection: #dcd6ff;
+  --highlight: #ffcc3d85;
+  --scrim: #21233e52;
+  --shadow: 0 3px 10px #29276205, 0 1px 2px #26274c04;
+}
+
+:root[data-theme] {
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #11131c;
+  --surface: #1b1e2a;
+  --soft: #232735;
+  --track: #2b3040;
+  --ink: #e5e8f3;
+  --heading: #f2f3fb;
+  --text: #d0d5e6;
+  --secondary: #bec4d9;
+  --dim: #afb7ce;
+  --muted: #9da6c0;
+  --line: #323647;
+  --edge: #454b61;
+  --scroll: #565e77;
+  --primary: #7052df;
+  --primary-hover: #785be6;
+  --accent: #ab99ff;
+  --accent-ink: #c1b4ff;
+  --accent-edge: #7566b5;
+  --accent-line: #413a60;
+  --accent-hover: #403764;
+  --light: #352e55;
+  --wash: #28263e;
+  --mint: #6fdcc0;
+  --mint-bg: #173833;
+  --mint-edge: #397e70;
+  --blue: #91c3ff;
+  --blue-bg: #1f3652;
+  --orange: #ffb982;
+  --orange-bg: #412e25;
+  --orange-edge: #805a40;
+  --gold: #ffd180;
+  --gold-bg: #403520;
+  --danger: #ff9e93;
+  --danger-bg: #42282e;
+  --danger-edge: #965053;
+  --selection: #54448f;
+  --highlight: #dc990c45;
+  --scrim: #060711a8;
+  --shadow: 0 3px 12px #06071122, 0 1px 2px #06071133;
+}

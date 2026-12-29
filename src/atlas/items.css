@@ -69,8 +69,8 @@
 }
 .lr-states button[data-alert] {
   color: var(--orange);
-  background: #fff6ed;
-  border-color: #f1d7c1;
+  background: var(--orange-bg);
+  border-color: var(--orange-edge);
 }
 .lr-inspector :is(.lr-states, .lr-line, .lr-jump) button:hover {
   border-color: var(--accent);
@@ -79,8 +79,8 @@
 }
 .lr-inspector :is(.lr-states, .lr-line) button[aria-pressed='true'] {
   color: white;
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--primary);
+  border-color: var(--primary);
 }
 .lr-detail {
   display: grid;
@@ -157,9 +157,9 @@
 }
 .lr-inspector p.lr-alert {
   padding: 10px 12px;
-  background: #fff3e7;
+  background: var(--orange-bg);
   border-radius: 9px;
-  color: #974d1e;
+  color: var(--orange);
 }
 .lr-inspector p.lr-clear {
   color: var(--mint);

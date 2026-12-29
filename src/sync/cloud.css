@@ -91,15 +91,15 @@
   }
 }
 .cloud-dialog .cloud-danger {
-  color: #a04538;
+  color: var(--danger);
 }
 .cloud-error {
   padding: 10px 12px;
   border-radius: 9px;
   margin-top: 15px;
   font-size: 13px;
-  background: #fff3eb;
-  color: #93411d;
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 @media (max-width: 480px) {
   .app .topbar:has(.cloud-trigger) .brand span {
