@@ -1,4 +1,5 @@
 import { ReadingLookup, useTermClick } from './ReadingLookup'
+import { ExamNotice } from './exam/ExamLink'
 import { useSlideCover } from './SlideCover'
 import { PptSurface } from './Ppt'
 import { usePptCopy } from './PptCopy'
@@ -1201,6 +1202,7 @@ export function StudyView() {
     ].join('\n'),
     follow: showRight && room.panel === 'terms' ? room.selectTerm : undefined,
     location: placeKey(place),
+    pptText: lecture && rendered,
     content: center,
     state,
     save,
@@ -1392,6 +1394,7 @@ export function StudyView() {
             </div>
           </div>
           {!place.ppt && !immersive && lecture && !cover && <RecapBar go={go} place={place} />}
+          {!immersive && !cover && lecture && <ExamNotice place={place} />}
           {restore}
           {cover ? (
             <div className="slide-card raw-card">

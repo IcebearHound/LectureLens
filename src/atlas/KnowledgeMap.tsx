@@ -181,7 +181,7 @@ function SourcePreview({ d, p, raw }: Selected & { raw: Page }) {
           subtitle={refName(d) + ' · P' + p.n + (shown ? ' · 第 ' + shown + ' 步' : '')}
           close={() => expand(false)}
         >
-          <SelectableImage src={url} alt={'原稿 P' + p.n} />
+          <SelectableImage did={d.id} n={p.n} src={url} alt={'原稿 P' + p.n} />
         </Modal>
       )}
       <div className="figure-actions">

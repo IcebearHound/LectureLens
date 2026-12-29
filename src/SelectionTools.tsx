@@ -63,6 +63,7 @@ function paintRanges(ranges: [string, Range][]) {
 export function useSelectionTools({
   location,
   inDefinition = false,
+  pptText = false,
   context,
   terms,
   follow,
@@ -77,6 +78,7 @@ export function useSelectionTools({
 }: {
   location: string
   inDefinition?: boolean
+  pptText?: boolean
   context: string
   terms: Map<string, Term>
   follow?: (name: string) => void
@@ -231,7 +233,10 @@ export function useSelectionTools({
         trigger: inDefinition ? root : undefined,
         ranges,
       })
-    } else if (inDefinition) {
+    } else if (
+      inDefinition ||
+      (pptText && target.closest('.ppt-reading, .raw-extras') && !target.closest(controls))
+    ) {
       const part = definitionTarget(root, target)
       if (!part) return
       e.preventDefault()
@@ -358,9 +363,11 @@ export function useSelectionTools({
                 <Icon size={16} />
                 {action !== 'ask' && itemFor(action, point)
                   ? '编辑' + annotationLabel[action]
-                  : action === 'ask' && inDefinition
+                  : action === 'ask' && (inDefinition || pptText)
                     ? 'AI 讲解'
-                    : titles[action]}
+                    : action === 'definition' && pptText
+                      ? '生成 AI 释义'
+                      : titles[action]}
               </button>
             ))}
             {!inDefinition && (
@@ -412,7 +419,8 @@ export function useSelectionTools({
         {editor && (
           <SelectionEditor
             editor={editor}
-            explainSelection={inDefinition && editor.action === 'ask'}
+            explainSelection={(inDefinition || pptText) && editor.action === 'ask'}
+            lecture={pptText && editor.action === 'ask' && !itemFor('definition', editor)}
             existing={selected}
             ai={ai}
             connect={connect}
@@ -638,6 +646,16 @@ export function SelectionEditor({
         {!!answer && (
           <div className="selection-answer" aria-live="polite">
             <Markdown text={answer} />
+            {lecture && answer.length <= MAX_BODY && (
+              <button
+                type="button"
+                className="outline-btn"
+                disabled={pending}
+                onClick={() => persist({ kind: 'definition', quote, body: answer })}
+              >
+                保存为释义
+              </button>
+            )}
           </div>
         )}
         {action !== 'ask' && (

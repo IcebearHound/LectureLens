@@ -183,7 +183,7 @@ def check_local_reader(page, work, endpoint):
     page.mouse.down()
     page.mouse.move(rect["x"] + 200, rect["y"] + 130, steps=6)
     page.mouse.up()
-    page.get_by_role("menuitem", name="AI 讲解").click()
+    page.locator(".selection-menu .selection-ai").click()
     with page.expect_request("**/api/lens/region") as sent:
         button("发送选区给 AI 讲解").click()
     assert set(sent.value.post_data_json) == {"png", "model", "question"}

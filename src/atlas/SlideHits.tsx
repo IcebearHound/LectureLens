@@ -57,6 +57,7 @@ export function SlideHits({
             height: h / 100 + '%',
           }}
           onClick={(e) => lookup(name, e.currentTarget)}
+          data-source-text={name}
           title={name + ' · 单击查看解释'}
           aria-label={'解释：' + name}
         />

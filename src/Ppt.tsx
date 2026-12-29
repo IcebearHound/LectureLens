@@ -158,9 +158,10 @@ function Sheet({
       apply(marks.concat(mark))
     }
   }
+  const imageRegion = editor?.region && !editor.textOnly ? editor.region : undefined
   const regionAI =
-    editor?.region &&
-    regionAssistance(room, editor.region, sheet.current?.querySelector('.image-inner > img') || null)
+    imageRegion &&
+    regionAssistance(room, imageRegion, sheet.current?.querySelector('.image-inner > img') || null)
   return (
     <>
       <div ref={sheet} className="slide-card raw-card ppt-card">
@@ -237,7 +238,15 @@ function Sheet({
               />
             )}
           </>,
-          { tool, add, copy: copy.actions },
+          {
+            tool,
+            add,
+            copy: copy.actions,
+            saveText: (pin) => {
+              set({ ...options, hidden: false, tool: 'pointer' })
+              apply([...marks, pin])
+            },
+          },
         )}
       </div>
       {!immersive && (
@@ -318,17 +327,17 @@ function Sheet({
             edit(selected)
           }}
         >
-          {selected.region && <RegionPreview region={selected.region} />}
+          {selected.region && !selected.textOnly && <RegionPreview region={selected.region} />}
         </DefinitionCard>
       )}
       {editor && (
         <SelectionEditor
-          slide={page.n}
+          slide={editor.textOnly ? undefined : page.n}
           {...assist}
-          preview={editor.region && <RegionPreview region={editor.region} />}
+          preview={imageRegion && <RegionPreview region={imageRegion} />}
           lecture={explain}
-          ai={editor.region ? regionAI : assist.ai}
-          unavailable={editor.region ? '选区讲解需要在本机连接支持图片的模型。' : assist.unavailable}
+          ai={imageRegion ? regionAI : assist.ai}
+          unavailable={imageRegion ? '选区讲解需要在本机连接支持图片的模型。' : assist.unavailable}
           editor={{ action: editor.kind, quote: editor.quote }}
           existing={pins.find((p) => p.id === editor.id)}
           close={() => {
@@ -499,6 +508,7 @@ function Layer({
             <button
               type="button"
               className="ppt-definition-area"
+              data-source-text={pin.textOnly ? pin.quote : undefined}
               key={pin.id}
               style={{
                 left: l / 100 + '%',

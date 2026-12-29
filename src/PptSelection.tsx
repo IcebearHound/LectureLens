@@ -6,7 +6,8 @@ import { reader } from './lens/portable'
 import { hosted } from './service'
 import { modelLabel } from './studio/Connection'
 import type { Ink, Pin, Stroke } from './slideInk'
-import { dragBox, limit, readBox, textRows, textSweep, type Point } from './sourceText'
+import { dragBox, limit, readBox, textAt, textRows, textSweep, type Point } from './sourceText'
+import { useSlideText, type SlideSource } from './SlideText'
 import { useSourceText } from './useSourceText'
 import { CopyTextAction } from './CopyTextAction'
 import { copyImage, sourceCanvas, type usePptCopy } from './PptCopy'
@@ -15,6 +16,7 @@ import { PageImage } from './lens/Media'
 export type SlideTools = {
   tool: string
   copy: ReturnType<typeof usePptCopy>['actions']
+  saveText: (pin: Pin) => void
   add: (mark: Ink | Stroke[], explain?: boolean) => void
 }
 type Area = { box: Region; flow?: ReturnType<typeof readBox> }
@@ -53,7 +55,8 @@ export function regionAssistance(room: Room, region: Region, image: HTMLImageEle
   }
 }
 
-export function usePageSelection(src: string, tool: string, tools?: SlideTools) {
+export function usePageSelection(src: string, tool: string, tools?: SlideTools, source?: SlideSource) {
+  const slideText = useSlideText(source, tools?.saveText)
   const add = tools?.add
   const { page, notice } = useRoom()
   const { lines, hint } = useSourceText(src)
@@ -98,8 +101,10 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools) 
   }
   const events: HTMLAttributes<HTMLDivElement> = active
     ? {
-        onPointerDown(e) {
+        onPointerDownCapture() {
           moved.current = false
+        },
+        onPointerDown(e) {
           if (!e.isPrimary || e.button !== 0 || e.altKey || (!select && e.pointerType === 'touch')) return
           e.stopPropagation()
           const start = point(e.currentTarget, e.clientX, e.clientY)
@@ -119,31 +124,6 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools) 
         onPointerUp: move,
         onPointerCancel: cancel,
         onLostPointerCapture: cancel,
-        onContextMenu(e) {
-          e.preventDefault()
-          e.stopPropagation()
-          cancel()
-          const [x, y] = point(e.currentTarget, e.clientX, e.clientY)
-          if (
-            selection &&
-            (selection.flow?.highlights || [selection.box]).some(
-              ([l, t, r, b]) => l <= x && x <= r && t <= y && y <= b,
-            )
-          ) {
-            finish(e.currentTarget, selection, e.clientX)
-            return
-          }
-          const hit = (e.target as Element).closest('.hit, .ppt-definition-area')
-          const box: Region = [limit(x - 1100), limit(y - 650), limit(x + 1100), limit(y + 650)]
-          if (hit) {
-            const r = hit.getBoundingClientRect()
-            const [l, t] = point(e.currentTarget, r.left, r.top)
-            const [right, bottom] = point(e.currentTarget, r.right, r.bottom)
-            finish(e.currentTarget, { box: [l, t, right, bottom] }, e.clientX)
-            return
-          }
-          finish(e.currentTarget, { box }, e.clientX)
-        },
         style: {
           touchAction: select ? 'none' : undefined,
           cursor: select || !lines.length ? 'crosshair' : 'text',
@@ -151,6 +131,34 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools) 
         },
       }
     : {}
+  events.onContextMenu = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    cancel()
+    const [x, y] = point(e.currentTarget, e.clientX, e.clientY)
+    if (
+      selection &&
+      (selection.flow?.highlights || [selection.box]).some(
+        ([l, t, r, b]) => l <= x && x <= r && t <= y && y <= b,
+      )
+    ) {
+      finish(e.currentTarget, selection, e.clientX)
+      return
+    }
+    const hit = (e.target as Element).closest<HTMLElement>('.hit, .ppt-definition-area')
+    const box: Region = [limit(x - 1100), limit(y - 650), limit(x + 1100), limit(y + 650)]
+    if (hit) {
+      const r = hit.getBoundingClientRect()
+      const [l, t] = point(e.currentTarget, r.left, r.top)
+      const [right, bottom] = point(e.currentTarget, r.right, r.bottom)
+      const box: Region = [l, t, right, bottom]
+      const text = hit.dataset.sourceText
+      finish(e.currentTarget, { box, flow: text ? { text, highlights: [box] } : undefined }, e.clientX)
+      return
+    }
+    const row = textAt(rows, [x, y])
+    finish(e.currentTarget, row ? { box: row.box, flow: row } : { box }, e.clientX)
+  }
   const area = draft || selection
   const { text, highlights } = area?.flow || (area ? readBox(lines, area.box) : { text: '', highlights: [] })
   const overlay = area && (
@@ -219,6 +227,7 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools) 
   const menu = selection && (
     <Floating at={selection.at} title={add ? 'PPT 选区' : '原稿选区'} menu copy={text} close={close}>
       <CopyTextAction text={text} notice={notice} close={close} />
+      {text && slideText.actions(text, selection.box, close)}
       {!text && <small className="source-empty">{hint}</small>}
       {add &&
         (
@@ -227,21 +236,23 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools) 
             ['box', '方框标记', Square],
             ['comment', '写评论', MessageSquare],
             ['definition', '生成释义', BookOpenText],
-            ['ai', 'AI 讲解', Sparkles],
+            ['ai', text ? '讲解选区图片' : 'AI 讲解', Sparkles],
           ] as const
-        ).map(([action, label, Icon]) => (
-          <button
-            key={action}
-            role="menuitem"
-            type="button"
-            tabIndex={-1}
-            className={'selection-action selection-' + action}
-            onClick={() => mark(action)}
-          >
-            <Icon size={16} />
-            {label}
-          </button>
-        ))}
+        )
+          .filter(([action]) => !text || (action !== 'definition' && (action !== 'ai' || !selection.flow)))
+          .map(([action, label, Icon]) => (
+            <button
+              key={action}
+              role="menuitem"
+              type="button"
+              tabIndex={-1}
+              className={'selection-action selection-' + action}
+              onClick={() => mark(action)}
+            >
+              <Icon size={16} />
+              {label}
+            </button>
+          ))}
       <button
         role="menuitem"
         type="button"
@@ -255,11 +266,25 @@ export function usePageSelection(src: string, tool: string, tools?: SlideTools) 
       {tools?.copy(close)}
     </Floating>
   )
-  return { events, overlay, menu }
+  return {
+    events,
+    overlay: (
+      <>
+        {overlay}
+        {slideText.overlay}
+      </>
+    ),
+    menu: (
+      <>
+        {menu}
+        {slideText.dialogs}
+      </>
+    ),
+  }
 }
 
-export function SelectableImage({ src, alt }: { src: string; alt: string }) {
-  const selection = usePageSelection(src, 'pointer')
+export function SelectableImage({ src, alt, did, n }: { src: string; alt: string } & SlideSource) {
+  const selection = usePageSelection(src, 'pointer', undefined, { did, n })
   return (
     <>
       <div className="source-enlarged" {...selection.events}>

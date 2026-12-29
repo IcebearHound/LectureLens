@@ -11,7 +11,13 @@ export const inkLabels = {
 }
 export const palette = ['#dc354d', '#2563eb', '#009577', '#ffca16']
 type Base = { id: string; points: number[]; color: number }
-export type Pin = Base & { kind: 'comment' | 'definition'; quote: string; body: string; region?: Region }
+export type Pin = Base & {
+  kind: 'comment' | 'definition'
+  quote: string
+  body: string
+  region?: Region
+  textOnly?: true
+}
 export type Stroke = Base & { kind: 'pen' | 'highlight' | 'box' }
 export type Ink = Pin | Stroke
 
@@ -50,7 +56,17 @@ export function slideInk(value: unknown): Ink[] {
         region.every((n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 10000) &&
         region[0] < region[2] &&
         region[1] < region[3]
-      marks.push({ id, kind, color, points, quote, body, ...(valid ? { region } : {}) })
+      const textOnly = valid && kind === 'definition' && item.textOnly === true && !!quote.trim()
+      marks.push({
+        id,
+        kind,
+        color,
+        points,
+        quote,
+        body,
+        ...(valid ? { region } : {}),
+        ...(textOnly ? { textOnly: true } : {}),
+      })
     } else if (kind === 'pen' || ((kind === 'highlight' || kind === 'box') && points.length === 4)) {
       marks.push({ id, kind, color, points })
     } else continue

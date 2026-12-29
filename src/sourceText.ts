@@ -111,33 +111,43 @@ export function textRows(layer: TextLayer) {
     .sort((a, b) => a.y - b.y || a.l - b.l)
 }
 
+function nearest(rows: ReturnType<typeof textRows>, [x, y]: Point, requireHit: boolean) {
+  let index = -1,
+    best = Infinity
+  rows.forEach((row, i) => {
+    const outside = Math.max(0, row.l - x, x - row.r)
+    if (
+      requireHit &&
+      (outside ||
+        y < row.t ||
+        y > row.b ||
+        !row.line[1].some(([l, t, r, b]) => l <= x && x <= r && t <= y && y <= b))
+    )
+      return
+    const distance = Math.abs(y - row.y) + outside * 0.025
+    if (distance < best) {
+      best = distance
+      index = i
+    }
+  })
+  return index
+}
+
+// A bare right-click selects the visible line, not an arbitrary rectangle
+// containing fragments of the lines above and below it.
+export function textAt(rows: ReturnType<typeof textRows>, at: Point) {
+  const row = rows[nearest(rows, at, true)]
+  if (!row) return
+  const part = readBox([row.line], [0, 0, 10000, 10000])
+  if (part.text) return { box: part.highlights[0], ...part }
+}
+
 // Start on a glyph to select in reading order. Starting in blank space, or
 // choosing the explicit box tool, leaves the two-dimensional crop intact.
 export function textSweep(rows: ReturnType<typeof textRows>, start: Point, end: Point) {
-  function nearest([x, y]: Point, requireHit: boolean) {
-    let index = -1,
-      best = Infinity
-    rows.forEach((row, i) => {
-      const outside = Math.max(0, row.l - x, x - row.r)
-      if (
-        requireHit &&
-        (outside ||
-          y < row.t ||
-          y > row.b ||
-          !row.line[1].some(([l, t, r, b]) => l <= x && x <= r && t <= y && y <= b))
-      )
-        return
-      const distance = Math.abs(y - row.y) + outside * 0.025
-      if (distance < best) {
-        best = distance
-        index = i
-      }
-    })
-    return index
-  }
-  const a = nearest(start, true)
+  const a = nearest(rows, start, true)
   if (a < 0) return
-  const b = nearest(end, false)
+  const b = nearest(rows, end, false)
   const forward = a < b || (a === b && start[0] <= end[0])
   const [first, last, left, right] = forward ? [a, b, start[0], end[0]] : [b, a, end[0], start[0]]
   const parts: string[] = []

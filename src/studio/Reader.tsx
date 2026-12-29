@@ -94,7 +94,7 @@ function SourceImage({ n, caption }: { n: number; caption?: string }) {
             </button>
           }
         >
-          <SelectableImage src={imgUrl(deck.id, n)} alt={'原稿 ' + n} />
+          <SelectableImage did={deck.id} n={n} src={imgUrl(deck.id, n)} alt={'原稿 ' + n} />
         </Modal>
       )}
     </figure>

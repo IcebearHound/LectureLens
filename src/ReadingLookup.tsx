@@ -237,6 +237,7 @@ export function OriginalFormula({
             height: (box[3] - box[1]) / 100 + '%',
           }
         }
+        data-source-text={source}
         aria-label={'公式释义：' + source}
         title="查看公式释义"
         onClick={(e) => set(near(e.currentTarget))}

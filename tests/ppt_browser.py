@@ -132,6 +132,11 @@ def copy_original(page, office):
         assert page.evaluate("navigator.clipboard.readText()").replace("\r\n","\n") == chosen
         page.keyboard.press("Escape")
         if not office:
+            paper.click(button="right", position={"x": bounds["width"]*215/840, "y": bounds["height"]*159/480})
+            expect(page.get_by_role("menuitem", name="生成 AI 释义")).to_be_visible()
+            page.get_by_role("menuitem", name="AI 讲解").click()
+            expect(page.locator(".selection-dialog blockquote")).to_contain_text("缓存")
+            page.keyboard.press("Escape")
             # First-line suffix + next-line prefix, not the narrow column between the two points.
             chosen = sweep(91 / 840, 159 / 480, 127 / 840, 213 / 480)
             assert chosen == "缓存（Cache）：存储最近访问的数据副本。\n什么是缓", chosen
@@ -231,7 +236,7 @@ def select_region(page, endpoint, office):
         assert abs(page.locator(".ppt-selection").bounding_box()["width"] / w - 0.43) < 0.01
 
     drag()
-    labels = [re.compile("^复制文字"), "高亮", "方框标记", "写评论", "生成释义", "AI 讲解", "复制选区图片", "复制整页图片"]
+    labels = [re.compile("^复制文字"), "生成 AI 释义", "AI 讲解", "高亮", "方框标记", "写评论", "讲解选区图片", "复制选区图片", "复制整页图片"]
     expect(item).to_have_text(labels + (["复制为 PPT 页"] if office else []))
     page.screenshot(path=CHECKS / "ppt-region.png")
     paper.click(button="right", position={"x": 100, "y": paper.bounding_box()["height"] * 0.35})
@@ -284,7 +289,7 @@ def select_region(page, endpoint, office):
         page.get_by_label(label, exact=True).fill(value)
     click("保存设置")
     drag()
-    item.filter(has_text="AI 讲解").click()
+    item.filter(has_text="讲解选区图片").click()
     page.get_by_label("选区问题").fill("逐字解释选区")
     assert not Stub.requests
     click("发送选区给 AI 讲解")
@@ -302,6 +307,26 @@ def select_region(page, endpoint, office):
     page.keyboard.press("Escape")
     click("查看释义 3")
     expect(page.locator(".definition-card")).to_contain_text("本机模拟回答")
+    page.keyboard.press("Escape")
+    drag()
+    quote = page.evaluate("String(window.getSelection())").strip()
+    item.filter(has_text="AI 讲解").click()
+    expect(page.locator(".selection-dialog blockquote")).to_have_text(quote)
+    expect(page.locator(".region-preview")).to_have_count(0)
+    assert len(Stub.requests) == 1
+    click("发送给 AI")
+    expect(page.locator(".selection-answer")).to_contain_text("本机模拟回答")
+    prompt = Stub.requests[-1]["messages"][-1]["content"]
+    assert isinstance(prompt, str) and quote in prompt and "需要复习" not in prompt
+    page.keyboard.press("Escape")
+    drag()
+    item.filter(has_text="生成 AI 释义").click()
+    click("用 AI 生成释义")
+    expect(page.get_by_label("个人释义草稿")).to_have_value(re.compile("本机模拟回答"))
+    click("保存释义")
+    click("查看释义 4")
+    expect(page.locator(".definition-card")).to_contain_text("本机模拟回答")
+    expect(page.locator(".region-preview")).to_have_count(0)
     page.keyboard.press("Escape")
 
 
@@ -349,6 +374,7 @@ def run(page, base, office, endpoint):
     page.get_by_role("button", name="打开 PPT").click(timeout=90000)
     expect(page.locator(".thumb")).to_have_count(1)
     expect(page.locator(".image-inner img")).to_be_visible()
+    page.wait_for_load_state("networkidle", timeout=45000)
     assert not errors, errors
 
 

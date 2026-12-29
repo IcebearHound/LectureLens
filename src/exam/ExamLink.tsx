@@ -1,7 +1,8 @@
 import { useContext } from 'react'
-import { ArrowRight, PencilLine } from 'lucide-react'
+import { ArrowRight, PencilLine, Pin, ChevronDown } from 'lucide-react'
 import { compilerEdition } from '../lens/compiler'
 import { RoomContext, useTeaching, type Place } from '../model'
+import { originalPdf } from '../../site/OriginalLinks'
 import { chapterOne, chapterFocus } from './topics'
 import './exam.css'
 
@@ -34,5 +35,42 @@ export function ExamLink({ go, page }: { go: (p: Place) => void; page?: number }
         练一练 <ArrowRight size={15} />
       </strong>
     </button>
+  )
+}
+
+export function ExamNotice({ place }: { place: Place }) {
+  const { compiler, room, code } = useExam()
+  if (!compiler || (code !== 'exam' && place.summary !== 'exam')) return null
+  return (
+    <details className="exam-notice" open>
+      <summary>
+        <Pin size={16} />
+        老师重要声明
+        <span>期末复习 · 置顶</span>
+        <ChevronDown size={16} />
+      </summary>
+      <ol>
+        <li>
+          大题基本按老师给的
+          {room ? (
+            <button type="button" onClick={() => room.go({ deck: 'compiler-exam', mode: 'page', n: 1 })}>
+              《题型说明》
+            </button>
+          ) : (
+            <a href={originalPdf('exam')} target="_blank" rel="noopener">
+              《题型说明》
+            </a>
+          )}
+          出。
+        </li>
+        <li>
+          除<b>编译过程、词法分析过程和语法分析过程</b>外，不出文字题。其余都是有固定答案的计算大题。
+        </li>
+        <li>考题会比作业简单。有些作业题步骤太长，考试时间内很难写完。</li>
+        <li>
+          <b>不用背诵，不考性质。</b>复习重点是按步骤算出答案。
+        </li>
+      </ol>
+    </details>
   )
 }

@@ -60,6 +60,7 @@ import { useCloud } from '../src/sync/Cloud'
 import { compilerRecords, guidePosition } from '../src/sync/records'
 import { visit } from './visit'
 import { Checkpoint, LessonSurface } from '../src/Teaching'
+import { ExamNotice } from '../src/exam/ExamLink'
 import { Handoff, Recap, RecapBar } from '../src/summary/Recap'
 import { linkGuide, turnRecap } from '../src/summary/outline'
 import {
@@ -692,6 +693,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
                 </div>
               </div>
               <RecapBar place={visiblePlace} go={go} />
+              <ExamNotice place={visiblePlace} />
               <div className="web-resource-bar">
                 {!reading.summary && <OriginalLinks current={current} />}
                 <button
