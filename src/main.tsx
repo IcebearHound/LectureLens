@@ -41,6 +41,7 @@ import {
   type Study,
   type Answer,
   type Exchange,
+  type Region,
   type AskOptions,
   type UserChat,
   type DialogName,
@@ -665,6 +666,49 @@ export default function App() {
   const term = terms.get(selected) || terms.get(here?.names[0] || '')
   const thread = cid + ':' + key
   const chat = chats[thread] || []
+  // The popup can close or a different page can open while a reply is pending.
+  // Update only the originating turn, not a snapshot of the whole conversation.
+  const beginExchange = ({ q, model, image, region }: Exchange) => {
+    const provider = model
+      ? JSON.stringify([
+          config.provider,
+          config.url,
+          config.name,
+          config.mcpModel,
+          config.codexModel,
+          config.reasoningEffort,
+          config.maxCompletionTokens,
+          config.temperature,
+        ])
+      : undefined
+    const entry: Exchange = { q, pending: true, model, provider, image, region }
+    setChats((all) => ({ ...all, [thread]: [...(all[thread] || []), entry] }))
+    const finish = (result: { answer: Answer } | { error: string }) => {
+      setChats((all) => ({
+        ...all,
+        [thread]: all[thread].map((item) =>
+          item === entry ? { ...entry, ...result, pending: false } : item,
+        ),
+      }))
+      if ('answer' in result) setLib((prev) => (prev ? { ...prev, usage: result.answer.usage } : prev))
+      else void refresh()
+    }
+    return { provider, finish }
+  }
+  const readingAnswer = async (q: string | undefined, request: () => Promise<Answer>, region?: Region) => {
+    // Draft definitions are edits, not questions. Never send a second request
+    // or add a chat prompt/history to a selection-only or crop-only request.
+    if (!q) return (await request()).text
+    const { finish } = beginExchange({ q, model: true, image: !!region, region })
+    try {
+      const answer = await request()
+      finish({ answer })
+      return answer.text
+    } catch (error) {
+      finish({ error: errorText(error) })
+      throw error
+    }
+  }
   const ask = async (question: string, { image = false, localOnly = false, region }: AskOptions = {}) => {
     if (!here || !question.trim() || chat.some((c) => c.pending)) return
     const q = question.trim()
@@ -680,22 +724,7 @@ export default function App() {
       )
     )
       return
-    const provider = model
-      ? JSON.stringify([
-          config.provider,
-          config.url,
-          config.name,
-          config.mcpModel,
-          config.codexModel,
-          config.reasoningEffort,
-          config.maxCompletionTokens,
-          config.temperature,
-        ])
-      : undefined
-    const entry: Exchange = { q, pending: true, model, provider, image: model && image, region }
-    const set = (extra: Partial<Exchange>) =>
-      setChats((all) => ({ ...all, [thread]: [...chat, { ...entry, ...extra }] }))
-    set({})
+    const { provider, finish } = beginExchange({ q, model, image: model && image, region })
     const history = region
       ? []
       : chat
@@ -720,11 +749,9 @@ export default function App() {
             history,
             model: model ? { ...config, image } : undefined,
           })
-      set({ answer, pending: false })
-      setLib((prev) => (prev ? { ...prev, usage: answer.usage } : prev))
+      finish({ answer })
     } catch (e) {
-      set({ error: errorText(e), pending: false })
-      void refresh()
+      finish({ error: errorText(e) })
     }
   }
   useEffect(() => {
@@ -844,6 +871,7 @@ export default function App() {
       usage: lib.usage,
       chat,
       ask,
+      readingAnswer,
       clearChat: () => setChats((all) => ({ ...all, [thread]: [] })),
     }
     content = (

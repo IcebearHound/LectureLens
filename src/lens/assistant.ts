@@ -1,4 +1,12 @@
-import { api, readingText, type Answer, type ModelConfig, type Room, type Usage } from '../model'
+import {
+  api,
+  readingText,
+  type Answer,
+  type ModelConfig,
+  type ReadingRequest,
+  type Room,
+  type Usage,
+} from '../model'
 import { hosted } from '../service'
 import { modelLabel } from '../studio/Connection'
 
@@ -77,10 +85,11 @@ export function lensSelection(room: Room) {
   if (hosted || !room.config.enabled) return
   return {
     label: modelLabel(room.config),
-    request: async (question: string) => {
+    request: async (question: string, { chatQuestion }: ReadingRequest = {}) => {
       if (room.deck.sourceCode && !confirm('将选文和本页实验源码发给所选模型？')) throw Error('已取消发送。')
-      const reply = await askLens(room, room.terms, question, room.usage, room.config)
-      return reply.text
+      return room.readingAnswer(chatQuestion, () =>
+        askLens(room, room.terms, question, room.usage, room.config),
+      )
     },
   }
 }

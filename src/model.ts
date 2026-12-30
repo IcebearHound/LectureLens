@@ -241,6 +241,7 @@ export type Precedence = {
 // Left, top, right and bottom in 1/10,000 of the original page.
 export type Region = [number, number, number, number]
 export type AskOptions = { image?: boolean; localOnly?: boolean; region?: Region }
+export type ReadingRequest = { wholePage?: boolean; chatQuestion?: string }
 export type Answer = {
   mode: 'local' | 'cache' | 'model'
   text: string
@@ -305,6 +306,11 @@ export interface Room {
   usage: Usage
   chat: Exchange[]
   ask: (question: string, options?: AskOptions) => Promise<void>
+  readingAnswer: (
+    question: string | undefined,
+    request: () => Promise<Answer>,
+    region?: Region,
+  ) => Promise<string>
   clearChat: () => void
 }
 

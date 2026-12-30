@@ -1,4 +1,4 @@
-import { api, type Answer, type Room } from './model'
+import { api, type Answer, type ReadingRequest, type Room } from './model'
 import { reader } from './lens/portable'
 import { lensSelection } from './lens/assistant'
 import { hosted } from './service'
@@ -19,19 +19,19 @@ export function readingAssistance(room: Room) {
       : config.enabled
         ? {
             label: modelLabel(config),
-            request: async (question: string, wholePage?: boolean) => {
-              const answer = await api<Answer>('course/' + course.id + '/ask', {
-                deck: deck.id,
-                page: page.n,
-                wholePage,
-                guided: guided && !article,
-                lesson: article?.id,
-                lessonStep: article ? place.step || 1 : undefined,
-                question,
-                model: { ...config, image: false },
-              })
-              return answer.text
-            },
+            request: (question: string, { wholePage, chatQuestion }: ReadingRequest = {}) =>
+              room.readingAnswer(chatQuestion, () =>
+                api<Answer>('course/' + course.id + '/ask', {
+                  deck: deck.id,
+                  page: page.n,
+                  wholePage,
+                  guided: guided && !article,
+                  lesson: article?.id,
+                  lessonStep: article ? place.step || 1 : undefined,
+                  question,
+                  model: { ...config, image: false },
+                }),
+              ),
           }
         : undefined,
   }

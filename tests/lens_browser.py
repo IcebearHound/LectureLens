@@ -62,6 +62,13 @@ def use_selected_text(page, endpoint):
     for request in Writer.requests[-2:]:
         prompt = request["messages"][-1]["content"]
         assert heading.inner_text() in prompt and "这条选文批注不发送给模型" not in prompt
+    button("AI 助教").click()
+    turns = page.locator(".chat-feed .turn")
+    expect(turns).to_have_count(2)
+    expect(turns.first.locator(".query")).to_contain_text("回顾这一讲的推理与例子")
+    expect(turns.last.locator(".query")).to_contain_text("请解释这个标题")
+    expect(turns.last.locator(".reply")).to_contain_text("模型返回的选文答复")
+    button("术语解析").click()
 
 
 def add_textbook(page):
@@ -132,6 +139,9 @@ def check_local_reader(page, work, endpoint):
         assert prompt.startswith("课程包引用材料 [1]") and heading.inner_text() in prompt
         assert "这条选文批注" not in prompt and "独立用例的笔记" not in prompt
     page.keyboard.press("Escape")
+    expect(page.locator(".chat-feed .turn")).to_have_count(2)
+    expect(page.locator(".chat-feed .query").last).to_contain_text("选中内容是什么意思？")
+    expect(page.locator(".chat-feed .reply").last).to_contain_text("模型返回的选文答复")
     page.reload()
     expect(heading).to_have_text(studio_story()["title"])
     assert page.evaluate("CSS.highlights.get('lecture-definition')?.size === 1")
@@ -192,6 +202,12 @@ def check_local_reader(page, work, endpoint):
     assert len(msg) == 2 and msg[1]["content"][1]["type"] == "image_url"
     assert "私人批注" not in str(msg)
     page.keyboard.press("Escape")
+    button("AI 助教").click()
+    turns = page.locator(".chat-feed .turn")
+    expect(turns).to_have_count(2)
+    expect(turns.first.locator(".query")).to_contain_text("v=d/t")
+    expect(turns.last.locator(".region-preview")).to_be_visible()
+    expect(turns.last.locator(".reply")).to_contain_text("模型返回的选区答复")
     print("Local .lens: connection, page, formula and cropped-image explanations, privacy and annotations OK")
 
 

@@ -345,6 +345,7 @@ def select_region(page, endpoint, office):
     expect(page.locator(".selection-answer")).to_contain_text("本机模拟回答")
     prompt = Stub.requests[-1]["messages"][-1]["content"]
     assert isinstance(prompt, str) and quote in prompt and "需要复习" not in prompt
+    expect(page.locator(".selection-dialog")).to_contain_text("已加入本页 AI 助教对话")
     page.keyboard.press("Escape")
     drag()
     item.filter(has_text="生成 AI 释义").click()
@@ -355,6 +356,56 @@ def select_region(page, endpoint, office):
     expect(page.locator(".definition-card")).to_contain_text("本机模拟回答")
     expect(page.locator(".region-preview")).to_have_count(0)
     page.keyboard.press("Escape")
+    click("AI 助教")
+    turns = page.locator(".chat-feed .turn")
+    expect(turns).to_have_count(2)
+    expect(turns.first.locator(".query")).to_contain_text("逐字解释选区")
+    expect(turns.first.locator(".region-preview")).to_be_visible()
+    expect(turns.last.locator(".query")).to_contain_text(quote)
+    expect(turns.last.locator(".reply")).to_contain_text("本机模拟回答")
+    assert len(Stub.requests) == 3  # One image, one text explanation and one separate draft.
+    click("下一页")
+    expect(turns).to_have_count(0)
+    click("上一页")
+    expect(turns).to_have_count(2)
+    page.get_by_label("输入问题").fill("请接着举例")
+    click("发送问题")
+    expect(turns.nth(2).locator(".reply")).to_contain_text("本机模拟回答")
+    history = Stub.requests[-1]["messages"][1:-1]
+    assert [m["role"] for m in history] == ["user", "assistant"]
+    assert quote in history[0]["content"] and "本机模拟回答" in history[1]["content"]
+    assert "逐字解释选区" not in str(history) and "image_url" not in str(history)
+    click("清空本页对话")
+    expect(turns).to_have_count(0)
+    click("术语解析")
+
+
+def check_late_explanation(page):
+    # A right-click on a definition uses a different editor from a slide crop.
+    # Hold the response until the originating popup and page have unmounted.
+    def click(name):
+        page.get_by_role("button", name=name, exact=True).click()
+
+    held = []
+    page.route("**/api/course/*/ask", lambda route: held.append(route), times=1)
+    page.locator(".ppt-note .definition-text .markdown").first.click(button="right")
+    page.get_by_role("menuitem", name="AI 讲解", exact=True).click()
+    page.get_by_label("你想问什么？").fill("这两个条件的区别")
+    with page.expect_request("**/api/course/*/ask"):
+        click("发送给 AI")
+    page.keyboard.press("Escape")
+    click("AI 助教")
+    turns = page.locator(".chat-feed .turn")
+    expect(turns).to_contain_text("助教正在思考")
+    click("下一页")
+    expect(turns).to_have_count(0)
+    assert len(held) == 1
+    held[0].continue_()
+    click("上一页")
+    expect(turns).to_have_count(1)
+    expect(turns.locator(".query")).to_contain_text("这两个条件的区别")
+    expect(turns.locator(".reply")).to_contain_text("本机模拟回答")
+    click("术语解析")
 
 
 def check_chat_paging(page):
@@ -406,6 +457,7 @@ def run(page, base, office, endpoint):
     copy_original(page, office)
     annotate(page)
     select_region(page, endpoint, office)
+    check_late_explanation(page)
     page.get_by_role("button", name="复制", exact=True).click()
     page.get_by_role("menuitem", name="复制整页图片").click()
     expect(page.get_by_text("已复制整页图片", exact=True)).to_be_visible()

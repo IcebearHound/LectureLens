@@ -640,7 +640,9 @@ function ChatThread({ field }: { field: RefObject<HTMLTextAreaElement | null> })
           chat.map((c, i) => (
             <div key={i} className="turn">
               <div className="query">
-                {c.region ? (
+                {c.region && reader ? (
+                  <RegionPreview region={c.region} />
+                ) : c.region ? (
                   <button
                     className="open-crop"
                     onClick={() => pick({ q: c.q, region: c.region })}
@@ -683,21 +685,25 @@ function ChatThread({ field }: { field: RefObject<HTMLTextAreaElement | null> })
                   <TriangleAlert size={17} />
                   {c.error}
                   <div>
-                    <button
-                      className="link-btn"
-                      disabled={sending}
-                      onClick={() => {
-                        if (c.region) {
-                          pick({ q: c.q, region: c.region })
-                          return
-                        }
-                        setInput(c.q)
-                        attach(c.image && vision)
-                        field.current?.focus()
-                      }}
-                    >
-                      重新编辑
-                    </button>
+                    {c.region && reader ? (
+                      <span>请在原页重新框选后发送。</span>
+                    ) : (
+                      <button
+                        className="link-btn"
+                        disabled={sending}
+                        onClick={() => {
+                          if (c.region) {
+                            pick({ q: c.q, region: c.region })
+                            return
+                          }
+                          setInput(c.q)
+                          attach(c.image && vision)
+                          field.current?.focus()
+                        }}
+                      >
+                        重新编辑
+                      </button>
+                    )}
                     <button className="link-btn" onClick={() => open('settings')}>
                       设置
                     </button>

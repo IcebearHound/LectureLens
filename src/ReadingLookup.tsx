@@ -2,7 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { DefinitionText } from './DefinitionText'
 import { ArrowRight, Pencil, Sparkles } from 'lucide-react'
 import { Floating, near, type Position } from './Floating'
-import { errorText, useTeaching, type MathBox, type Region, type Term } from './model'
+import { errorText, useTeaching, type MathBox, type ReadingRequest, type Region, type Term } from './model'
 import { Markdown, Prose } from './Prose'
 import { Spinner } from './common'
 import { formulaGloss } from './formulaGloss'
@@ -10,7 +10,7 @@ import { termEnglish, termTitle } from './termTokens'
 import './reading-lookup.css'
 
 export type Assistance = {
-  ai?: { label: string; request: (prompt: string, wholePage?: boolean) => Promise<string> }
+  ai?: { label: string; request: (prompt: string, options?: ReadingRequest) => Promise<string> }
   connect?: () => void
   unavailable: string
   definition: (quote: string) => string | undefined
@@ -136,7 +136,7 @@ export function FormulaNotes({
         '\n请核对并补全符号：' +
         rows.map((r) => r.name).join('、')
       if (prompt.length > 7800) throw Error('公式太长，请框选其中一部分再讲解。')
-      reply(await ai.request(prompt))
+      reply(await ai.request(prompt, { chatQuestion: '请逐项解释公式中的符号：' + source }))
     } catch (e) {
       fail(errorText(e))
     } finally {
@@ -169,6 +169,7 @@ export function FormulaNotes({
         <div className="ai-explanation" aria-live="polite">
           <strong>AI 讲解</strong>
           <Markdown text={answer} />
+          <small>已加入本页 AI 助教对话</small>
         </div>
       )}
       {error && <p role="alert">{error}</p>}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type PointerEvent } from 'react'
 import { BookOpenText, Highlighter, Image, MessageSquare, Sparkles, Square } from 'lucide-react'
 import { Floating, type Position } from './Floating'
-import { api, useRoom, type Answer, type Region, type Room } from './model'
+import { api, useRoom, type Answer, type ReadingRequest, type Region, type Room } from './model'
 import { reader } from './lens/portable'
 import { hosted } from './service'
 import { modelLabel } from './studio/Connection'
@@ -37,23 +37,27 @@ export function regionAssistance(room: Room, region: Region, image: HTMLImageEle
   if ((reader && hosted) || !config.enabled || config.provider === 'mcp') return
   return {
     label: modelLabel(config),
-    request: async (question: string) => {
-      const model = { ...config, image: true }
-      if (reader) {
-        if (!image?.naturalWidth) throw Error('原图未加载，请稍后重试。')
-        const png = sourceCanvas(image, region, 1920).toDataURL('image/png').split(',')[1]
-        const answer = await api<Answer>('lens/region', { model, question, png })
-        return answer.text
-      }
-      const answer = await api<Answer>('course/' + course.id + '/ask', {
-        deck: deck.id,
-        page: page.n,
+    request: (question: string, { chatQuestion }: ReadingRequest = {}) =>
+      room.readingAnswer(
+        chatQuestion,
+        async () => {
+          const model = { ...config, image: true }
+          if (reader) {
+            if (!image?.naturalWidth) throw Error('原图未加载，请稍后重试。')
+            const png = sourceCanvas(image, region, 1920).toDataURL('image/png').split(',')[1]
+            const answer = await api<Answer>('lens/region', { model, question, png })
+            return { ...answer, refs: [{ deck: deck.id, page: page.n, title: deck.title }] }
+          }
+          return api<Answer>('course/' + course.id + '/ask', {
+            deck: deck.id,
+            page: page.n,
+            region,
+            question,
+            model,
+          })
+        },
         region,
-        question,
-        model,
-      })
-      return answer.text
-    },
+      ),
   }
 }
 
