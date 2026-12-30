@@ -41,6 +41,21 @@ def check_machine_reading(page, url, course):
     expect(scale).to_have_text("100%")
     button("适应宽度").click()
     expect(button("适应宽度")).to_have_attribute("aria-pressed", "true")
+    page.locator('button.hit[data-source-text="Machine Learning"]').click()
+    card = page.locator(".definition-card")
+    expect(card.locator("h3")).to_contain_text("机器学习")
+    expect(card).to_contain_text("从经验")
+    button("查看完整词条").click()
+    expect(page.locator(".term-body")).to_contain_text("从经验")
+    page.goto(url + f"#/{course['id']}/terms/SVM")
+    expect(page.locator(".term-title h2")).to_have_text("支持向量机")
+    expect(page.locator(".term-body")).to_contain_text("超平面")
+    page.locator(".term-original summary").click()
+    expect(page.locator(".term-original p")).to_contain_text("Support Vector Machine")
+    page.locator(".term-index input").fill("主成分分析")
+    page.locator(".term-list b").get_by_text("主成分分析", exact=True).click()
+    expect(page.locator(".term-title [lang=en]")).to_have_text("PCA")
+    expect(page.locator(".term-body")).to_contain_text("方差")
 
 
 def check(base):

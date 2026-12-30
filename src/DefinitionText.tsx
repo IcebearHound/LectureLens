@@ -5,6 +5,7 @@ import { ReadingLookup } from './ReadingLookup'
 import { useSelectionTools } from './SelectionTools'
 import { controls, definitionRanges, rectangle, type Box } from './definitionRanges'
 import { readingAssistance } from './readingAssistance'
+import { termMeaning } from './termTokens'
 
 type Props = { label: string; children: ReactNode }
 type Drag = { id: number; x: number; y: number }
@@ -35,7 +36,7 @@ function Selectable({ label, children }: Props) {
     state,
     save,
     notice,
-    definition: (quote) => terms.get(quote)?.meaning,
+    definition: (quote) => termMeaning(terms, quote),
     unavailable: '请在本机版连接模型后使用 AI 讲解。',
     ...(lookup || (room && readingAssistance(room))),
   })

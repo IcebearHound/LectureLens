@@ -4,6 +4,19 @@ import upper from './term-case.json' with { type: 'json' }
 
 export const norm = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/gu, '')
 
+export const termTitle = (t: Term) => t.translation?.name || t.name
+export const termEnglish = (t: Term) => (t.translation ? [t.name, t.en].filter(Boolean).join(' · ') : t.en)
+
+export function termMeaning(terms: Map<string, Term>, quote: string) {
+  const direct = terms.get(quote)
+  if (direct) return direct.meaning
+  const key = norm(quote)
+  if (key)
+    for (const t of terms.values()) {
+      if (t.translation && [t.name, ...t.aliases].some((name) => norm(name) === key)) return t.meaning
+    }
+}
+
 // A collective heading can find its members without creating an ambiguous hitbox.
 const groups = senses.flatMap(({ group }) =>
   group ? [{ title: norm(group.title), members: group.members.map(norm) }] : [],

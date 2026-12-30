@@ -936,6 +936,20 @@ pre {
   font-weight: 450;
   white-space: pre-wrap;
 }
+.term-original {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.term-original summary {
+  cursor: pointer;
+  color: var(--accent-ink);
+}
+.term-original p {
+  margin-top: 6px;
+}
 .origin {
   display: inline-block;
   background: var(--wash);

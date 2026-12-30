@@ -48,6 +48,7 @@ export type Term = {
   name: string
   en: string
   meaning: string
+  translation?: { name: string; original: string }
   example: string
   tip: string
   aliases: string[]

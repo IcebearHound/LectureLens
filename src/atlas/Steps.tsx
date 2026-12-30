@@ -1,4 +1,5 @@
 import { DefinitionText } from '../DefinitionText'
+import { termTitle } from '../termTokens'
 import { Inline } from '../Prose'
 import { PageImage } from '../lens/Media'
 import { reader, preload } from '../lens/portable'
@@ -428,7 +429,7 @@ function StepReader({
                   <DefinitionText label={'术语 · ' + term.name}>
                     <p>
                       <b>
-                        <Inline text={term.name} />
+                        <Inline text={termTitle(term)} />
                       </b>
                       　<Marked detectMath text={term.meaning} skip={term.name} choose={lookup} />
                       {term.example && (

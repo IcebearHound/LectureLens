@@ -22,7 +22,7 @@ export function SlideHits({
   current?: string
   choose: (word: string) => void
 }) {
-  const { course, marked } = useRoom()
+  const { course, marked, terms } = useRoom()
   const lookup = useTermClick(choose)
   const url = step ? framePath(course.id, did, page.n, step) + '.json' : ''
   const [layer, set] = useState<Layer & { path: string }>()
@@ -61,8 +61,8 @@ export function SlideHits({
           }}
           onClick={(e) => lookup(name, e.currentTarget)}
           data-source-text={name}
-          title={name + ' · 单击查看解释'}
-          aria-label={'解释：' + name}
+          title={(terms.get(name)?.translation?.name || name) + ' · 单击查看解释'}
+          aria-label={'解释：' + (terms.get(name)?.translation?.name || name)}
         />
       ))}
     </>

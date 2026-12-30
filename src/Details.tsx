@@ -1,4 +1,5 @@
 import { DefinitionText } from './DefinitionText'
+import { termEnglish, termTitle } from './termTokens'
 import { ModelSwitch, modelLabel } from './studio/Connection'
 import { reader } from './lens/portable'
 import { hosted } from './service'
@@ -111,11 +112,11 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
         <div className="spread term-title">
           <div>
             <h2>
-              <Inline text={item.name} />
+              <Inline text={termTitle(item)} />
             </h2>
-            {item.en && (
+            {termEnglish(item) && (
               <span lang="en">
-                <Inline text={item.en} />
+                <Inline text={termEnglish(item)} />
               </span>
             )}
           </div>
@@ -133,7 +134,8 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
             {!item.lesson && <StarTerm name={item.name} />}
           </div>
         </div>
-        {item.source !== 'course' && (
+        {item.translation && <small className="origin">中文释义 · 根据课件整理</small>}
+        {!item.translation && item.source !== 'course' && (
           <small className="origin">
             {item.lesson
               ? item.lesson.basis === 'inferred'
@@ -164,6 +166,12 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
             <Marked detectMath text={item.meaning} skip={item.name} choose={choose} />
           )}
         </p>
+        {item.translation && (
+          <details className="term-original">
+            <summary>{item.source === 'scan' ? '英文识别片段 · 请对照原图' : '英文原文摘录'}</summary>
+            <p lang="en">{item.translation.original}</p>
+          </details>
+        )}
         {item.lesson && (
           <>
             {item.lesson.quote && (
@@ -324,7 +332,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
 }
 
 function TermPane() {
-  const { book, names, term, selectTerm, navigate, open, showPanel, page, rendered, guided } = useRoom()
+  const { book, names, terms, term, selectTerm, navigate, open, showPanel, page, rendered, guided } = useRoom()
   const scroll = useRef<HTMLDivElement>(null)
   const [expanded, show] = useState(false)
   const crowded = names.length > 8
@@ -357,13 +365,14 @@ function TermPane() {
               {list.map((n) => (
                 <button
                   key={n}
+                  title={terms.get(n)?.translation ? n : undefined}
                   aria-pressed={term?.name === n}
                   onClick={() => {
                     show(false)
                     selectTerm(n)
                   }}
                 >
-                  <Inline text={n} />
+                  <Inline text={terms.get(n)?.translation?.name || n} />
                 </button>
               ))}
               {crowded && (

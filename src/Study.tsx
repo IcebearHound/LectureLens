@@ -1,4 +1,5 @@
 import { ReadingLookup, useTermClick } from './ReadingLookup'
+import { termTitle } from './termTokens'
 import { mlEdition, mlPapers } from './exam/paperIndex'
 import { ExamNotice } from './exam/ExamLink'
 import { LessonTag, ReviewHint, ReviewTag } from './exam/ReviewPriority'
@@ -1107,7 +1108,7 @@ function LocalCheckpoint() {
         <>
           <p className="question">
             第 {repeat.n} 页也定义了「
-            <Inline text={repeat.name} />
+            <Inline text={terms.get(repeat.name)?.translation?.name || repeat.name} />
             」。两页各用它解决什么问题？
           </p>
           <button className="outline-btn" onClick={() => navigate('map', pathTo(place.deck, repeat.n))}>
@@ -1118,7 +1119,7 @@ function LocalCheckpoint() {
         <>
           <p className="question">
             不看课件，你能用自己的话解释「
-            <Inline text={term.name} />
+            <Inline text={termTitle(term)} />
             」吗？
           </p>
           <button className="outline-btn" onClick={() => set(!reveal)}>

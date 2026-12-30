@@ -28,6 +28,7 @@
 - 标为「不讲」的原页和缩略图默认模糊显示。[试一下第 4 章第 59 页](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-04/ppt/59)：点「确认查看」只打开这一页，点「全部确认查看」打开本课程的全部不讲内容。可随时恢复遮罩。
 - PDF 课件在 PPT 模式默认适应宽度。点「整页」查看全貌，点放大或缩小按钮以 25% 为一档调整，翻页保留倍率。放大后按住 Alt 拖动平移，触屏可直接滑动。点「适应宽度」恢复默认视图。
 - [机器学习](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/ppt/2)的 10 讲课件、3 份讲义和支持向量机附录在 PPT 模式默认显示中文。点「原文」核对英文，点「中文」切回原地译文。可选中译文复制或批注。译文由本机模型翻译并校订部分术语，复杂公式附近的断句和图片小字请对照原文。复制整页图片、复制选区图片和下载原件仍取原稿。
+- 机器学习的 [373 条课件术语](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/terms/SVM)都配有中文释义。点击课件标注，或在术语库搜「支持向量机」或「SVM」，可查看中文解释、展开英文摘录并跳回原页。用新版阅读器打开已有课程包即可，无需重新导入。
 - 右键左侧缩略图即可复制那一页，不用先翻页。也可在 PPT 模式点「复制 → 复制整页图片」，或框选后点「复制选区图片」。Windows 本机版装有桌面版 PowerPoint 时，可选「复制为 PPT 页」，在目标演示文稿左侧缩略图栏按 Ctrl+V，保留原稿对象和备注。
 - 点每讲上方的「原稿对照」，在新标签页跳到这讲对应的课件页；点「原始 PPTX」可下载整份课件。第 11 章的原件是 PDF。
 - 点讲义上方的「课程资料」，可打开[山东大学编译原理与技术课程仓库](https://github.com/visee-sdu/CompilerCourse)里的中英文 501 题题库、优选习题答案和教材目录。PDF 由源仓库提供。

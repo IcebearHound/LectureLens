@@ -1,5 +1,6 @@
 import type { Book, Task, Deck } from './model'
 import { withOutlineTitles } from './outlineTitles.ts'
+import { withMlGlossary } from './mlGlossary.ts'
 
 export type PageMark = { kind: Task['kind'] | 'skip'; title: string }
 export type Marks = Record<string, Record<number, PageMark>>
@@ -37,7 +38,7 @@ export function corrected(book: Book, marks?: Marks): Book {
 
 export function withReadings(book: Book): Book {
   // Rank task links against the original text before applying display titles.
-  return withOutlineTitles(linkReadings(book))
+  return withMlGlossary(withOutlineTitles(linkReadings(book)))
 }
 
 /** Match only concepts already indexed on both sides. No model, guessed

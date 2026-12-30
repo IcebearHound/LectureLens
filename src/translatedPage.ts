@@ -1,6 +1,6 @@
 import type { TextLayer } from './sourceText'
 import type { Region, Hit } from './model'
-import glossary from './mlTerms.json' with { type: 'json' }
+import { slideTerm } from './mlGlossary.ts'
 
 // Source mask and fitted text in the same 0..10000 coordinate system as ink.
 export type TranslationPage = [
@@ -25,7 +25,6 @@ const widthOf = (s: string) => Array.from(s, unit).reduce((a, b) => a + b, 0)
 // Keep lookup keys in the original language. Omit a stale underline if the
 // corresponding phrase moved across a line break or has no direct match.
 export function translatedHits(hits: Hit[], translation: TranslationPage): Hit[] {
-  const words: Record<string, string> = glossary
   const result: Hit[] = []
   for (const hit of hits) {
     const [name, x, y, w, h, light] = hit
@@ -35,9 +34,9 @@ export function translatedHits(hits: Hit[], translation: TranslationPage): Hit[]
       continue
     }
     const [, top, , height, left, length, text] = row
-    const word = Object.hasOwn(words, name) && text.includes(words[name]) ? words[name] : name
+    const word = slideTerm(name, text)
+    if (!word) continue
     const start = text.indexOf(word)
-    if (start < 0 || !word) continue
     const scale = length / widthOf(text)
     const l = Math.round(left + widthOf(text.slice(0, start)) * scale)
     if (!result.some(([key, x, y]) => name === key && x === l && y === top))

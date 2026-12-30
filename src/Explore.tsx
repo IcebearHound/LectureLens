@@ -34,7 +34,7 @@ import { TermInfo } from './Details'
 import { inkKey, inkLabels, slideInk } from './slideInk'
 import { DefinitionText } from './DefinitionText'
 import { exportAnnotations } from './selectionRecords'
-import { termMatch } from './termTokens'
+import { termEnglish, termMatch, termTitle } from './termTokens'
 import { BatchEditor, eligible } from './BatchEditor'
 import { quickPractice, type Card } from './focus'
 import { pathTo, personalNote, supplementId, useAtlas } from './atlas/model'
@@ -230,8 +230,8 @@ export function BrowseTerms({ refresh }: { refresh: () => Promise<void> }) {
       ...filtered.map((t) => {
         const clue = clues.get(t.name)
         return [
-          t.name,
-          t.en,
+          termTitle(t),
+          termEnglish(t),
           t.meaning,
           t.example,
           t.tip,
@@ -307,11 +307,11 @@ export function BrowseTerms({ refresh }: { refresh: () => Promise<void> }) {
                 >
                   <div>
                     <b>
-                      <Inline text={t.name} />
+                      <Inline text={termTitle(t)} />
                     </b>
-                    {t.en && (
+                    {termEnglish(t) && (
                       <span>
-                        <Inline text={t.en} />
+                        <Inline text={termEnglish(t)} />
                       </span>
                     )}
                   </div>
@@ -404,9 +404,9 @@ export function SearchDialog({ close }: { close: () => void }) {
       if (termMatch(term, query)) {
         found.push({
           type: '术语',
-          title: term.name,
+          title: termTitle(term),
           term: term.name,
-          subtitle: [term.en, term.meaning].filter(Boolean).join(' · '),
+          subtitle: [termEnglish(term), term.meaning].filter(Boolean).join(' · '),
           score: [term.name, term.en, ...term.aliases].some((n) => norm(n) === query) ? 10 : 8,
         })
       }
@@ -711,7 +711,7 @@ export function ReviewView() {
           ? '同章的' + (p.variant || '表述') + '有差异，请先核对原文'
           : t.source === 'scan'
             ? '含图片识字，请对照原图'
-            : t.source === 'excerpt' && !t.lesson
+            : t.source === 'excerpt' && !t.lesson && !t.translation
               ? t.support === 'mention'
                 ? '只有提及，不是定义'
                 : t.support === 'fragment'
@@ -895,11 +895,11 @@ export function ReviewView() {
               ) : card.term ? (
                 <div className="flash">
                   <h2>
-                    <Inline text={card.term.name} />
+                    <Inline text={termTitle(card.term)} />
                   </h2>
-                  {card.term.en && (
+                  {termEnglish(card.term) && (
                     <small>
-                      <Inline text={card.term.en} />
+                      <Inline text={termEnglish(card.term)} />
                     </small>
                   )}
                   {revealed ? (
@@ -909,7 +909,7 @@ export function ReviewView() {
                           <Prose detectMath text={card.term.meaning} terms={false} />
                         </p>
                         {card.caution && <small>{card.caution}</small>}
-                        {!card.caution && card.term.source === 'excerpt' && (
+                        {!card.caution && !card.term.translation && card.term.source === 'excerpt' && (
                           <small>原文摘录 · 请结合上下文理解</small>
                         )}
                         {card.term.example && (
@@ -1247,7 +1247,7 @@ export function NotesView() {
         n.body,
     )
     const commentary = slides.filter((s) => s.body).map((s) => '### ' + s.title + '\n\n' + s.body)
-    const saved = words.map((t) => '### ' + t.name + '\n\n' + t.meaning + '\n\n' + t.example)
+    const saved = words.map((t) => '### ' + termTitle(t) + '\n\n' + t.meaning + '\n\n' + t.example)
     download(
       course.name + '-学习笔记.md',
       [
@@ -1319,7 +1319,7 @@ export function NotesView() {
                     <StarTerm name={t.name} />
                     <button onClick={() => navigate('terms', t.name)}>
                       <h3>
-                        <Inline text={t.name} />
+                        <Inline text={termTitle(t)} />
                       </h3>
                       <p>
                         <Prose detectMath text={t.meaning} terms={false} />

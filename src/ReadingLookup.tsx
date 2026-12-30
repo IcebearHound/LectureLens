@@ -6,6 +6,7 @@ import { errorText, useTeaching, type MathBox, type Region, type Term } from './
 import { Markdown, Prose } from './Prose'
 import { Spinner } from './common'
 import { formulaGloss } from './formulaGloss'
+import { termEnglish, termTitle } from './termTokens'
 import './reading-lookup.css'
 
 export type Assistance = {
@@ -71,7 +72,7 @@ export function TermCard({ at, term, close }: { at: Position; term: Term; close:
     <Floating at={at} title="术语释义" close={close}>
       <DefinitionText label={'术语 · ' + current.name}>
         <h3>
-          {current.name} {current.en && <small>{current.en}</small>}
+          {termTitle(current)} {termEnglish(current) && <small lang="en">{termEnglish(current)}</small>}
         </h3>
         <p>
           <Prose detectMath text={current.meaning} skip={current.name} choose={choose} />

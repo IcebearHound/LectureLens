@@ -3,11 +3,12 @@ import { reader } from './lens/portable'
 import { lensSelection } from './lens/assistant'
 import { hosted } from './service'
 import { modelLabel } from './studio/Connection'
+import { termMeaning } from './termTokens'
 
 export function readingAssistance(room: Room) {
   const { terms, open, config, course, deck, page, guided, article, place } = room
   return {
-    definition: (quote: string) => terms.get(quote)?.meaning,
+    definition: (quote: string) => termMeaning(terms, quote),
     unavailable:
       reader && hosted
         ? '询问 AI 需要本机服务。也可以直接引用课内释义或手动填写。'

@@ -2,6 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { translatedHits, translatedLines } from '../src/translatedPage.ts'
+import mlDefinitions from '../src/mlDefinitions.json' with { type: 'json' }
+import { withMlGlossary } from '../src/mlGlossary.ts'
+import { inlineTerms, termEnglish, termMatch, termMeaning, termTitle } from '../src/termTokens.ts'
 import { solutions } from '../src/homeworkAnswers.ts'
 import { buildTable, ruleText } from '../src/practice/grammar.ts'
 import { readGoals } from '../src/exam/goals.ts'
@@ -171,6 +174,62 @@ test('machine learning has a bounded Chinese overlay for every published page', 
     }
   }
   assert.equal(count, course.pages)
+})
+
+test('machine learning glossary covers the published vocabulary and keeps original lookup keys', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../site/published-courses.json', import.meta.url)))
+  const { counts } = catalog.courses.find((item) => item.slug === 'machine-learning')
+  const names = Object.keys(mlDefinitions)
+  assert.equal(names.length, counts.terms)
+  const term = (name) => ({ name, en: '', meaning: 'Source text', source: 'excerpt', aliases: [] })
+  const book = {
+    id: mlCourseId,
+    decks: [{ id: mlOverview, kind: 'lecture' }],
+    terms: names.map(term),
+  }
+  const localized = withMlGlossary(book)
+  assert.deepEqual(
+    localized.terms.map((t) => t.name),
+    names,
+  )
+  for (const t of localized.terms) {
+    assert.match(termTitle(t), /\p{Script=Han}/u, t.name)
+    assert.match(t.meaning, /\p{Script=Han}.{18}/u, t.name)
+    assert.equal(t.translation.original, 'Source text')
+    assert.equal(
+      t.meaning
+        .replace(/\$([^$]+)\$/g, (_, math) => {
+          katex.renderToString(math, { throwOnError: true, strict: 'error' })
+          return ''
+        })
+        .includes('$'),
+      false,
+      t.name,
+    )
+  }
+  const terms = new Map(localized.terms.map((t) => [t.name, t]))
+  const svm = terms.get('SVM')
+  assert.equal(termTitle(svm), '支持向量机')
+  assert.equal(termEnglish(svm), 'SVM')
+  assert.ok(termMatch(svm, '支持向量机') && termMatch(svm, 'svm'))
+  assert.match(termMeaning(terms, '支持向量机'), /超平面/)
+  assert.equal(termMeaning(terms, 'SVM'), svm.meaning)
+  assert.equal([...inlineTerms('支持向量机', terms)][0].name, 'SVM')
+  assert.equal(book.terms[0].meaning, 'Source text')
+  assert.deepEqual(withMlGlossary(localized), localized)
+  const own = ['user', 'assist', 'course'].map((source) => ({ ...term('SVM'), source }))
+  own.push({ ...term('SVM'), meaning: '本地已译' }, term('Unknown'))
+  assert.deepEqual(withMlGlossary({ ...book, terms: own }).terms, own)
+  assert.equal(withMlGlossary({ ...book, id: 'other' }).terms, book.terms)
+  assert.equal(withMlGlossary({ ...book, decks: [] }).terms, book.terms)
+})
+
+test('Chinese slide labels open the same term as the original abbreviation', () => {
+  const hit = ['SVM', 12, 10, 75, 20, 1]
+  const row = (text) => [[10, 10, 100, 20, 12, 60, text, '#000000', '#ffffff']]
+  for (const caption of ['支持向量机', 'SVM'])
+    assert.deepEqual(translatedHits([hit], row(caption)), [['SVM', 12, 10, 60, 20, 1]])
+  assert.deepEqual(translatedHits([hit], row('无对应词')), [])
 })
 
 test('selection replaces English glyphs while retaining math and relocating term links', () => {
