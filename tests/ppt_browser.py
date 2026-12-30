@@ -357,6 +357,28 @@ def select_region(page, endpoint, office):
     page.keyboard.press("Escape")
 
 
+def check_chat_paging(page):
+    page.get_by_role("button", name="AI 助教", exact=True).click()
+    field = page.get_by_label("输入问题")
+    expect(field).to_be_focused()
+    field.fill("翻页前的草稿")
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("PageDown")
+    expect(page).to_have_url(re.compile("/ppt/1$"))
+    page.locator(".thumb").first.click()
+    for key, n in [("ArrowRight", 2), ("ArrowRight", 3), ("PageUp", 2), ("PageUp", 1)]:
+        page.keyboard.press(key)
+        expect(page).to_have_url(re.compile(f"/ppt/{n}$"))
+        expect(field).not_to_be_focused()
+    # Repeated keydowns before keyup are how the browser reports a held key.
+    page.keyboard.down("PageDown")
+    expect(page).to_have_url(re.compile("/ppt/2$"))
+    page.keyboard.down("PageDown")
+    page.keyboard.up("PageDown")
+    expect(page).to_have_url(re.compile("/ppt/3$"))
+    page.get_by_role("button", name="术语解析", exact=True).click()
+
+
 def run(page, base, office, endpoint):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -379,9 +401,7 @@ def run(page, base, office, endpoint):
     with page.expect_download() as download:
         page.locator(".source-download").click()
     assert download.value.path().read_bytes() == data
-    page.keyboard.press("ArrowRight")
-    page.keyboard.press("ArrowRight")
-    expect(page).to_have_url(re.compile("/ppt/3$"))
+    check_chat_paging(page)
     copy_thumbnail(page, office)
     copy_original(page, office)
     annotate(page)

@@ -3,7 +3,7 @@ import { termEnglish, termTitle } from './termTokens'
 import { ModelSwitch, modelLabel } from './studio/Connection'
 import { reader } from './lens/portable'
 import { hosted } from './service'
-import { useMemo, useState, useRef, useEffect } from 'react'
+import { useMemo, useState, useRef, useEffect, type RefObject } from 'react'
 import {
   ArrowRight,
   ArrowUp,
@@ -515,14 +515,23 @@ function Reply({ answer, q }: { answer: Answer; q: string }) {
   )
 }
 
-export function ChatPane() {
+// Only opening the assistant should take focus. A page change resets the
+// conversation below, but leaves the keyboard with the reader.
+export function ChatPane({ thread }: { thread?: string }) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (innerWidth > 980) field.current?.focus({ preventScroll: true })
+  }, [])
+  return <ChatThread key={thread} field={field} />
+}
+
+function ChatThread({ field }: { field: RefObject<HTMLTextAreaElement | null> }) {
   const { config, term, chat, clearChat, ask, open, usage, deck, page, guided, guide, book } = useRoom()
   const [input, setInput] = useState('')
   const [image, attach] = useState(false)
   const [offline, local] = useState(false)
   const [draft, pick] = useState<RegionDraft>()
   const scroll = useRef<HTMLDivElement>(null)
-  const field = useRef<HTMLTextAreaElement>(null)
   const sending = chat.some((c) => c.pending)
   const remote = config.enabled && !offline
   const vision = !reader && remote && config.provider !== 'mcp'
@@ -541,9 +550,6 @@ export function ChatPane() {
     if (answer) feed.scrollTop += answer.getBoundingClientRect().top - feed.getBoundingClientRect().top - 12
     else feed.scrollTop = feed.scrollHeight
   }, [chat])
-  useEffect(() => {
-    if (innerWidth > 980) field.current?.focus()
-  }, [])
   useEffect(() => {
     if (!vision) attach(false)
   }, [vision])
@@ -814,7 +820,7 @@ export function Inspector() {
       {panel === 'terms' ? (
         <TermPane key={key} />
       ) : panel === 'chat' ? (
-        <ChatPane key={key} />
+        <ChatPane thread={key} />
       ) : (
         <div className="notes-pane">
           <NoteEditor key={key} place={place} title={guided ? guide.title : page.title} />

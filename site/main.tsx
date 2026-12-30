@@ -551,7 +551,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
       </div>
       {tab === 'chat' && room ? (
         <Suspense fallback={<Spinner>正在打开助教…</Spinner>}>
-          <ChatPane key={current.path} />
+          <ChatPane thread={current.path} />
         </Suspense>
       ) : tab === 'notes' ? (
         <Notes current={current} history={() => open('notes')} stored={stored} />
