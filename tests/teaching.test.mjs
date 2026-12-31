@@ -8,7 +8,9 @@ import { inlineTerms, termEnglish, termMatch, termMeaning, termTitle } from '../
 import { solutions } from '../src/homeworkAnswers.ts'
 import { buildTable, ruleText } from '../src/practice/grammar.ts'
 import { readGoals } from '../src/exam/goals.ts'
+import { mlReview } from '../src/exam/mlPriorities.ts'
 import {
+  levels,
   lessonPriorities,
   mainPriority,
   pagePriority,
@@ -146,6 +148,73 @@ test('recompute SVM support points and row-predicted macro and micro scores from
   }
   const micro = sum(matrix.map((row, i) => row[i])) / sum(matrix.flat())
   assert.ok(metrics.answer.join('').includes(String(100 * micro) + '\\%'))
+})
+
+test('machine learning review covers each page once and stays tied to the annotated edition', () => {
+  const dir = new URL('../src/ml/', import.meta.url)
+  const decks = readdirSync(dir)
+    .filter((name) => name.endsWith('.json'))
+    .map((name) => ({
+      id: name.slice(0, -5),
+      code: '',
+      kind: 'lecture',
+      count: JSON.parse(readFileSync(new URL(name, dir))).length,
+    }))
+  const book = { id: mlCourseId, decks }
+  assert.deepEqual(Object.keys(mlReview).sort(), decks.map((d) => d.id).sort())
+  for (const { id, count } of decks) {
+    assert.equal(reviewCode(book, id), id)
+    const chapter = mlReview[id]
+    assert.ok(levels.includes(chapter.level))
+    let n = 1
+    for (const span of chapter.spans) {
+      const [a, b, level, cue] = span
+      assert.equal(a, n, chapter.title)
+      assert.ok(a <= b && levels.includes(level) && cue.trim())
+      for (; n <= b; n++) assert.equal(pagePriority(id, { n }), span)
+    }
+    assert.equal(n - 1, count, chapter.title)
+  }
+  assert.equal(reviewCode({ ...book, id: 'another' }, mlOverview), '')
+  assert.equal(reviewCode(undefined, mlOverview), '')
+  const changed = decks.find((d) => d.id === mlOverview)
+  changed.count++
+  assert.equal(reviewCode(book, mlOverview), '')
+  changed.count--
+  changed.kind = 'textbook'
+  assert.equal(reviewCode(book, mlOverview), '')
+})
+
+test('machine learning ranks exam skills separately from introductions, extensions and other classes', () => {
+  const at = (number, n) => {
+    const [id] = Object.entries(mlReview).find(([, c]) => c.number === number && !c.title.endsWith('笔记'))
+    return pagePriority(id, { n, outline: false })
+  }
+  for (const [chapter, page] of [
+    ['01', 36],
+    ['02', 21],
+    ['03', 12],
+    ['04', 7],
+    ['04', 22],
+    ['05', 62],
+    ['06', 62],
+    ['08', 12],
+    ['09', 47],
+  ])
+    assert.equal(at(chapter, page)[2], '核心')
+  assert.match(at('01', 36)[3], /混淆矩阵 10 分/)
+  assert.match(at('07', 8)[3], /计科回忆/)
+  assert.match(at('09', 42)[3], /判断题线索/)
+  assert.equal(at('10', 14)[2], '重点')
+  assert.equal(at('06', 78)[2], '可跳过')
+  const overview = {
+    id: 'c6fa92e24a4149589af4',
+    start: 34,
+    end: 39,
+    pages: [35, 36, 39],
+    steps: [{ page: 35 }, { page: 36 }, { page: 36 }],
+  }
+  assert.equal(mainPriority(lessonPriorities(mlOverview, overview), overview), at('01', 35))
 })
 
 test('machine learning has a bounded Chinese overlay for every published page', () => {

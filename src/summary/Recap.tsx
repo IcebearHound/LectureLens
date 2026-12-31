@@ -29,6 +29,9 @@ import {
 import { matchingLine } from './story'
 import { useExam } from '../exam/ExamLink'
 import { ExamReview } from '../exam/ExamReview'
+import { MlReviewEntry } from '../exam/MlReview'
+import { mlReview } from '../exam/mlPriorities'
+import { reviewCode } from '../exam/priorities'
 import { conclusion } from '../studio/derive'
 import type { Article } from '../studio/types'
 import './recap.css'
@@ -59,6 +62,7 @@ export function RecapBar({ place, go }: { place: Place; go: Go }) {
           考点精讲
         </button>
       )}
+      {room && mlReview[reviewCode(room.book, place.deck)] && <MlReviewEntry />}
       {firstPaper && (
         <button
           className="exam-trigger"

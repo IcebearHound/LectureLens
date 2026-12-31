@@ -22,6 +22,9 @@ import { api, errorText, kindNames, lessonPlace, pptPlace, useRoom, type Book, t
 import { downloadBlob, fileSize, reader, type Summary } from './portable'
 import { SourceLink } from './Media'
 import { tab } from '../preferences'
+import { mlReview } from '../exam/mlPriorities'
+import { reviewCode } from '../exam/priorities'
+import { ChapterTag, LessonTag } from '../exam/ReviewPriority'
 import './lens.css'
 
 type Job = {
@@ -290,14 +293,19 @@ export function Contents({ close }: { close: () => void }) {
   const [copy, showCopy] = useState(false)
   const text = query.trim().toLowerCase()
   const counts = reader!.summary.counts
-  const docs = book.decks.filter(
-    (d) =>
-      !text ||
-      [d.title, d.filename, kindNames[d.kind], ...(d.lessons || []).map((a) => a.title)]
-        .join(' ')
-        .toLowerCase()
-        .includes(text),
-  )
+  const docs = book.decks
+    .map((d) => {
+      const code = reviewCode(book, d.id)
+      return { d, code, chapter: mlReview[code] }
+    })
+    .filter(
+      ({ d, chapter }) =>
+        !text ||
+        [chapter?.title, d.title, d.filename, kindNames[d.kind], ...(d.lessons || []).map((a) => a.title)]
+          .join(' ')
+          .toLowerCase()
+          .includes(text),
+    )
   return (
     <Modal
       title={course.name}
@@ -336,11 +344,17 @@ export function Contents({ close }: { close: () => void }) {
       </div>
       {copy && <SaveCopy close={() => showCopy(false)} />}
       <div className="modal-content lens-catalog-body">
-        {docs.map((d) => (
+        {docs.map(({ d, code, chapter }) => (
           <section key={d.id}>
             <div className="spread">
               <h3>
-                <Inline text={d.title} />
+                <Inline text={chapter?.title ?? d.title} />
+                {chapter && (
+                  <>
+                    {' '}
+                    <ChapterTag chapter={chapter} />
+                  </>
+                )}
               </h3>
               <SourceLink deck={d} className="link-quiet">
                 <Download size={15} />
@@ -379,6 +393,7 @@ export function Contents({ close }: { close: () => void }) {
                 <b>
                   <Inline text={a.title} />
                 </b>
+                {chapter && <LessonTag code={code} lesson={a} />}
                 <small>{a.steps.length} 步</small>
                 <ChevronRight size={15} />
               </button>

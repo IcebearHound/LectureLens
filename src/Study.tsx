@@ -2,7 +2,8 @@ import { ReadingLookup, useTermClick } from './ReadingLookup'
 import { termTitle } from './termTokens'
 import { mlEdition, mlPapers } from './exam/paperIndex'
 import { ExamNotice } from './exam/ExamLink'
-import { LessonTag, ReviewHint, ReviewTag } from './exam/ReviewPriority'
+import { LessonTag, ReviewHint, ReviewTag, ChapterTag } from './exam/ReviewPriority'
+import { mlReview } from './exam/mlPriorities'
 import { levels, pagePriority, reviewCode } from './exam/priorities'
 import { useSlideCover } from './SlideCover'
 import { PptSurface } from './Ppt'
@@ -132,7 +133,7 @@ function Sidebar({
   const [expanded, setExpanded] = useState(deck.id)
   const [thumbs, setThumbs] = useState(!!place.ppt)
   const [filter, setFilter] = useState('')
-  const code = reviewCode(book, deck.code)
+  const code = reviewCode(book, deck.id)
   useEffect(() => {
     setThumbs(!!place.ppt)
     setFilter('')
@@ -354,7 +355,8 @@ function Sidebar({
             const open = expanded === d.id
             const isCurrent = d.id === deck.id
             const sections = lecture ? chapterSections(d) : []
-            const chapterCode = open && lecture ? reviewCode(book, d.code) : ''
+            const chapterCode = lecture ? reviewCode(book, d.id) : ''
+            const ml = mlReview[chapterCode]
             const toc = lecture
               ? []
               : d.toc.length
@@ -371,15 +373,20 @@ function Sidebar({
               <div key={d.id} className={'chapter-group' + (isCurrent ? ' selected' : '')}>
                 <OutlineRow
                   markKey={outlineMarkKey('chapter', d.id)}
+                  badge={ml && <ChapterTag chapter={ml} />}
                   canOmit={lecture}
                   className="chapter-row"
                   aria-expanded={open}
                   title={d.title}
                   onClick={() => choose(d)}
                 >
-                  {d.code === 'exam' ? <FileText size={16} /> : <span>{d.code || pad(i + 1)}</span>}
+                  {d.code === 'exam' ? (
+                    <FileText size={16} />
+                  ) : (
+                    <span>{ml?.number || d.code || pad(i + 1)}</span>
+                  )}
                   <strong>
-                    <Inline text={d.title} />
+                    <Inline text={ml?.title ?? d.title} />
                   </strong>
                   {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                 </OutlineRow>
@@ -1523,6 +1530,7 @@ export function StudyView() {
                     </>
                   ) : parallel ? (
                     <>
+                      {mlEdition(room.book) && <ReviewHint page={page} />}
                       <ParallelView />
                       <Controls />
                     </>

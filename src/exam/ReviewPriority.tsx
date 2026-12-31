@@ -1,6 +1,8 @@
 import { useContext } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { RoomContext, useTeaching, type Page } from '../model'
+import { mlReview } from './mlPriorities'
+import { MlReviewEntry } from './MlReview'
 import {
   lessonPriorities,
   mainPriority,
@@ -14,9 +16,17 @@ import './priorities.css'
 export function ReviewTag({ span }: { span?: Span }) {
   if (!span) return null
   return (
-    <b className="review-tag" data-priority={span[2]} title={'期末复习建议 · ' + span[3]}>
+    <strong className="review-tag" data-priority={span[2]} title={'期末复习建议 · ' + span[3]}>
       {span[2]}
-    </b>
+    </strong>
+  )
+}
+
+export function ChapterTag({ chapter }: { chapter: (typeof mlReview)[string] }) {
+  return (
+    <strong className="review-tag" data-priority={chapter.level} title={chapter.title + ' · 整讲复习建议'}>
+      {chapter.level}
+    </strong>
   )
 }
 
@@ -28,8 +38,8 @@ export function LessonTag({ code, lesson }: { code: string; lesson: Lesson }) {
 export function ReviewHint({ page, lesson }: { page?: Page; lesson?: Lesson }) {
   const room = useContext(RoomContext)
   const { place, guide } = useTeaching()
-  const code = reviewCode(room?.book, place.deck.replace(/^compiler-/, ''))
-  const unit = lesson ?? guide
+  const code = reviewCode(room?.book, place.deck)
+  const unit: Lesson = lesson ?? guide
   const spans = page ? [] : lessonPriorities(code, unit)
   const primary = page ? pagePriority(code, page) : mainPriority(spans, unit)
   if (!primary) return null
@@ -38,11 +48,14 @@ export function ReviewHint({ page, lesson }: { page?: Page; lesson?: Lesson }) {
     const [a, b, , cue] = span
     const from = Math.max(a, unit.start)
     const to = Math.min(b, unit.end)
+    const cited = unit.pages?.filter((n) => a <= n && n <= b)
+    const range =
+      cited?.length && cited.length < to - from + 1 ? cited.join('、') : from + (from < to ? '–' + to : '')
     return (
       <div className="review-line" key={a}>
         <ReviewTag span={span} />
         <span>
-          <strong>{page ? '复习建议' : 'P' + from + (from < to ? '–' + to : '')} · </strong>
+          <strong>{page ? '复习建议' : 'P' + range} · </strong>
           {cue}
         </span>
       </div>
@@ -63,6 +76,7 @@ export function ReviewHint({ page, lesson }: { page?: Page; lesson?: Lesson }) {
       ) : (
         line(primary)
       )}
+      {place.ppt && mlReview[code] && <MlReviewEntry />}
     </aside>
   )
 }

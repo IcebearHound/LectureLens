@@ -11,6 +11,33 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "site/published-courses.json").read_bytes())
 
 
+def check_ml_priorities(page, url, course):
+    overview = url + f"#/{course['id']}/study/da4b601de99c4224bb90/"
+    page.goto(overview + "lesson/be6cb770299c45e897de", wait_until="domcontentloaded")
+    expect(page.locator(".studio-lesson .review-hint")).to_contain_text("混淆矩阵 10 分", timeout=90000)
+    page.locator(".lens-index-btn").click()
+    expect(page.locator(".lens-catalog-body h3 .review-tag")).to_have_count(14)
+    expect(page.locator(".lens-unit .review-tag")).to_have_count(69)
+    page.keyboard.press("Escape")
+    entry = page.get_by_role("button", name="复习清单", exact=True)
+    entry.click()
+    review = page.locator(".ml-review")
+    expect(review.locator(".ml-ranks [aria-pressed=true]")).to_contain_text("核心")
+    review.locator(".ml-ranks button").filter(has_text="重点").click()
+    expect(review.locator(".ml-list-body")).to_contain_text("反向传播")
+    review.locator(".ml-ranks button").filter(has_text="核心").click()
+    review.get_by_role("button", name="P36", exact=True).click()
+    expect(page).to_have_url(overview + "ppt/36")
+    expect(page.locator(".ppt-card .review-tag")).to_have_text("核心")
+    selector = page.get_by_label("按复习建议筛选原页")
+    selector.select_option("核心")
+    expect(page.locator(".thumb .review-tag")).to_have_count(1)
+    selector.select_option("")
+    entry.click()
+    review.get_by_role("button", name=re.compile("打开精讲：二次核五点题")).click()
+    expect(page.locator(".studio-lesson .review-hint")).to_contain_text("两卷五点题")
+
+
 def check_machine_reading(page, url, course):
     def button(name):
         return page.get_by_role("button", name=name, exact=True)
@@ -171,6 +198,7 @@ def check(base):
                 page.locator(".study-modes").get_by_role("button", name="双语", exact=True).click()
                 expect(page.locator(".parallel-content")).to_be_visible(timeout=90000)
                 assert any(path.endswith("/translation.json") for path in resources)
+                check_ml_priorities(page, url, course)
                 check_machine_reading(page, url, course)
             if slug == "compiler":
                 page.goto(url + "#/compiler/study/compiler-03/guide/7/note/71")

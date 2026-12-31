@@ -16,6 +16,8 @@
 
 - 机器学习的 **69 节精讲**覆盖第 1–10 章、三份随堂笔记和 SVM 附录。从[学习任务的三要素与评价](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/lesson/30e849d6d1124a419a14)开始，或直接在[混淆矩阵](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/lesson/be6cb770299c45e897de)里算宏微平均、在[二次核五点题](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/954913e42cd143e5b959/lesson/349bf6ca1a0548be8ff7)里逐点验算 KKT 条件。展开「本讲考点自查」先作答，再看解析或跳回对应推导。
 
+- 在机器学习精讲或 PPT 中点 **复习清单**，按「核心、重点、了解、可跳过」筛选全课 566 页。先做「核心」里的题，点页码看原稿，点「精讲」看解题步骤。目录标整讲和每节的建议，PPT 左侧可单独筛选本讲。分级以两份实验班回忆卷为主，辅以[山大计科回忆](https://leheavengame.com/article/64984fec3f3d9e364c1ed4f8/sdu-cs-期末考回忆版合集)和[重庆科技大学教学大纲](https://znxy.cqust.edu.cn/info/1155/5718.htm)；「可跳过」仅指首轮可略读，不代表不考。
+
 - 打开机器学习「往年原题」，按题型练习人工智能实验班的 [2020 年 7 月卷](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/papers-ml-jul-guide/1)、[2020 年 1 月卷](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/papers-ml-jan-guide/1)和[通宵复习概率题](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/papers-ml-bayes-guide/1)。题目来自往届回忆，参考答案可逐题展开，补充条件和改编题均单独标注。
 
 - 初次打开会用一个能改输入的例子演示查词、推演和自测。想再试一次，点右上角的问号，或[重新打开导览](https://icebearhound.github.io/LectureLens/?tour)。

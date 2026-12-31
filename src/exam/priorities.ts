@@ -1,11 +1,13 @@
 import type { Book, Guide, Page } from '../model'
 import { compilerEdition } from '../lens/compiler.ts'
+import { mlEdition } from './paperIndex.ts'
+import { mlFocus, mlReview } from './mlPriorities.ts'
 import originals from '../../site/compiler-originals.json' with { type: 'json' }
 
 // These are first-pass study suggestions, not personal marks or visibility rules.
 // One-based original pages, including the PDF. Sections marked “不讲” in the
 // course guides keep their covers instead of acquiring a second recommendation.
-export const levels = ['重点', '了解', '可跳过'] as const
+export const levels = ['核心', '重点', '了解', '可跳过'] as const
 export type Priority = (typeof levels)[number]
 export type Span = [first: number, last: number, level: Priority, cue: string, exercise?: '作业']
 export const priorities: Record<string, Span[]> = {
@@ -111,19 +113,29 @@ export const priorities: Record<string, Span[]> = {
   ],
 }
 
-export function reviewCode(book: Book | undefined, code: string) {
-  if (!book) return code // Built-in reader; no imported materials.
+// Imported lectures can have empty or repeated chapter codes. Match the document
+// itself and require the page count of the annotated edition.
+export function reviewCode(book: Book | undefined, id: string) {
+  const code = id.replace(/^compiler-/, '')
+  if (!book) return Object.hasOwn(priorities, code) ? code : '' // Built-in compiler reader.
+  if (Object.hasOwn(mlReview, id) && mlEdition(book)) {
+    const chapter = mlReview[id]
+    const deck = book.decks.find((d) => d.id === id)
+    return deck?.kind === 'lecture' && deck.count === chapter.spans.at(-1)?.[1] ? id : ''
+  }
   const original = originals[code as keyof typeof originals]
-  if (!priorities[code] || !original || !compilerEdition(book)) return ''
+  if (!Object.hasOwn(priorities, code) || !original || !compilerEdition(book)) return ''
   const deck = book.decks.find((d) => d.id === 'compiler-' + code)
   return deck?.kind === 'lecture' && deck.count === original.pages ? code : ''
 }
 
 export function pagePriority(code: string, page: Pick<Page, 'n' | 'outline'>) {
-  if (!page.outline) return priorities[code]?.find(([a, b]) => a <= page.n && page.n <= b)
+  const spans = mlReview[code]?.spans ?? (!page.outline ? priorities[code] : undefined)
+  return spans?.find(([a, b]) => a <= page.n && page.n <= b)
 }
 
 export type Lesson = Pick<Guide, 'start' | 'end'> & {
+  id?: string
   anchor?: number
   section?: string
   pages?: number[]
@@ -131,7 +143,7 @@ export type Lesson = Pick<Guide, 'start' | 'end'> & {
 }
 export function lessonPriorities(code: string, { start, end, pages }: Lesson) {
   return (
-    priorities[code]?.filter(
+    (mlReview[code]?.spans ?? priorities[code])?.filter(
       ([a, b]) => a <= end && start <= b && (!pages?.length || pages.some((n) => a <= n && n <= b)),
     ) ?? []
   )
@@ -140,7 +152,7 @@ export function lessonPriorities(code: string, { start, end, pages }: Lesson) {
 // A guide's anchor identifies its topic: the SLR guide starts with a recap of
 // LR(0), for example. For in-depth lessons use the pages actually taught.
 export function mainPriority(spans: Span[], lesson?: Lesson): Span | undefined {
-  const anchor = lesson?.anchor
+  const anchor = lesson?.anchor ?? (lesson?.id && mlFocus[lesson.id])
   if (anchor) {
     const match = spans.find(([a, b]) => a <= anchor && anchor <= b)
     if (match) return match
@@ -152,5 +164,10 @@ export function mainPriority(spans: Span[], lesson?: Lesson): Span | undefined {
     if (max) return spans[hits.indexOf(max)]
   }
   // A separate exercise at the end (e.g. Ch11 P52) doesn't upgrade the preceding section.
-  return spans.find((s) => s[2] === '重点' && !s[4]) ?? spans.find((s) => s[2] === '了解') ?? spans[0]
+  return (
+    spans.find((s) => s[2] === '核心') ??
+    spans.find((s) => s[2] === '重点' && !s[4]) ??
+    spans.find((s) => s[2] === '了解') ??
+    spans[0]
+  )
 }
