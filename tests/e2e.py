@@ -249,9 +249,20 @@ def check_slide_cover(page, base):
         visit(n, chapter="02")
         expect(cover).to_have_count(0)
 
+    for n in (89, 105, 107, 128):
+        visit(n, chapter="03")
+        expect(cover).to_contain_text("3.3 正规文法 · 第 89–128 页")
+    for n in (130, 143):
+        visit(n, chapter="03")
+        expect(cover).to_contain_text("3.4 单词的识别 · 第 130–143 页")
+    expect(loc(".thumb[data-covered]")).to_have_count(54)
+    for n in (88, 129, 144):
+        visit(n, chapter="03")
+        expect(cover).to_have_count(0)
+
     visit(59)
     expect(cover).to_contain_text("不讲内容")
-    expect(cover).to_contain_text("4.2 算符优先分析法")
+    expect(cover).to_contain_text("4.2 算符优先分析法 · 第 59–96 页")
     expect(loc(".thumb[data-covered]")).to_have_count(38)
     loc('.thumb[data-active="true"]').click(button="right")
     expect(loc(".outline-page-actions")).to_contain_text("确认查看后可复制此页")
@@ -272,11 +283,16 @@ def check_slide_cover(page, base):
     visit(78, chapter="02")
     expect(loc(".ppt-ink")).to_be_visible()
     expect(loc(".thumb[data-covered]")).to_have_count(0)
+    visit(122, chapter="03")
+    expect(loc(".ppt-ink")).to_be_visible()
+    expect(loc(".thumb[data-covered], .review-hint")).to_have_count(0)
     visit(75)
     expect(loc(".ppt-ink")).to_be_visible()
     click("恢复全部遮罩")
     expect(cover).to_be_visible()
     visit(65, "page", chapter="02")
+    expect(cover).to_be_visible()
+    visit(130, "page", chapter="03")
     expect(cover).to_be_visible()
     for n in (58, 97):
         visit(n)

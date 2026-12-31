@@ -383,7 +383,13 @@ test('compiler revision labels cover the teaching guides and key exercises but n
   const refs = JSON.parse(readFileSync(new URL('../site/compiler-originals.json', import.meta.url), 'utf8'))
   const decks = Object.entries(refs).map(([code, { pages }]) => {
     const text = readFileSync(new URL('../materials/' + code + '.guide', import.meta.url), 'utf8')
-    const guides = [...text.matchAll(/^(\d+)-(\d+):/gm)].map(([, a, b]) => ({ start: +a, end: +b }))
+    const guides = text
+      .split(/^# /m)
+      .slice(1)
+      .flatMap((block) => {
+        const section = block.split(/\r?\n/, 1)[0]
+        return [...block.matchAll(/^(\d+)-(\d+):/gm)].map(([, a, b]) => ({ section, start: +a, end: +b }))
+      })
     return { id: 'compiler-' + code, kind: 'lecture', code, count: pages, guides }
   })
   const book = { id: 'compiler', decks }
@@ -397,15 +403,14 @@ test('compiler revision labels cover the teaching guides and key exercises but n
       last = b
     }
     for (const guide of guides) {
-      const omit =
-        (code === '02' && guide.start === 65) || (code === '04' && guide.start >= 59 && guide.end <= 96)
+      const omit = guide.section.endsWith('（不讲）')
       assert.equal(!!mainPriority(lessonPriorities(code, guide)), !omit, code + ':' + guide.start)
     }
   }
   for (const [code, pages] of Object.entries({
     '01': [99, 112, 117, 127],
     '02': [31, 39, 61, 63],
-    '03': [4, 40, 78, 82, 98, 122],
+    '03': [4, 40, 78, 82, 87],
     '04': [2, 12, 25, 57, 116, 143, 151, 160, 173],
     '07': [63, 103, 135, 146, 208],
     '08': [85, 93],
@@ -547,19 +552,27 @@ test('translation uses the chosen session connection without reusing credentials
   assert.equal(translationChoice().local, true)
 })
 
-test('compiler §2.4 inherits the course correction in old packages without renaming personal marks', () => {
-  const section = '2.4 文法的等价变换'
-  const updated = section + '（不讲）'
-  const guide = { section, title: '保持语言不变的文法化简', start: 65, end: 82 }
-  const deck = { id: 'compiler-02', kind: 'lecture', guides: [guide] }
-  const book = { id: 'compiler', decks: [deck] }
-  const fixed = withOutlineTitles(book)
-  assert.equal(fixed.decks[0].guides[0].section, updated)
-  assert.equal(guide.section, section)
-  assert.equal(sectionIdentity(deck.id, updated), section)
-  assert.deepEqual(withOutlineTitles(fixed), fixed)
-  assert.equal(withOutlineTitles({ ...book, id: 'other' }).decks[0].guides[0].section, section)
-  assert.ok(readFileSync(new URL('../materials/02.guide', import.meta.url), 'utf8').includes('# ' + updated))
+test('compiler omissions apply to old packages without renaming personal marks or adding review tags', () => {
+  for (const [code, section, start, end] of [
+    ['02', '2.4 文法的等价变换', 65, 82],
+    ['03', '3.3 正规文法', 89, 128],
+    ['03', '3.4 单词的识别', 130, 143],
+    ['04', '4.2 算符优先分析法', 59, 96],
+  ]) {
+    const updated = section + '（不讲）'
+    const guide = { section, title: '示例', start, end }
+    const deck = { id: 'compiler-' + code, kind: 'lecture', guides: [guide] }
+    const book = { id: 'compiler', decks: [deck] }
+    const fixed = withOutlineTitles(book)
+    assert.equal(fixed.decks[0].guides[0].section, updated)
+    assert.equal(guide.section, section)
+    assert.equal(sectionIdentity(deck.id, updated), code === '04' ? updated : section)
+    assert.deepEqual(withOutlineTitles(fixed), fixed)
+    assert.equal(withOutlineTitles({ ...book, id: 'other' }).decks[0].guides[0].section, section)
+    const source = readFileSync(new URL('../materials/' + code + '.guide', import.meta.url), 'utf8')
+    assert.ok(source.split(/\r?\n/).includes('# ' + updated))
+    assert.deepEqual(lessonPriorities(code, guide), [])
+  }
 })
 
 test('dragging horizontally selects real Unicode glyphs and isolates rows, including local OCR', async () => {

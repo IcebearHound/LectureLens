@@ -99,12 +99,18 @@ function readingLesson(article: Article): Article {
   }
 }
 
-// The published course package and older local snapshots predate this correction.
-// Keep the original section identity for previously saved outline marks.
-const grammarSection = '2.4 文法的等价变换'
-const omittedGrammar = grammarSection + '（不讲）'
+// Apply the course corrections to older .lens files and local snapshots.
+const omittedSections = new Map([
+  ['compiler-02', ['2.4 文法的等价变换']],
+  ['compiler-03', ['3.3 正规文法', '3.4 单词的识别']],
+  ['compiler-04', ['4.2 算符优先分析法']],
+])
+const omitted = '（不讲）'
+
 export function sectionIdentity(deck: string, section: string) {
-  return deck === 'compiler-02' && section === omittedGrammar ? grammarSection : section
+  // Only §4.2 already had the suffix when personal outline marks were introduced.
+  if (deck === 'compiler-04') return section
+  return omittedSections.get(deck)?.find((name) => name + omitted === section) ?? section
 }
 
 export function withOutlineTitles(book: Book): Book {
@@ -112,14 +118,12 @@ export function withOutlineTitles(book: Book): Book {
     ...book,
     decks: book.decks.map((deck) => {
       if (deck.kind !== 'lecture') return deck
+      const corrections = book.id === 'compiler' ? omittedSections.get(deck.id) : undefined
       return {
         ...deck,
         guides: deck.guides.map((guide) => {
           const title = outlineTitle(guide.title)
-          const section =
-            book.id === 'compiler' && deck.id === 'compiler-02' && guide.section === grammarSection
-              ? omittedGrammar
-              : guide.section
+          const section = corrections?.includes(guide.section) ? guide.section + omitted : guide.section
           return title === guide.title && section === guide.section ? guide : { ...guide, title, section }
         }),
         lessons: deck.lessons?.map(readingLesson),

@@ -3,8 +3,8 @@ import { compilerEdition } from '../lens/compiler.ts'
 import originals from '../../site/compiler-originals.json' with { type: 'json' }
 
 // These are first-pass study suggestions, not personal marks or visibility rules.
-// One-based original pages, including the PDF. §2.4 and §4.2 retain the course's
-// own “不讲” labels and cover logic instead of acquiring a second recommendation.
+// One-based original pages, including the PDF. Sections marked “不讲” in the
+// course guides keep their covers instead of acquiring a second recommendation.
 export const levels = ['重点', '了解', '可跳过'] as const
 export type Priority = (typeof levels)[number]
 export type Span = [first: number, last: number, level: Priority, cue: string, exercise?: '作业']
@@ -43,12 +43,6 @@ export const priorities: Record<string, Span[]> = {
     [78, 78, '重点', '作业 3-1：从正规式一路做到最小 DFA。'],
     [80, 83, '重点', '简答与计算：消去中间状态，从 FA 写出正规式。'],
     [84, 87, '重点', '综合 2.1：会画选择、连接和闭包的 NFA，不必背等价性证明。'],
-    [89, 96, '了解', '辨认左右线性文法，不必逐种练习转换。'],
-    [98, 102, '重点', '从 FA 写右线性文法，为反推正规式做准备。'],
-    [104, 114, '了解', '转换方法看懂即可，优先练 FA 转正规式。'],
-    [116, 127, '重点', '简答与计算：由右线性文法解出正规式，用短串验算。'],
-    [128, 128, '了解', '选做作业 3-2，左右线性文法互转可后练。'],
-    [130, 143, '可跳过', '先练手工构造自动机，不必实现完整的单词识别程序。'],
   ],
   '04': [
     [2, 3, '重点', '能说明语法分析过程，区分自上而下推导与自下而上归约。'],
