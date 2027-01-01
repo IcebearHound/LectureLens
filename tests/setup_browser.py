@@ -9,12 +9,14 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 PANEL = "http://127.0.0.1:47314"
 SITE = "http://127.0.0.1:47316"
+WEB = "https://icebearhound.github.io/LectureLens/"
 
 
 def verify(build, output=None):
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page(viewport={"width": 1100, "height": 850}, service_workers="block")
+        page.context.grant_permissions(["local-network-access"], origin="https://icebearhound.github.io")
         page.set_default_timeout(6000)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -46,10 +48,16 @@ def verify(build, output=None):
                 if path == "/mark.svg":
                     return route.fulfill(path=ROOT / "public/mark.svg")
                 return route.fulfill(path=ROOT / "launcher" / (path[1:] or "panel.html"))
-            assert url.port == 47316
-            if path == "/" and url.query in ("launch", "backend"):
-                # launch_browser exercises the reader's Pages/loopback decision.
-                return route.fulfill(body="ready", content_type="text/html")
+            if url.port == 7314:
+                return route.abort()
+            if request.url.startswith(WEB):
+                return route.fulfill(path=build / (path.removeprefix("/LectureLens/") or "index.html"))
+            assert url.port == 47316 and request.resource_type == "fetch"
+            if path == "/probe":
+                return route.fulfill(json=dict(app="LectureLens", reader=True, pairing="desktop"))
+            if path == "/api/control/join":
+                assert len(request.post_data_json["confirm"]) == 6
+                return route.fulfill(json={"token": "test-only"})
             if path == "/api/library":
                 return route.fulfill(json=dict(groups=[dict(id="default", name="默认")], courses=[], jobs=[]))
             if path == "/api/studio/offline-models":
@@ -58,10 +66,12 @@ def verify(build, output=None):
                     actions.append(action)
                     model.update(state="downloading" if action["action"] == "download" else "missing", done=32000000)
                 return route.fulfill(json=[model, dict(model, id="quickmt", label="QuickMT", state="missing")])
-            if path == "/" or path.startswith("/assets/") or path == "/mark.svg":
-                return route.fulfill(path=build / (path[1:] or "index.html"))
             errors.append(path)
             route.abort()
+
+        def join():
+            page.get_by_role("button", name="连接本机服务").click(timeout=12000)
+            assert page.url.startswith(WEB)
 
         def shot(name):
             if output:
@@ -94,6 +104,7 @@ def verify(build, output=None):
         expect(page.locator("#engine")).to_have_value(model["id"])
         page.click("#finish")
         state.update(installed=True, running=True, operation="")
+        join()
         expect(page.get_by_role("dialog", name="确认 AI 连接")).to_be_visible()
         expect(page.get_by_label("推理等级", exact=True)).to_have_value("medium")
         expect(page.locator(".setup-steps")).to_have_count(0)
@@ -101,7 +112,7 @@ def verify(build, output=None):
         page.get_by_label("模型名称", exact=True).fill("local")
         page.get_by_text("设为默认并继续").click()
         expect(page.locator(".studio-offline select")).to_have_value(model["id"])
-        assert not actions and "?" not in page.url
+        assert not actions and "setup" not in page.url
         page.get_by_role("button", name="下载模型", exact=True).click()
         expect(page.get_by_label("模型下载进度")).to_have_js_property("value", 32000000)
         shot("models")
@@ -134,6 +145,7 @@ def verify(build, output=None):
         state.update(installed=True, running=True, operation="")
         expect(page.locator("#progress")).to_be_hidden()
         page.click("#later")
+        join()
         expect(page.get_by_role("dialog", name="导入资料")).to_be_visible()
 
         # A preference by itself must not start a download or repeat the wizard.
@@ -145,9 +157,10 @@ def verify(build, output=None):
         page.select_option("#engine", "hy-mt3-7b")
         page.click("#finish")
         state.update(operation="", installed=True, running=True)
+        join()
         expect(page.get_by_role("dialog", name="导入资料")).to_be_visible()
         assert page.evaluate("localStorage.getItem('ll:cpu-engine')") == "hy-mt3-7b"
-        assert page.evaluate("localStorage.getItem('ll:translation')") == "local"
+        assert page.evaluate("localStorage.getItem('ll:translation')") is None
         assert len(actions) == count
 
         state.update(installed=False, running=False, operation="install")
@@ -157,13 +170,15 @@ def verify(build, output=None):
         page.check("input[value=ai]")
         page.click("#finish")
         state.update(operation="", installed=True, running=True)
+        join()
         expect(page.get_by_role("dialog", name="确认 AI 连接")).to_be_visible()
         page.get_by_label("接口地址", exact=True).fill("http://127.0.0.1:11434/v1")
         page.get_by_label("模型名称", exact=True).fill("local")
         page.get_by_text("设为默认并继续").click()
         expect(page.get_by_role("dialog", name="导入资料")).to_be_visible()
-        assert page.evaluate("localStorage.getItem('ll:translation')") == "ai"
+        assert page.evaluate("localStorage.getItem('ll:translation')") is None
         page.goto(PANEL + "/new?new=ppt")
+        join()
         expect(page.get_by_role("button", name="PPT 原稿模式")).to_have_attribute("aria-pressed", "true")
 
         state.update(automatic=False, version="aabbcc000001", idle=15, home="D:/LectureLens")
@@ -182,13 +197,13 @@ def verify(build, output=None):
         assert control == ["check", "check"]
         shot("updates")
         page.click("#direct")
-        page.wait_for_url(SITE + "/?backend")
+        page.wait_for_url(WEB + "?new")
         page.goto(PANEL + "/open")
-        page.wait_for_url(SITE + "/?launch")
+        page.wait_for_url(WEB + "?backend")
         state.update(running=False)
         page.goto(PANEL + "/")
         page.click("#power")
-        page.wait_for_url(SITE + "/?launch")
+        page.wait_for_url(WEB + "?backend")
         assert control == ["check", "check", "start"]
         assert not errors, errors
         browser.close()

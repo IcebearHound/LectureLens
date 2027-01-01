@@ -1,6 +1,6 @@
 import './theme'
 import { createRoot } from 'react-dom/client'
-import { address, hosted, launchPort } from './service'
+import { hosted, launchPort, linked } from './service'
 import { launch } from './landing'
 
 const root = createRoot(document.getElementById('root')!)
@@ -8,7 +8,6 @@ function failed() {
   root.render(
     <main role="alert">
       学习界面加载失败。请检查连接后<button onClick={() => location.reload()}>重新加载</button>。
-      {launchPort && <a href={address(launchPort) + '/'}>打开本机版</a>}
     </main>,
   )
 }
@@ -52,12 +51,28 @@ function library() {
 function shelf() {
   void import('./lens/Desk').then(({ default: Desk }) => root.render(<Desk local={!hosted} />), failed)
 }
-if (!hosted && !params.has('lens')) {
+function connect(target?: string) {
+  // Keep the tab's grant in memory across the change of view.
+  if (target) {
+    history.replaceState(null, '', target)
+    shelf()
+  } else library()
+}
+if (!params.has('lens')) {
   // Stay in this JS context so a model just connected in the local panel
   // remains available in a book. Never persist or transfer its credentials.
   document.addEventListener('click', (e) => {
-    if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
-    if (!(e.target instanceof Element) || !e.target.closest('a[href="?lens"]')) return
+    if (
+      (hosted && !linked()) ||
+      e.defaultPrevented ||
+      e.button ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey ||
+      e.altKey
+    )
+      return
+    if (!(e.target instanceof Element) || !e.target.closest('a[href="?lens"]:not([target])')) return
     if (new URLSearchParams(location.search).has('lens')) return
     e.preventDefault()
     history.pushState(null, '', '?lens')
@@ -78,5 +93,5 @@ if (
   void startReader()
 else if (params.has('lens')) shelf()
 else if (hosted || params.has('public')) {
-  void import('../site/main').then(({ default: Course }) => root.render(<Course connect={library} />), failed)
+  void import('../site/main').then(({ default: Course }) => root.render(<Course connect={connect} />), failed)
 } else library()

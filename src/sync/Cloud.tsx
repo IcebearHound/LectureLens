@@ -131,8 +131,14 @@ export function AccountButton({ sync, name, resume }: { sync?: CourseSync; name?
                   {sync ? (
                     <Connected sync={sync} status={status} resume={resume} close={close} />
                   ) : (
-                    <p>打开公开课、本机课程或已加入书架的课程，就会自动同步学习记录。临时阅读不参与同步。</p>
+                    <p>打开课程后自动同步学习记录。临时阅读不参与同步。</p>
                   )}
+                  <a className="link-btn" href="?lens" target="_blank" rel="noreferrer">
+                    我的云书架 <ArrowRight size={15} />
+                  </a>
+                  <p className="subtle">
+                    要在其他设备上查看本机导入的资料，请在「课程包」中点「同步到云书架」。
+                  </p>
                   <p className="subtle">退出后停止同步，已下载的学习记录仍保存在此设备。</p>
                 </>
               ) : (
@@ -213,7 +219,7 @@ function Login({
         <div className="cloud-privacy">
           <LockKeyhole size={16} />
           <p>
-            记录在浏览器加密后同步，不上传课程文件或模型配置。
+            学习记录加密同步。仅在你确认同步到云书架时才上传加密的课程文件。模型配置不同步。
             {signup ? '请保存好密码，丢失后无法找回云端记录。' : '请只在个人设备上登录。'}
           </p>
         </div>

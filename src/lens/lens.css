@@ -385,8 +385,20 @@
   margin-top: 2px;
   color: var(--mint);
 }
-.lens-export .primary-btn {
+.lens-export .lens-buttons + .subtle,
+.lens-finished > .outline-btn,
+.book-upload {
+  margin-top: 14px;
+}
+.book-upload progress {
   width: 100%;
+  accent-color: var(--accent);
+}
+.lens-finished p.lens-error {
+  color: var(--danger);
+}
+.cloud-books {
+  margin: 24px 0;
 }
 .lens-working,
 .lens-finished {

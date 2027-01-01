@@ -72,6 +72,7 @@ export function BackendUpdate({
       // Consume the explicit check once, even when daily checks are disabled.
       const url = new URL(location.href)
       url.searchParams.set('backend', '')
+      url.searchParams.set('offline', '')
       history.replaceState(null, '', url)
       void send('check')
     } else if (automatic && preferences.get('ll:last-check') !== day) void send('check', false)

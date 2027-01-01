@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import shutil
+import sys
 from platform import python_version
 from threading import Lock
 from time import monotonic
 
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
@@ -23,6 +26,29 @@ SESSION_LIFETIME = 8 * 60 * 60
 JOIN = "/api/control/join"
 ADMIN = "/api/control/access"
 UPDATE = "/api/control/update"
+PAIRING = "desktop" if os.name == "nt" else "terminal"
+
+
+def confirm_desktop(number):
+    """Only a native, explicit Yes in the service user's Windows session grants access."""
+    import ctypes
+
+    title = "LectureLens · 连接本机服务"
+    message = (
+        f"网页核对数字：{number}\n\n"
+        f"允许 {PAGES}/LectureLens/ 的当前标签页读写本机课程和笔记、调用模型、"
+        "运行任务并用 PowerPoint 复制幻灯片吗？\n\n"
+        "仅在你刚刚点击连接且网页数字一致时选「是」。否则请选「否」。"
+    )
+    response = ctypes.c_ulong()
+    # WTS_CURRENT_SESSION; Yes/No, question, default No. Lengths are in bytes.
+    ok = ctypes.windll.wtsapi32.WTSSendMessageW(
+        None, -1, title, len(title.encode("utf-16-le")), message, len(message.encode("utf-16-le")),
+        0x124, 90, ctypes.byref(response), True,
+    )
+    if not ok:
+        raise ValueError("无法显示 Windows 确认窗口，请在本机桌面运行服务。")
+    return response.value == 6
 
 
 class Links:
@@ -32,13 +58,20 @@ class Links:
         self.origin = PAGES
         self.lock = Lock()
         self.started = monotonic()
-        self.sessions: dict[str, float] = {}
+        self.sessions: dict[str, tuple[float, str]] = {}
+        self.prompting = False
+        self.next_prompt = 0
+        self.generation = 0
+        self.method = "code"
         self.code = ""
         self.until = 0
         self.remaining = 0
 
-    def issue(self):
+    def issue(self, method="code"):
         with self.lock:
+            if method == "terminal":
+                self.throttle()
+            self.method = method
             self.code = f"{secrets.randbelow(100_000_000):08d}"
             self.until = monotonic() + CODE_LIFETIME
             self.remaining = 5
@@ -53,17 +86,49 @@ class Links:
                 raise ValueError("连接码不正确，请核对本机服务面板。")
             self.code = ""
             self.remaining = 0
-            token = secrets.token_urlsafe(32)
-            self.sessions[token] = monotonic() + SESSION_LIFETIME
-            return dict(token=token, seconds=SESSION_LIFETIME)
+            return self.grant(self.method)
+
+    def grant(self, method):
+        token = secrets.token_urlsafe(32)
+        self.sessions[token] = (monotonic() + SESSION_LIFETIME, method)
+        return dict(token=token, seconds=SESSION_LIFETIME)
+
+    def throttle(self):
+        if self.prompting or monotonic() < self.next_prompt:
+            raise ValueError("请先处理已有的连接请求，稍后重试。")
+        self.next_prompt = monotonic() + 5
+
+    async def confirm(self, req, number):
+        if PAIRING != "desktop" or not isinstance(number, str) or not re.fullmatch(r"[0-9]{6}", number):
+            raise ValueError("无效的本机确认请求。")
+        with self.lock:
+            self.throttle()
+            self.prompting = True
+            generation = self.generation
+        try:
+            approved = await run_in_threadpool(confirm_desktop, number)
+            if not approved or await req.is_disconnected():
+                raise ValueError("本机未确认或等待超时，请重新连接。")
+            with self.lock:
+                if generation != self.generation:
+                    raise ValueError("授权已撤销，请重新连接。")
+                return self.grant("desktop")
+        finally:
+            with self.lock:
+                self.prompting = False
+
+    def permission(self, token):
+        with self.lock:
+            until, method = self.sessions.get(token, (0, ""))
+            return method if until > monotonic() else ""
 
     def valid(self, token):
-        with self.lock:
-            return self.sessions.get(token, 0) > monotonic()
+        return bool(self.permission(token))
 
     def revoke(self, token=None):
         with self.lock:
             if token is None:
+                self.generation += 1
                 self.sessions.clear()
                 self.remaining = 0
                 self.code = ""
@@ -73,12 +138,12 @@ class Links:
     def count(self):
         with self.lock:
             now = monotonic()
-            self.sessions = {k: v for k, v in self.sessions.items() if v > now}
+            self.sessions = {k: v for k, v in self.sessions.items() if v[0] > now}
             return len(self.sessions)
 
     def pending(self):
         with self.lock:
-            return self.remaining > 0 and self.until > monotonic()
+            return self.prompting or (self.remaining > 0 and self.until > monotonic())
 
 
 def office_tools():
@@ -180,10 +245,22 @@ async def access(req):
 async def join(req):
     if not req.scope.get("lens.remote"):
         raise ValueError("本机无需连接码。")
+    if req.headers.get("content-type") != "application/json" or not 0 < int(req.headers.get("content-length", 0)) <= 256:
+        raise ValueError("无效的连接请求。")
     body = await req.json()
     if not isinstance(body, dict):
         raise ValueError("请填写连接码。")
-    return JSONResponse(req.app.state.links.join(body.get("code")))
+    links = req.app.state.links
+    if set(body) == {"confirm"}:
+        return JSONResponse(await links.confirm(req, body["confirm"]))
+    if body == {"terminal": True} and PAIRING == "terminal":
+        if not sys.stderr.isatty():
+            raise ValueError("请在交互式终端启动本机服务。")
+        pin = links.issue("terminal")
+        print(f"LectureLens · 仅在 {PAGES}/LectureLens/ 输入连接码 {pin['code']}，2 分钟内有效。"
+              "此授权允许读写本机课程、笔记和调用模型。", file=sys.stderr, flush=True)
+        return JSONResponse({"terminal": True})
+    return JSONResponse(links.join(body.get("code")))
 
 
 async def leave(req):

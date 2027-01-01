@@ -15,7 +15,7 @@ export type Account = {
 }
 const unavailable = '暂时连不上云端，请检查网络后重试。'
 export async function cloudFetch(path: string, options: RequestInit, url = endpoint) {
-  const timeout = AbortSignal.timeout(15000)
+  const timeout = AbortSignal.timeout(path === '/v2/books' ? 90000 : 15000)
   return fetch(url + path, {
     ...options,
     credentials: 'omit',

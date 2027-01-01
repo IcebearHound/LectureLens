@@ -18,8 +18,10 @@ import { fileSize, reader, activatePackage, type Summary } from './portable'
 import { openPackage, openPublished } from './archive'
 import { addFile, catalog, forget, loadFile, type Entry } from './shelf'
 import { legacyKey, storageKey } from '../sync/session'
+import { currentAccount, useAccount } from '../sync/identity'
+import { CloudShelf } from './CloudBooks'
 import { WorkspaceTools } from '../control/WorkspaceTools'
-import { publicBase } from '../service'
+import { linked, publicBase } from '../service'
 import { preferences } from '../preferences'
 import published from '../../site/published-courses.json'
 import '@fontsource-variable/manrope'
@@ -67,6 +69,7 @@ const publicKey = (slug: string) => 'public-' + slug
 const publicPath = (slug: string) => publicBase + 'courses/' + published.release + '/' + slug
 
 export default function Desk({ local = false }: { local?: boolean }) {
+  const account = useAccount()
   const [shelf, update] = useState<Entry[]>([])
   const [canSave, setCanSave] = useState(true)
   const [busy, setBusy] = useState(current ? '正在打开课程…' : '')
@@ -74,6 +77,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
   const [publicIssue, alertPublic] = useState('')
   const [selected, preview] = useState<Selection>()
   const [opened, enter] = useState(false)
+  const [owner, setOwner] = useState<string>()
   const [deleting, confirm] = useState<Entry>()
   const [drag, highlight] = useState(false)
   const [loadingCourse, setLoadingCourse] = useState('')
@@ -86,15 +90,26 @@ export default function Desk({ local = false }: { local?: boolean }) {
       setCanSave(false)
     }
   }
-  const start = async (pack: Selection['pack'], key?: string, isPublic = false) => {
+  const start = async (
+    pack: Selection['pack'],
+    key?: string,
+    source: 'file' | 'public' | 'cloud' = 'file',
+  ) => {
+    const cloud = source === 'cloud'
     // The public URL remains shareable even if browser storage is unavailable.
-    const value = await pack.connect(key, isPublic).catch((error) => {
-      if (!isPublic) throw error
+    const value = await pack.connect(key, source !== 'file').catch((error) => {
+      if (source !== 'public') throw error
       return pack.connect()
     })
+    if (cloud && currentAccount() !== account) return
+    if (cloud) setOwner(account?.salt)
     const route = key === current ? location.hash : ''
-    const ai = local && new URLSearchParams(location.search).has('ai') ? '&ai' : ''
-    history.replaceState(null, '', location.pathname + '?lens' + (key ? '=' + key : '') + ai + route)
+    const ai = (local || linked()) && new URLSearchParams(location.search).has('ai') ? '&ai' : ''
+    history.replaceState(
+      null,
+      '',
+      location.pathname + '?lens' + (key && !cloud ? '=' + key : '') + ai + route,
+    )
     activatePackage(value)
     enter(true)
   }
@@ -125,7 +140,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
         pack.summary.personal
       )
         throw Error('课程版本不一致，请稍后重试。')
-      await start(pack, publicKey(item.slug), true)
+      await start(pack, publicKey(item.slug), 'public')
     } catch (e) {
       alertPublic(e instanceof Error ? e.message : '课程下载失败，请重试。')
       history.replaceState(null, '', location.pathname + '?lens')
@@ -150,7 +165,7 @@ export default function Desk({ local = false }: { local?: boolean }) {
     preview(undefined)
     const file = files[0]
     if (files.length !== 1 || !file.name.toLowerCase().endsWith('.lens')) {
-      alert('请一次选择一个 .lens 课程包。PPT、PDF 等原始资料请在本机版导入。')
+      alert('请一次选择一个 .lens 课程包。PPT、PDF 等原始资料请在「本机课程」中导入。')
       return
     }
     setBusy('正在核对课程目录与索引…')
@@ -179,6 +194,14 @@ export default function Desk({ local = false }: { local?: boolean }) {
       setBusy('')
     }
   }
+  const signedOut = owner && owner !== account?.salt
+  useEffect(() => {
+    if (signedOut) {
+      history.replaceState(null, '', '?lens')
+      location.reload()
+    }
+  }, [signedOut])
+  if (signedOut) return null
   if (opened && reader)
     return (
       <BookBoundary>
@@ -226,13 +249,21 @@ export default function Desk({ local = false }: { local?: boolean }) {
           <h1>课程书架</h1>
           <span>
             <LockKeyhole size={15} />
-            课程包保存在本机，登录后自动同步学习记录
+            {account ? '云端课程加密保存，学习记录自动同步' : '登录查看云书架，也可直接打开本地课程包'}
           </span>
         </div>
         {local && !current && new URLSearchParams(location.search).has('ai') && (
           <p role="status">
             已进入本机版。请选择同一份 .lens 文件，打开后连接 AI。网页书架中的私人文件不会自动传送。
           </p>
+        )}
+        {account && (
+          <CloudShelf
+            key={account.salt}
+            account={account}
+            busy={!!busy}
+            read={(pack, key) => start(pack, key, 'cloud')}
+          />
         )}
         <section className="lens-list lens-published" aria-label="公开课程">
           <div className="lens-public-heading">
@@ -369,14 +400,14 @@ export default function Desk({ local = false }: { local?: boolean }) {
             <h2>怎么制作课程包？</h2>
             <ol>
               <li>
-                在本机版
+                连接本机服务后
                 <a className="link-btn" href="?new=ppt">
                   导入 PPT 原稿
                 </a>
                 ，保留版式，逐页查词、批注。
               </li>
               <li>需要时，再到「精讲工坊」制作讲解或译文。</li>
-              <li>点「课程包」导出 .lens，再到这里打开。</li>
+              <li>点「课程包」同步到私人云书架，或导出 .lens。</li>
             </ol>
             <a className="outline-btn" href="?new">
               新建课程 <ArrowRight size={16} />

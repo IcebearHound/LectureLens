@@ -522,7 +522,7 @@ async function openArchive(file: Blob, online?: Online) {
     )
     return output.close()
   }
-  async function connect(key?: string, published = false): Promise<LensReader> {
+  async function connect(key?: string, remote = false): Promise<LensReader> {
     const previous = online && compiler ? publicStudy() : {}
     const imported = guideRecords(previous, true)
     const study: Study = {
@@ -564,7 +564,7 @@ async function openArchive(file: Blob, online?: Online) {
       if (url === root + '/study') {
         if (payload !== undefined) {
           check(!!payload && typeof payload === 'object')
-          if (key) await updateProgress(key, payload as Study, published)
+          if (key) await updateProgress(key, payload as Study, remote)
           Object.assign(study, payload)
         }
         return { ...study }

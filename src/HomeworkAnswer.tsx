@@ -6,7 +6,7 @@ import { Markdown } from './Prose'
 import { TaskAnswer } from './exam/ChapterOne'
 import { solutions, type Solution } from './homeworkAnswers'
 import { PageImage } from './lens/Media'
-import { hosted } from './service'
+import { needsLink } from './service'
 import { modelLabel } from './studio/Connection'
 
 type Props = { d: Deck; t: Task }
@@ -62,7 +62,7 @@ function Generate({
   return (
     <div className="answer-generate">
       {part.id && <p>课件只列了第 {part.id} 题的题号，请补充题干后再生成。</p>}
-      {hosted || !config.enabled ? (
+      {needsLink() || !config.enabled ? (
         <>
           <p>生成新答案需要连接本机 AI 模型。</p>
           <button
@@ -73,7 +73,7 @@ function Generate({
               open('settings')
             }}
           >
-            {hosted ? '在本机连接 AI' : '打开服务设置'}
+            {needsLink() ? '在本机连接 AI' : '打开服务设置'}
           </button>
         </>
       ) : (

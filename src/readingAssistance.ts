@@ -1,7 +1,7 @@
 import { api, type Answer, type ReadingRequest, type Room } from './model'
 import { reader } from './lens/portable'
 import { lensSelection } from './lens/assistant'
-import { hosted } from './service'
+import { needsLink } from './service'
 import { modelLabel } from './studio/Connection'
 import { termMeaning } from './termTokens'
 
@@ -10,7 +10,7 @@ export function readingAssistance(room: Room) {
   return {
     definition: (quote: string) => termMeaning(terms, quote),
     unavailable:
-      reader && hosted
+      reader && needsLink()
         ? '询问 AI 需要本机服务。也可以直接引用课内释义或手动填写。'
         : '请先在本机服务设置中连接 AI 模型。',
     connect: () => open('settings'),

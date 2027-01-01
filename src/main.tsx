@@ -4,7 +4,7 @@ import { Gateway, ServiceButton } from './control/Connect'
 import { WorkspaceTools } from './control/WorkspaceTools'
 import { firstVisit, Tour } from './control/Tour'
 import { Setup, setupRequest } from './control/Setup'
-import { enableWake, hosted, linked, serviceAddress } from './service'
+import { enableWake, hosted, linked, needsLink, serviceAddress } from './service'
 import { useCloud } from './sync/Cloud'
 import { askLens } from './lens/assistant'
 import { withHomework } from './homework'
@@ -103,8 +103,8 @@ let localModel: ModelConfig | undefined
 function loadModel(): ModelConfig {
   const defaults = { url: '', name: '', key: '', budget: 15, enabled: false }
   try {
-    if (hosted || linked()) return withReasoning(defaults)
     if (localModel) return localModel
+    if (hosted) return withReasoning(defaults)
     const options = JSON.parse(preferences.get('ll:model') || '{}')
     return withReasoning({ ...defaults, ...options, key: '', enabled: false })
   } catch {
@@ -183,13 +183,13 @@ export default function App() {
   const [message, say] = useState('')
   const timer = useRef(0)
   const [startup, resetRequest] = useState(setupRequest)
-  const [aiEntry] = useState(() => !!reader && !hosted && new URLSearchParams(location.search).has('ai'))
+  const [aiEntry] = useState(() => !!reader && !needsLink() && new URLSearchParams(location.search).has('ai'))
   const [modal, setModal] = useState<DialogName>(() => {
     if (reader) return aiEntry ? 'settings' : ''
     if (new URLSearchParams(location.search).has('backend')) return 'backend'
     if (startup.setup) return 'setup'
     if (startup.newCourse) return 'new'
-    if (firstVisit(preferences.get('ll:course') || '')) return 'tour'
+    if (!linked() && firstVisit(preferences.get('ll:course') || '')) return 'tour'
     return ''
   })
   useEffect(() => {
@@ -270,8 +270,8 @@ export default function App() {
     if (value.enabled) remember(value)
     else clearConnections()
     setConfig(value)
-    if (linked()) return
     localModel = value.enabled ? value : undefined
+    if (linked()) return
     preferences.set(
       'll:model',
       JSON.stringify({
@@ -572,7 +572,7 @@ export default function App() {
     setEdit(editTerm)
     setExercise(undefined)
     if (reader && dialog === 'settings') {
-      if (!hosted) {
+      if (!needsLink()) {
         void api<Library['usage']>('lens/usage')
           .then((usage) => setLib((old) => old && { ...old, usage }))
           .catch(() => {})
@@ -1109,8 +1109,8 @@ export default function App() {
             <WorkspaceTools
               account={cloud.button}
               service={!reader && <ServiceButton onClick={() => open('backend')} online={!!lib && !error} />}
-              settings={lib && !(reader && hosted) ? () => open('settings') : undefined}
-              model={reader && hosted ? () => open('settings') : undefined}
+              settings={lib && !(reader && needsLink()) ? () => open('settings') : undefined}
+              model={reader && needsLink() ? () => open('settings') : undefined}
               marks={
                 reader ? { on: !state.noMarks, toggle: () => save({ noMarks: !state.noMarks }) } : undefined
               }
@@ -1161,14 +1161,16 @@ export default function App() {
       {lib && modal === 'manage' && activeBook && <ManageDecks {...globals} book={activeBook} />}
       {lib &&
         modal === 'settings' &&
-        (reader && hosted ? (
+        (reader && needsLink() ? (
           <Gateway
             close={close}
-            aiTarget={
-              reader.online && reader.shelfKey
-                ? '?lens=' + reader.shelfKey + '&ai' + location.hash
-                : '?lens&ai'
-            }
+            purpose="ai"
+            connect={() => {
+              setLib({ ...lib })
+              setPanel('chat')
+              if (mobile && !classic) setDrawer('r')
+              open('settings')
+            }}
           />
         ) : (
           <Settings {...globals} config={config} apply={apply} />

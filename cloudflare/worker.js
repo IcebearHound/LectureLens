@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { bookRequest, books, clearBooks, expireUpload } from './books.js'
 
 // Never put credentials, account identifiers or course identifiers in a URL.
 const limit = 1024 * 1024
@@ -19,13 +20,14 @@ export default {
     const origin = request.headers.get('Origin')
     const url = new URL(request.url)
     const legacy = url.pathname === '/v1/course'
-    const action = /^\/v2\/(register|salt|login|logout|course|account)$/.exec(url.pathname)?.[1]
+    const action = /^\/v2\/(register|salt|login|logout|course|account|books)$/.exec(url.pathname)?.[1]
     if ((!legacy && !action) || url.search) return new Response(null, { status: 404 })
     if (origin && !allowed(origin)) return new Response(null, { status: 403 })
     const headers = new Headers({
       'Cache-Control': 'private, no-store',
       'Access-Control-Allow-Methods': methods.join(', '),
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type, If-Match, If-None-Match, X-Course',
+      'Access-Control-Allow-Headers':
+        'Authorization, Content-Type, If-Match, If-None-Match, X-Course, X-Version, X-Part, X-Size',
       'Access-Control-Expose-Headers': 'ETag',
       'Access-Control-Max-Age': '600',
       Vary: 'Origin',
@@ -49,7 +51,7 @@ export default {
       return reply(429)
     const size = Number(request.headers.get('Content-Length'))
     const authorization = request.headers.get('Authorization') || ''
-    if (!legacy && action !== 'course') {
+    if (!legacy && action !== 'course' && action !== 'books') {
       if (method !== (action === 'account' ? 'DELETE' : 'POST')) return reply(405)
       if (request.headers.get('Content-Type') !== 'application/json') return reply(415)
       if (!size || size > 1024) return reply(413)
@@ -84,6 +86,11 @@ export default {
       ? /^Bearer ([\w-]{43})$/.exec(authorization)
       : /^Bearer ([\w-]{43})\.([\w-]{43})$/.exec(authorization)
     if (!auth) return reply(401)
+    if (action === 'books') {
+      const account = env.ACCOUNTS.getByName(auth[1])
+      const result = await bookRequest(request, account, await digest(auth[2]))
+      return reply(result.status, result.data)
+    }
     const course = request.headers.get('X-Course')
     if (!legacy && !token.test(course)) return reply(400)
     const match = request.headers.get('If-Match')
@@ -140,9 +147,17 @@ export class Account extends DurableObject {
       if (!crypto.subtle.timingSafeEqual(kv.get('identity').proof, proof)) return { status: 401 }
       sql.exec('DROP TABLE sessions')
       sql.exec('DROP TABLE courses')
+      clearBooks(this.ctx.storage)
       kv.delete('identity')
     } else sql.exec('DELETE FROM sessions WHERE id=?', session)
     return { status: 204 }
+  }
+  books(session, request) {
+    if (!this.authorized(session)) return { status: 401 }
+    return books(this.ctx.storage, request)
+  }
+  alarm() {
+    return expireUpload(this.ctx.storage)
   }
   exchange(session, course, method, match, data) {
     if (!this.authorized(session)) return { status: 401 }

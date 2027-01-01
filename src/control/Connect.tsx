@@ -1,12 +1,14 @@
 import { DownloadLink } from '../lens/Download'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Download, ExternalLink, FolderOpen, PlugZap, Server, ShieldCheck } from 'lucide-react'
 import { Modal, Spinner } from '../common'
 import {
   address,
   downloadKit,
   downloadLauncher,
-  hosted,
+  managedPort,
+  serviceAddress,
+  wakeReader,
   launchPort,
   launcherOrigin,
   pair,
@@ -70,59 +72,143 @@ function PortField({ value, change }: { value: string; change: (port: string) =>
   )
 }
 
-export function PairForm({ onConnect, target = '?backend' }: { onConnect: () => void; target?: string }) {
-  const [port, setPort] = useState(launchPort || preferences.get(manualPort) || '7315')
+type Launcher = Awaited<ReturnType<typeof probeLauncher>>
+const defaultPort = () => launchPort || preferences.get(manualPort) || '7315'
+
+export function PairForm({
+  onConnect,
+  launcher,
+  checking = false,
+  preferred,
+  manual = false,
+}: {
+  onConnect: () => void
+  launcher?: Launcher
+  checking?: boolean
+  preferred?: string
+  manual?: boolean
+}) {
+  // A reconnect must not send pending edits to a different library.
+  const bound = serviceAddress()
+  const [custom, choose] = useState<string>()
+  const port = bound ? new URL(bound).port || '80' : (custom ?? preferred ?? defaultPort())
   const [code, setCode] = useState('')
+  const [showCode, enter] = useState(manual)
   const [busy, wait] = useState(false)
+  const [digits, display] = useState('')
   const [error, report] = useState('')
+  const [legacy, old] = useState(false)
+  const active = useRef<AbortController | undefined>(undefined)
+  useEffect(() => () => active.current?.abort(), [])
+  const managed = port === managedPort && !!launcher?.installed
   const base = address(port)
+  async function submit() {
+    if (busy || !base) return
+    const controller = new AbortController()
+    active.current = controller
+    const { signal } = controller
+    wait(true)
+    report('')
+    try {
+      let method = showCode ? 'code' : await probeReader(port)
+      if (
+        !method &&
+        !launcher?.ready &&
+        port === managedPort &&
+        (managed || !!bound || launchPort === managedPort)
+      ) {
+        await wakeReader(signal)
+        method = await probeReader(port)
+      }
+      signal.throwIfAborted()
+      if (method === 'legacy' || (!method && managed && launcher?.ready)) {
+        old(true)
+        throw Error('当前后端还不支持本机确认。请先更新后端，或用旧版连接码查看课程。')
+      }
+      if (!method) throw Error('未找到本机服务。请确认服务已启动，并允许浏览器访问本地网络。')
+      const number = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0')
+      if (method === 'desktop') {
+        display(number)
+        // Paint the comparison number before opening the native confirmation.
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      }
+      const joined = await pair(
+        port,
+        method === 'code'
+          ? { code: code.trim() }
+          : method === 'desktop'
+            ? { confirm: number }
+            : { terminal: true },
+        signal,
+      )
+      if (!joined) {
+        enter(true)
+        return
+      }
+      preferences.set(manualPort, port)
+      setCode('')
+      onConnect()
+    } catch (e) {
+      if (!signal.aborted) report(errorText(e))
+    } finally {
+      wait(false)
+      display('')
+    }
+  }
   return (
     <form
       className="pair-form"
-      onSubmit={async (e) => {
+      onSubmit={(e) => {
         e.preventDefault()
-        wait(true)
-        report('')
-        try {
-          await pair(port, code.trim())
-          preferences.set(manualPort, port)
-          setCode('')
-          onConnect()
-        } catch (e) {
-          report(errorText(e))
-        } finally {
-          wait(false)
-        }
+        void submit()
       }}
     >
-      {!launchPort && <h3>服务已启动？</h3>}
-      <PortField value={port} change={setPort} />
-      <label>
-        一次性连接码
-        <input
-          aria-label="一次性连接码"
-          className="code-input"
-          value={code}
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="8 位数字"
-          onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))}
-          required
-        />
-      </label>
-      {base && (
-        <a href={base + '/?backend=access'} target="_blank" rel="noopener noreferrer" className="link-btn">
-          在本机面板生成连接码 <ExternalLink size={14} />
-        </a>
+      {digits ? (
+        <div className="pair-challenge" role="status">
+          <h3>在 Windows 窗口中确认</h3>
+          <output aria-label="核对数字">{digits}</output>
+          <p className="subtle">只在两边数字一致时选择「是」。</p>
+        </div>
+      ) : (
+        <>
+          <h3>{managed ? 'Windows 启动器' : '连接这台电脑'}</h3>
+          <p className="subtle">授权当前标签页读写本机课程和笔记、调用模型。刷新后需重新连接。</p>
+          {showCode && (
+            <label>
+              一次性连接码
+              <input
+                aria-label="一次性连接码"
+                className="code-input"
+                autoComplete="off"
+                inputMode="numeric"
+                value={code}
+                placeholder="8 位数字"
+                required
+                onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))}
+              />
+              {!manual && !legacy && <small>请查看启动服务的终端，连接码 2 分钟内有效。</small>}
+            </label>
+          )}
+          {legacy && (
+            <a
+              className="link-btn"
+              href={managed ? launcherOrigin + '/?updates' : base + '/?backend=updates'}
+              target="_blank"
+              rel="noreferrer"
+            >
+              更新旧版后端 <ExternalLink size={14} />
+            </a>
+          )}
+        </>
       )}
       {error && (
         <p role="alert" className="form-error">
           {error}
         </p>
       )}
-      <button type="submit" className="primary-btn" disabled={busy}>
-        {busy ? (
-          <Spinner>正在连接</Spinner>
+      <button className="primary-btn" type="submit" disabled={busy || checking || !base}>
+        {busy || checking ? (
+          <Spinner>{digits ? '等待本机确认' : checking ? '正在查找本机服务' : '正在连接'}</Spinner>
         ) : (
           <>
             <PlugZap size={17} />
@@ -130,131 +216,117 @@ export function PairForm({ onConnect, target = '?backend' }: { onConnect: () => 
           </>
         )}
       </button>
-      <p className="subtle">仅授权当前标签页。刷新或关闭后要重新连接。</p>
-      {base && (
-        <a className="link-btn" href={base + '/' + target} rel="noreferrer">
-          直接打开本机版 <ArrowRight size={14} />
-        </a>
+      {!busy && (
+        <details className="pair-options" open={manual || legacy || undefined}>
+          <summary>端口与连接码</summary>
+          {!bound && (
+            <PortField
+              value={port}
+              change={(value) => {
+                choose(value)
+                old(false)
+                setCode('')
+                report('')
+                enter(manual)
+              }}
+            />
+          )}
+          {showCode ? (
+            <>
+              {base && (
+                <a href={base + '/?backend=access'} target="_blank" rel="noreferrer" className="link-btn">
+                  旧版后端生成连接码 <ExternalLink size={14} />
+                </a>
+              )}
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => {
+                  enter(false)
+                  report('')
+                }}
+              >
+                改用本机确认
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => {
+                enter(true)
+                report('')
+              }}
+            >
+              使用已有连接码
+            </button>
+          )}
+        </details>
       )}
     </form>
   )
 }
 
-const remembered = 'll:windows-launcher'
-
 export function Gateway({
   close,
   connect,
   creating = false,
-  aiTarget,
-  slideTarget,
+  purpose,
 }: {
   close: () => void
-  connect?: () => void
+  connect: () => void
   creating?: boolean
-  aiTarget?: string
-  slideTarget?: string
+  purpose?: 'ai' | 'slide'
 }) {
   const query = new URLSearchParams(location.search)
   const manual = query.get('backend') === 'pair'
-  const updating = query.get('backend') === 'updates' && !creating && !aiTarget && !slideTarget
-  const fromDesktop = !!(launchPort && connect && !aiTarget && !slideTarget && !updating && !creating)
-  const createPath = query.get('new') === 'ppt' ? '?new=ppt' : '?new'
-  const target =
-    slideTarget || aiTarget || (creating ? createPath : updating ? '?backend=updates' : '?backend')
-  const launcherPath = updating
-    ? '/?updates'
-    : creating
-      ? createPath === '?new=ppt'
-        ? '/new?new=ppt'
-        : '/new'
-      : '/open' + target
-  const [status, update] = useState<Awaited<ReturnType<typeof probeLauncher>>>()
-  const [checking, wait] = useState(true)
+  const updating = query.get('backend') === 'updates' && !creating && !purpose
+  const [status, update] = useState<Launcher>()
+  const [checking, wait] = useState(!manual)
   const [attempt, retry] = useState(0)
-  const [waitingForInstall, download] = useState(false)
-  const [probing, setProbing] = useState(false)
-  const [port, setPort] = useState(launchPort || preferences.get(manualPort) || '7315')
+  const [found, setFound] = useState(false)
+  const [preferred, prefer] = useState(defaultPort)
+  const [port, setPort] = useState(defaultPort)
+  const [installing, installingNow] = useState(false)
   useEffect(() => {
-    if (fromDesktop) return
+    if (manual) return
     let active = true,
       timer = 0
-    const until = Date.now() + (waitingForInstall ? 120000 : 13500)
-    let recovering = !updating && attempt > 0
+    const until = Date.now() + (installing ? 120000 : attempt ? 13000 : 0)
     async function check() {
-      const [result, reader] = await Promise.all([
-        probeLauncher(),
-        hosted && !manual && !waitingForInstall ? probeReader(port) : undefined,
-      ])
+      const saved = defaultPort()
+      const [launcher, reader] = await Promise.all([probeLauncher(), probeReader(saved)])
       if (!active) return
-      if (hosted && !manual && !waitingForInstall && (result?.installed || reader)) {
-        if (result?.installed) preferences.set(remembered, 'yes')
-        const useLauncher = result?.installed && (!reader || !launchPort || (updating && port === '7316'))
-        const destination = useLauncher
-          ? result.ready && !updating
-            ? address('7316') + '/' + target
-            : launcherOrigin + launcherPath
-          : reader + '/' + target
-        // Closing restores the original reader URL before navigation so
-        // Back never triggers a second automatic hand-off.
-        close()
-        location.assign(destination)
+      const managed = !launchPort && launcher?.installed && (!reader || !preferences.get(manualPort))
+      const selected = managed ? managedPort : saved
+      prefer(selected)
+      update(launcher)
+      setFound(!!reader || !!launcher?.installed)
+      if (updating && (reader || launcher?.installed)) {
+        // Updating files is deliberately a local-only administrative action.
+        location.replace(
+          launcher?.installed && selected === managedPort
+            ? launcherOrigin + '/?updates'
+            : address(selected) + '/?backend=updates',
+        )
         return
       }
-      if (result) {
-        setProbing(false)
-        if (result.installed) preferences.set(remembered, 'yes')
-        update(result)
-        wait(false)
-        if (result.installed) return
-      } else if (
-        hosted &&
-        !manual &&
-        !recovering &&
-        !waitingForInstall &&
-        preferences.get(remembered) === 'yes'
-      ) {
-        recovering = true
-        location.href = 'lecturelens://open'
-      }
-      if ((waitingForInstall || recovering) && Date.now() < until) {
-        setProbing(true)
-        timer = window.setTimeout(check, waitingForInstall ? 2500 : 850)
-        return
-      }
-      setProbing(false)
-      wait(false)
+      if (!reader && !launcher?.installed && Date.now() < until) {
+        timer = window.setTimeout(check, installing ? 2300 : 900)
+      } else wait(false)
     }
     void check()
     return () => {
       active = false
       clearTimeout(timer)
     }
-  }, [attempt, target, waitingForInstall, fromDesktop])
-
-  const join = () => {
-    history.replaceState(null, '', location.pathname + (creating ? createPath : '?backend'))
-    connect?.()
-  }
-  if (fromDesktop)
-    return (
-      <Modal
-        title="连接本机课程"
-        className="desktop-pair"
-        subtitle="在本机面板生成一次性连接码，授权此网页使用本机资料库。"
-        close={close}
-      >
-        <div className="modal-content">
-          <PairForm target={target} onConnect={join} />
-        </div>
-      </Modal>
-    )
+  }, [attempt, installing, manual, updating])
 
   if (updating)
     return (
       <Modal title="检查后端更新" className="desktop-pair" close={close}>
         <div className="modal-content">
-          {checking || probing ? (
+          {checking ? (
             <Spinner>正在查找本机服务…</Spinner>
           ) : (
             <div className="pair-form">
@@ -268,12 +340,12 @@ export function Gateway({
               >
                 重新查找
               </button>
-              <a className="link-btn" href={launcherOrigin + launcherPath}>
+              <a className="link-btn" href={launcherOrigin + '/?updates'}>
                 打开 Windows 启动器面板 <ExternalLink size={15} />
               </a>
               <PortField value={port} change={setPort} />
               {address(port) && (
-                <a className="link-btn" href={address(port) + '/' + target}>
+                <a className="link-btn" href={address(port) + '/?backend=updates'}>
                   在手动版检查更新 <ArrowRight size={15} />
                 </a>
               )}
@@ -283,141 +355,100 @@ export function Gateway({
       </Modal>
     )
 
+  const compact = found || manual || !!launchPort || checking
+  const form = (
+    <PairForm
+      onConnect={connect}
+      preferred={preferred}
+      launcher={status}
+      checking={checking}
+      manual={manual}
+    />
+  )
   return (
     <Modal
       title={
-        slideTarget ? '在本机复制 PPT 页' : aiTarget ? '在本机询问 AI' : creating ? '新建课程' : '本机服务'
+        purpose === 'slide'
+          ? '复制为 PPT 页'
+          : purpose === 'ai'
+            ? '连接 AI 助教'
+            : creating
+              ? '新建课程'
+              : '本机课程'
       }
       subtitle={
-        slideTarget
-          ? '需要 Windows 桌面版 PowerPoint。在本机版打开原页，选「复制 → 复制为 PPT 页」。'
-          : aiTarget
-            ? '在本机连接模型后再提问，阅读和批注无需安装。'
-            : creating
-              ? '原稿保存在本机。选择一种方式连接，就能开始导入。'
-              : '导入原稿，制作自己的互动课程'
+        purpose === 'slide'
+          ? '将原稿交给这台电脑上的 PowerPoint 复制。'
+          : purpose === 'ai'
+            ? '在当前页面连接模型，提问时才发送选文或图片。'
+            : '直接在这里查看和导入资料，原稿保存在本机。'
       }
-      className="gateway"
+      className={compact ? 'desktop-pair' : 'gateway'}
       close={close}
     >
-      <div className="gateway-grid about-site">
-        <section className="gateway-deploy">
-          {status ? (
-            <>
-              <h3>{status.installed ? (status.ready ? '本机服务已启动' : '启动器已就绪') : '继续安装'}</h3>
-              <p>在启动器中管理安装位置、登录自启和闲置退出。课程、模型和学习记录都保存在本机。</p>
-              {probing && !status.installed && <Spinner>等待本机安装，详细进度见启动器面板</Spinner>}
-              {status.installed && (
-                <>
-                  <a className="primary-btn" href={launcherOrigin + launcherPath}>
-                    {creating ? '新建课程' : '进入本机课程'}
-                    <ArrowRight size={17} />
-                  </a>
-                  {!creating && (
-                    <a className="outline-btn" href={launcherOrigin + '/new'}>
-                      新建课程
-                    </a>
-                  )}
-                </>
-              )}
-              <a className={status.installed ? 'link-btn' : 'primary-btn'} href={launcherOrigin + '/'}>
-                打开启动器面板 <ExternalLink size={15} />
-              </a>
-            </>
-          ) : (
-            <>
-              <h3>Windows 一键部署</h3>
-              <p>
-                下载并打开启动器，选好磁盘或文件夹。安装时就能选 Codex、模型 API 或 MCP，翻译可以稍后再设。
-              </p>
-              {checking ? (
-                <Spinner>正在检查本机启动器…</Spinner>
-              ) : (
-                <>
-                  {waitingForInstall ? (
-                    <p className="gateway-note" role="status">
-                      {probing && <Spinner />}
-                      请在下载列表中打开 LectureLens-Launcher.exe，再按系统提示确认。
-                    </p>
-                  ) : null}
-                  <DownloadLink
-                    className="primary-btn"
-                    href={downloadLauncher}
-                    download="LectureLens-Launcher.exe"
-                    onSaved={() => {
-                      download(true)
-                      setProbing(true)
-                      retry((n) => n + 1)
-                    }}
-                  >
-                    <Download size={16} />
-                    {waitingForInstall ? '重新下载启动器' : '下载 Windows 启动器'}
-                  </DownloadLink>
-                  <small>Windows 10 / 11 · x64 · 无需另装 Python</small>
-                  <a
-                    className="link-btn"
-                    href="lecturelens://open"
-                    onClick={() => {
-                      wait(true)
-                      download(false)
-                      retry((n) => n + 1)
-                    }}
-                  >
-                    已安装？唤起启动器 <ArrowRight size={15} />
-                  </a>
-                  {!!attempt && !probing && (
-                    <p className="gateway-note">
-                      连接不上？请允许浏览器访问本地网络，或直接
-                      <a href={launcherOrigin + '/'}>打开本机面板</a>。
-                    </p>
-                  )}
-                </>
-              )}
-            </>
-          )}
-          <details className="gateway-manual">
-            <summary>手动启动或使用其他系统</summary>
-            <p>
-              需要 Python 3.11 或更高版本。解压后，Windows 双击「启动学习平台.cmd」，其他系统运行{' '}
-              <code>python3 start.py</code>。
-            </p>
-            <DownloadLink className="outline-btn" href={downloadKit} download="LectureLens-Backend.zip">
-              <Download size={16} />
-              下载后端 ZIP
-            </DownloadLink>
-          </details>
-        </section>
-        {aiTarget || slideTarget ? (
+      {compact ? (
+        <div className="modal-content">
+          {form}
+          {installing && checking && <p role="status">请打开下载的启动器，按提示安装。</p>}
+        </div>
+      ) : (
+        <div className="gateway-grid about-site">
+          {form}
           <section className="gateway-deploy">
-            <h3>已启动本机版？</h3>
-            <p>允许浏览器访问本地网络，或直接打开已启动的服务。</p>
+            <h3>{status ? '继续安装' : '还没有后端？'}</h3>
+            <p>Windows 启动器会安装本机服务。可选 Codex、模型 API 或 MCP，阅读公开课无需安装。</p>
+            {status ? (
+              <a className="primary-btn" href={launcherOrigin + '/'} target="_blank" rel="noreferrer">
+                打开安装面板 <ExternalLink size={16} />
+              </a>
+            ) : (
+              <DownloadLink
+                className="primary-btn"
+                href={downloadLauncher}
+                download="LectureLens-Launcher.exe"
+                onSaved={() => {
+                  installingNow(true)
+                  wait(true)
+                  retry((n) => n + 1)
+                }}
+              >
+                <Download size={16} />
+                下载 Windows 启动器
+              </DownloadLink>
+            )}
             <a
-              className="outline-btn"
-              href={address(launchPort || preferences.get(manualPort) || '7315') + '/' + target}
+              className="link-btn"
+              href="lecturelens://open"
+              onClick={() => {
+                installingNow(false)
+                wait(true)
+                retry((n) => n + 1)
+              }}
             >
-              在手动版打开
+              已安装？唤起启动器 <ArrowRight size={15} />
             </a>
-            <a className="link-btn" href={launcherOrigin + launcherPath}>
-              从启动器打开
-            </a>
+            <details className="gateway-manual">
+              <summary>手动启动或使用其他系统</summary>
+              <p>
+                需要 Python 3.11 或更高版本。解压后，Windows 双击「启动学习平台.cmd」，其他系统运行{' '}
+                <code>python3 start.py</code>。
+              </p>
+              <DownloadLink className="outline-btn" href={downloadKit} download="LectureLens-Backend.zip">
+                <Download size={16} />
+                下载后端 ZIP
+              </DownloadLink>
+            </details>
           </section>
-        ) : hosted && connect ? (
-          <PairForm target={target} onConnect={join} />
-        ) : (
-          <a className="primary-btn" href={creating ? createPath : '?backend'}>
-            {creating ? '用当前服务新建课程' : '打开本机服务面板'}
-            <ArrowRight size={16} />
-          </a>
-        )}
-      </div>
+        </div>
+      )}
       <footer className="gateway-footer">
         <span>
           <ShieldCheck size={17} />
-          阅读公开课或课程包不需要后端
+          仅连接本机
         </span>
         <a href="?lens" className="link-btn">
           <FolderOpen size={16} />
-          打开课程包
+          课程书架
         </a>
       </footer>
     </Modal>

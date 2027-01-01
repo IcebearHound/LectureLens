@@ -3,8 +3,8 @@ import { Copy, Image, LoaderCircle, Presentation } from 'lucide-react'
 import { Floating, near, type Position } from './Floating'
 import { Gateway } from './control/Connect'
 import { imageBlob, reader } from './lens/portable'
-import { errorText, imgUrl, pptPlace, routeHash, useRoom, type Region, type Room } from './model'
-import { hosted, serviceFetch } from './service'
+import { errorText, imgUrl, useRoom, type Region, type Room } from './model'
+import { needsLink, serviceFetch } from './service'
 
 // Read source pixels only. Neither overlays nor the reader's zoom affect the PNG.
 export function sourceCanvas(image: HTMLImageElement, region?: Region, maxSide = Infinity) {
@@ -57,9 +57,9 @@ export async function copyImage(
 }
 
 export function usePptCopy() {
-  const { course, deck, page, notice } = useRoom()
+  const { deck, page, notice } = useRoom()
   const sheet = useRef<HTMLDivElement>(null)
-  const [target, connect] = useState<string>()
+  const [target, connect] = useState<number>()
   const [busy, wait] = useState(false)
   const copyPage = (n = page.n) => {
     const current = n === page.n && sheet.current?.querySelector<HTMLImageElement>('.image-inner > img')
@@ -68,13 +68,12 @@ export function usePptCopy() {
   const isPresentation = /\.pptx?$/i.test(deck.filename)
   const copyThumbnail = (n: number) => {
     if (busy) return
-    if (isPresentation && !hosted && navigator.platform.startsWith('Win')) void copySlide(n, true)
+    if (isPresentation && !needsLink() && navigator.platform.startsWith('Win')) void copySlide(n, true)
     else void copyImage(notice, imgUrl(deck.id, n))
   }
   async function copySlide(n: number, shortcut = false) {
-    if (hosted) {
-      const hash = routeHash({ cid: course.id, stage: 'study', place: pptPlace(deck.id, n) })
-      connect(reader?.online && reader.shelfKey ? '?lens=' + reader.shelfKey + hash : reader ? '?lens' : hash)
+    if (needsLink()) {
+      connect(n)
       return
     }
     wait(true)
@@ -131,12 +130,21 @@ export function usePptCopy() {
           }}
         >
           <Presentation size={16} />
-          {hosted ? '在本机复制 PPT 页' : '复制为 PPT 页'}
+          {needsLink() ? '在本机复制 PPT 页' : '复制为 PPT 页'}
         </button>
       )}
     </>
   )
-  const gateway = target && <Gateway close={() => connect(undefined)} slideTarget={target} />
+  const gateway = target && (
+    <Gateway
+      purpose="slide"
+      close={() => connect(undefined)}
+      connect={() => {
+        connect(undefined)
+        void copySlide(target)
+      }}
+    />
+  )
   return { copyPage, copyThumbnail, actions, gateway, busy, sheet }
 }
 

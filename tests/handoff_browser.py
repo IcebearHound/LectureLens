@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
 
@@ -13,7 +14,7 @@ from studio_browser import Writer
 def check(base, dist, output, live):
     catalog = json.loads((ROOT / "site/published-courses.json").read_bytes())
     with isolated_app(dist, seed=False, handler=Writer) as (local, endpoint, _), sync_playwright() as pw:
-        from server import api
+        from server import api, control
 
         source = urlsplit(base)
         api.app.state.links.origin = source.scheme + "://" + source.netloc
@@ -35,6 +36,13 @@ def check(base, dist, output, live):
         def button(name):
             return page.get_by_role("button", name=name, exact=True)
 
+        def connect():
+            api.app.state.links.next_prompt = 0
+            with patch.object(control, "PAIRING", "desktop"), patch.object(control, "confirm_desktop", return_value=True):
+                button("连接本机服务").click()
+                expect(page.locator(".pair-form")).to_have_count(0)
+                assert page.url.startswith(base)
+
         def shot(name):
             if output:
                 output.mkdir(exist_ok=True, parents=True)
@@ -53,14 +61,16 @@ def check(base, dist, output, live):
         expect(page.locator(".workspace-dialog")).to_be_visible()
         page.keyboard.press("Escape")
         button("新建课程").click()
+        connect()
         expect(page.locator(".import-modal")).to_be_visible(timeout=25000)
-        assert page.url.startswith(local + "/")
-        page.go_back()
+        assert page.url.startswith(base)
+        page.goto(base + "#/01/2")
         expect(page.locator(".lesson h1")).to_have_text("T 形图与三种语言")
         button("本机服务").click()
+        connect()
         expect(page.locator(".control-panel")).to_be_visible(timeout=25000)
-        assert page.url.startswith(local + "/")
-        assert api.app.state.links.count() == 0
+        assert page.url.startswith(base)
+        assert api.app.state.links.count() == 2
         page.keyboard.press("Escape")
         page.get_by_role("link", name="课程书架", exact=True).click()
         cards = page.locator(".lens-published .lens-item")
@@ -73,7 +83,7 @@ def check(base, dist, output, live):
             name = item["course"]["name"]
             link = page.get_by_role("link", name="下载 " + name, exact=True)
             path = catalog["release"] + "/" + item["slug"] + ".lens"
-            expect(link).to_have_attribute("href", "https://icebearhound.github.io/LectureLens/courses/" + path)
+            expect(link).to_have_attribute("href", "./courses/" + path)
             if item["slug"] == "machine-learning":
                 with page.expect_download(timeout=100000) as saved:
                     link.click()
@@ -82,7 +92,8 @@ def check(base, dist, output, live):
         page.set_viewport_size({"width": 1366, "height": 900})
         page.goto(base + "#/01/2")
         button("AI 助教").click()
-        page.wait_for_url(local + "/?lens=public-compiler&ai#/compiler/study/compiler-01/guide/2")
+        connect()
+        page.wait_for_url(base + "?lens=public-compiler&ai#/compiler/study/compiler-01/guide/2")
         expect(page.locator(".settings-modal")).to_be_visible(timeout=60000)
         button("模型 API").click()
         for label, value in [("接口地址", endpoint), ("模型名称", "test-only"), ("API 密钥", "temporary-key")]:

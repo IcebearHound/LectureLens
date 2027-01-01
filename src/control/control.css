@@ -144,6 +144,28 @@
 .pair-form .form-error {
   margin: 0;
 }
+.pair-options summary {
+  cursor: pointer;
+  color: var(--dim);
+  font-size: 14px;
+}
+.pair-options > :not(summary) {
+  display: flex;
+  margin-top: 13px;
+}
+.pair-options > label {
+  flex-direction: column;
+}
+.pair-challenge {
+  text-align: center;
+}
+.pair-challenge output {
+  display: block;
+  font: 600 30px var(--code);
+  letter-spacing: 0.16em;
+  margin: 14px 0;
+  color: var(--accent-ink);
+}
 .modal.control-panel {
   width: min(1020px, 95vw);
   max-height: 93dvh;

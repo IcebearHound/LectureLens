@@ -1,6 +1,6 @@
 # LectureLens · 把课件变成可以推演的讲义
 
-**[打开学习平台](https://icebearhound.github.io/LectureLens/)** · **[公开课程书架](https://icebearhound.github.io/LectureLens/?lens)** · **[新建课程](https://icebearhound.github.io/LectureLens/?new)** · [Windows 安装](docs/Windows部署.md) · [手动安装](docs/本机使用.md)
+**[打开学习平台](https://icebearhound.github.io/LectureLens/)** · **[本机课程](https://icebearhound.github.io/LectureLens/?backend)** · **[课程书架](https://icebearhound.github.io/LectureLens/?lens)** · **[新建课程](https://icebearhound.github.io/LectureLens/?new)** · [Windows 安装](docs/Windows部署.md) · [手动安装](docs/本机使用.md)
 
 从一个看不懂的词，走到一段能自己算完的推导。[编译原理](https://icebearhound.github.io/LectureLens/?lens=public-compiler)以 **92 讲**为主线，配有 **112 篇深入讲、251 则补讲、315 个中英词条和 204 道自测**。可直接打开，不用注册或填写密钥。
 
@@ -49,12 +49,14 @@
 ## 换设备接着学
 
 1. 在课程或书架右上角点 **「登录 → 注册账号」**。窄屏点头像。请保存好用户名和密码（至少 10 个字符），忘记密码无法找回云端记录。
-2. 网页版、本机版和其他设备分别登录**同一个账号**，打开同一门课就会自动合并记录，不用复制同步码。自己的课程要先把原课程导出的 `.lens` 加入书架；临时阅读不参与同步。只把课程取成相同名称不会关联记录。
+2. 在[本机课程](https://icebearhound.github.io/LectureLens/?backend)打开已导入的课，点 **「课程包 → 同步到云书架 → 确认加密同步」**。换台设备打开[课程书架](https://icebearhound.github.io/LectureLens/?lens)，登录同一个账号，在「我的云书架」点课程即可阅读。原电脑可以关机。公开课无需这一步。
 3. 如果两台设备读到不同位置，点「接着读」跳转。学习时自动同步，也可以点「立即同步」。断网后照常学习，回到这门课并联网后会补传。换设备前请确认云朵显示「已同步」。
 
-同步内容包括阅读位置、学完标记、目录标记、自测与复习进度、收藏、笔记、高亮、评论、释义（含选中的原文）和 PPT 画笔标记。连接时会保留两边独有的记录，同一条进度以云端为准；同一处笔记或评论的不同文字会合并。之后按改动项同步，清除标记或删除批注也会同步。评论是个人批注，不会显示给其他读者。
+**课程文件需手动同步。** 确认后，浏览器将课程包分片加密再上传，包括原稿、讲解、校正内容和译文。请先确认有权上传。单课上限 256 MiB，每个账号最多 32 门、共 384 MiB。更新资料后重新打包并同步，替换前会询问；上传中断不影响已有版本。删除云端课程文件不删除本机课程或学习记录。
 
-浏览器先加密，再把记录存入 Cloudflare。每门课的加密记录上限 1 MiB，不上传课件文件、聊天历史或模型配置。「暂停本课同步」只影响当前副本；「退出登录」停止当前站点的同步；「删除云端记录」删除账号中本课的记录。三者都保留本地学习记录，请只在自己的设备上登录。
+**学习记录自动同步。** 同一账号打开同一门课或其书架副本就会合并记录，临时阅读除外。课程名相同不代表是同一门课。记录包括阅读位置、学完标记、目录标记、自测与复习进度、收藏、笔记、高亮、评论、释义（含选中的原文）和 PPT 画笔标记。首次连接时保留两边独有的记录，同一条进度以云端为准；同一处笔记或评论的不同文字会合并。之后按改动项同步，清除标记或删除批注也会同步。评论是个人批注，不会显示给其他读者。
+
+浏览器先加密，再把记录存入 Cloudflare。每门课的加密记录上限 1 MiB，自动同步不上传课件文件、聊天历史或模型配置。「暂停本课同步」只影响当前副本；「退出登录」停止当前站点的同步；「删除云端记录」删除账号中本课的记录。三者都保留本地学习记录，请只在自己的设备上登录。
 
 以前用过同步码？先在**仍连接旧版同步的浏览器**登录账号，逐门打开课程，等到「已同步」再换设备。新版会把原先关联的记录合并到账号。
 
@@ -62,19 +64,19 @@
 
 **只想读课？** 在[课程书架](https://icebearhound.github.io/LectureLens/?lens)拖入 .lens，选择「加入书架并阅读」或「临时阅读」。原稿、精讲、双语对照、可点击的术语、知识地图、自测和已还原的分步画面都在浏览器里读取，不用启动服务器或重新调用模型。课程包不会上传到 GitHub。
 
-**想离线迁移？** 在「课程包目录 → 另存课程包」勾选「附带个人笔记和学习记录」，下载副本后带到新设备。分享给别人时请检查原文件和校正内容，个人记录默认不附带。云同步不备份书架或课程文件，请另外保管原始课程包。
+**想离线迁移？** 在「课程包目录 → 另存课程包」勾选「附带个人笔记和学习记录」，下载副本后带到新设备。分享给别人时请检查原文件和校正内容，个人记录默认不附带。云书架是阅读副本，完整资料库请另行备份。
 
 ## 从自己的 PPT、教材和作业生成课程
 
 **只想读原稿？** 点[导入 PPT 原稿](https://icebearhound.github.io/LectureLens/?new=ppt)，或在本机「导入资料」选「PPT 原稿模式」。支持 PPT、PPTX、PDF 和图片，也可按 Ctrl+V 粘贴图片或 PowerPoint 页面（以图片导入）。按原版式逐页显示，导入时不调用模型。点「讲解本页」可以手写释义，也可以连接本机模型后请它解释前提、推导和易错点，核对后再保存。标记不写回原件；动画请下载原文件放映。
 
-网页和下载包使用同一套界面，两边的书架都能在线阅读和下载四门公开课。点「新建课程」、[本机服务](https://icebearhound.github.io/LectureLens/?backend)或「AI 助教」时，网页会查找并跳转到本机版；如浏览器询问，请允许本站访问本地网络。公开课问答会定位到当前讲，私人 .lens 需要在本机再次选择文件。未检测到服务时会显示安装和连接选项。
+点「新建课程」、[本机课程](https://icebearhound.github.io/LectureLens/?backend)或「AI 助教」后，直接在 GitHub Pages 当前标签页连接后端。浏览器询问时，请允许本站访问本地网络。点「连接本机服务」，核对网页与 Windows 确认框里的 6 位数字，一致才选「是」。macOS / Linux 请填写启动终端显示的一次性连接码。无需上传资料，就能查看已导入的课程、继续导入或使用模型。
 
 **Windows 10 / 11 x64**：点「新建课程」，下载并打开一次[启动器](https://icebearhound.github.io/LectureLens/LectureLens-Launcher.exe)。选好磁盘或文件夹就开始安装，无需另装 Python 和 Node.js。安装时可以选 AI，翻译可以跳过。以后从[启动器面板](http://127.0.0.1:7314/)控制启停、更新和卸载，默认保留学习数据。[安装与恢复说明](docs/Windows部署.md)
 
-**已在用手动版，或使用其他系统**：继续用原来的资料库即可。启动器不会接管手动版。新装手动版请先准备 Python 3.11+，完整解压[后端 ZIP](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)。Windows 双击「启动学习平台.cmd」，macOS / Linux 在解压后的目录运行 `python3 start.py`。用[本机面板](http://127.0.0.1:7315/?backend)直接操作。若想让[网页标签页](https://icebearhound.github.io/LectureLens/?backend=pair)直接读写本机资料库，可在「网页连接」单独生成一次性连接码，与账号同步无关。保持启动窗口运行；结束时按 `Ctrl+C`。手动版使用 MCP 时还需 Node.js 24。
+**已在用手动版，或使用其他系统**：继续用原来的资料库即可。启动器不会接管手动版。新装手动版请先准备 Python 3.11+，完整解压[后端 ZIP](https://icebearhound.github.io/LectureLens/LectureLens-Backend.zip)。Windows 双击「启动学习平台.cmd」，macOS / Linux 在解压后的目录运行 `python3 start.py`。保持启动窗口运行；结束时按 `Ctrl+C`。手动版使用 MCP 时还需 Node.js 24。
 
-**日常启动**：默认打开 [GitHub Pages](https://icebearhound.github.io/LectureLens/)。断网、网页资源不可用或连接超时会自动进入本机版，等待时也可点「直接打开本机版」。从这里打开的网页版右上角有「本机课程」；打开网页本身不会授权访问本机资料库。
+**日常启动**：启动器和手动版默认打开 GitHub Pages。授权仅在当前标签页有效，刷新后需重新连接。后端仍只监听本机，打开网站或登录账号不会自动授权。已安装下载版且断网时，可用离线入口（[Windows 启动器版](http://127.0.0.1:7316/?offline) / [手动版](http://127.0.0.1:7315/?offline)）。
 
 **检查更新**：点右上角齿轮。网页版可检查并刷新到新版；「检查后端更新」在新标签页打开本机面板。Windows 也可右键托盘图标点「检查更新」，或在[启动器面板](http://127.0.0.1:7314/)的「版本与更新」里操作。手动 ZIP 版可直接打开[本机面板](http://127.0.0.1:7315/?backend=updates)。先保存更改、下载已导出的课程包，再确认升级。服务会重启，保留课程、学习记录和模型；新版启动失败会恢复原版程序。旧 ZIP 没有更新按钮时，按[首次迁移说明](docs/后端启动.txt)手动换一次包。源码版通过 Git 更新。
 
@@ -118,7 +120,7 @@ npm run preview:pages -- --port 7415
 
 同步服务独立于 Pages 和本机后端。使用 [Cloudflare Workers 与 SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/get-started/)，配置在 [cloudflare/wrangler.jsonc](cloudflare/wrangler.jsonc)。浏览器用密码和账号随机盐经 PBKDF2、HKDF 分别派生登录凭证和每门课的 AES-GCM 密钥。服务端按账号管理登录会话和加密记录，通过版本号做条件写入；并发冲突时客户端重新读取后合并。不要记录请求凭证或用户内容。
 
-在仓库根目录运行 `npx wrangler@4 dev --config cloudflare/wrangler.jsonc`。另开终端执行 `node tests/sync_worker.mjs`；启动含公开课程资源的 Pages 预览后，运行 `python tests/sync_browser.py`。浏览器测试默认将同步请求转向本机 8787 端口。使用 `--live` 时会创建并删除临时云端账号及测试记录。
+在仓库根目录运行 `npx wrangler@4 dev --config cloudflare/wrangler.jsonc`。另开终端执行 `node tests/sync_worker.mjs`；启动含公开课程资源的 Pages 预览后，运行 `python tests/sync_browser.py`。运行 `python tests/cloud_books_browser.py` 可用隔离资料库测试导入、加密同步、跨设备阅读和笔记合并。浏览器测试默认将同步请求转向本机 8787 端口。云书架测试用 `--live` 加载已部署的 Pages，用 `--worker` 指定同步服务，测试使用临时账号并在结束时删除。
 
 自托管时先在 [worker.js](cloudflare/worker.js) 维护允许的网页来源，用 `npx wrangler@4 deploy --config cloudflare/wrangler.jsonc` 发布到自己的账户，再将 [account.ts](src/sync/account.ts) 的 `endpoint` 和[本机服务](server/api.py)的 `SYNC_ENDPOINT` 指向 Worker 根地址（不含末尾斜杠），重新构建前端并重启服务。账号接口使用 `/v2/`；保留 `/v1/course`、原有对象类和迁移历史，以便从原设备合并旧记录。不同服务的云端记录彼此独立。
 

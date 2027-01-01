@@ -2,7 +2,7 @@ import { DefinitionText } from './DefinitionText'
 import { termEnglish, termTitle } from './termTokens'
 import { ModelSwitch, modelLabel } from './studio/Connection'
 import { reader } from './lens/portable'
-import { hosted } from './service'
+import { needsLink } from './service'
 import { useMemo, useState, useRef, useEffect, type RefObject } from 'react'
 import {
   ArrowRight,
@@ -318,7 +318,7 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
           </button>
         </div>
       )}
-      {(!reader || (!hosted && config.enabled)) && !full && !item.example && (
+      {(!reader || (!needsLink() && config.enabled)) && !full && !item.example && (
         <div className="model-action">
           <button className="outline-btn more-help" onClick={() => ask('请用例子解释' + item.name)}>
             <Sparkles size={15} />
@@ -332,7 +332,8 @@ export function TermInfo({ item, full = false, close }: { item: Term; full?: boo
 }
 
 function TermPane() {
-  const { book, names, terms, term, selectTerm, navigate, open, showPanel, page, rendered, guided } = useRoom()
+  const { book, names, terms, term, selectTerm, navigate, open, showPanel, page, rendered, guided } =
+    useRoom()
   const scroll = useRef<HTMLDivElement>(null)
   const [expanded, show] = useState(false)
   const crowded = names.length > 8
@@ -811,7 +812,7 @@ export function Inspector() {
           <button
             key={key}
             onClick={() =>
-              key === 'chat' && reader && hosted ? open('settings') : changePanel(key as Panel)
+              key === 'chat' && reader && needsLink() ? open('settings') : changePanel(key as Panel)
             }
             aria-pressed={panel === key}
           >

@@ -286,6 +286,63 @@ class TextRecovery(TestCase):
 
 
 class Pairing(TestCase):
+    def test_pages_first_shortcuts_forward_only_port_and_intent(self):
+        with patch.object(api.app.state, "pages_first", True, create=True):
+            for path, intent in (("/", "backend"), ("/?backend&launch", "backend"),
+                                 ("/index.html?new=ppt&secret=never", "new=ppt"), ("/?lens", "lens")):
+                response = request(path)
+                self.assertEqual(response.status_code, 307)
+                self.assertEqual(response.headers["location"], api.READER + "?" + intent + "#local=7316")
+            self.assertNotIn("location", request("/?backend=updates").headers)
+
+    def test_desktop_confirmation_requires_explicit_consent(self):
+        from server import control
+
+        headers = {"X-LectureLens": "1", "origin": control.PAGES, "sec-fetch-site": "cross-site"}
+        links = control.Links()
+        def confirm(number="123456", origin=control.PAGES):
+            return request(control.JOIN, json={"confirm": number}, headers={**headers, "origin": origin})
+
+        with (patch.object(api.app.state, "links", links, create=True),
+              patch.object(control, "PAIRING", "desktop"),
+              patch.object(control, "confirm_desktop", return_value=False) as prompt):
+            self.assertEqual(confirm(origin="https://invalid.example").status_code, 403)
+            self.assertEqual(confirm("numbers?").status_code, 400)
+            prompt.assert_not_called()
+            self.assertEqual(confirm().status_code, 400)
+            self.assertEqual(confirm().status_code, 400)
+            prompt.assert_called_once_with("123456")
+            self.assertEqual(links.count(), 0)
+            links.next_prompt = 0
+            prompt.side_effect = lambda _: links.revoke() or True
+            self.assertEqual(confirm().status_code, 400)
+            self.assertEqual(links.count(), 0)
+            prompt.side_effect = None
+            prompt.return_value = True
+            links.next_prompt = 0
+            token = confirm().json()["token"]
+            grant = {**headers, "X-LectureLens-Link": token}
+            self.assertEqual(request("/api/library", headers=grant).status_code, 200)
+            self.assertEqual(request("/api/lens/ask", json={}, headers=grant).status_code, 400)
+            self.assertEqual(request(control.ADMIN, json={"action": "issue"}, headers=grant).status_code, 403)
+            self.assertEqual(request(control.UPDATE, json={"action": "check"}, headers=grant).status_code, 403)
+            self.assertEqual(request("/api/control/leave", json={}, headers=grant).status_code, 200)
+            self.assertFalse(links.valid(token))
+
+    def test_terminal_code_is_delivered_out_of_band(self):
+        from server import control
+
+        headers = {"X-LectureLens": "1", "origin": control.PAGES}
+        links = control.Links()
+        with (patch.object(api.app.state, "links", links, create=True),
+              patch.object(control, "PAIRING", "terminal"), patch.object(control.sys, "stderr") as terminal):
+            response = request(control.JOIN, json={"terminal": True}, headers=headers)
+            self.assertEqual(response.json(), {"terminal": True})
+            self.assertIn(links.code, str(terminal.write.call_args_list))
+            self.assertEqual(links.count(), 0)
+            joined = request(control.JOIN, json={"code": links.code}, headers=headers)
+            self.assertEqual(links.permission(joined.json()["token"]), "terminal")
+
     def test_loopback_issues_only_once_and_can_revoke(self):
         from server import control
 
@@ -293,7 +350,7 @@ class Pairing(TestCase):
         remote = {**local, "origin": control.PAGES, "sec-fetch-site": "cross-site"}
         with patch.object(api.app.state, "links", control.Links(), create=True):
             probe = request("/probe", headers=remote)
-            self.assertEqual(probe.json(), {"app": "LectureLens", "reader": True})
+            self.assertEqual(probe.json(), {"app": "LectureLens", "reader": True, "pairing": control.PAIRING})
             self.assertEqual(probe.headers["access-control-allow-origin"], control.PAGES)
             self.assertNotIn("access-control-allow-origin", request("/probe", headers={"origin": "https://example.org"}).headers)
             code = request(control.ADMIN, json={"action": "issue"}, headers=local).json()["code"]

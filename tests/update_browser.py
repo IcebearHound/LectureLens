@@ -110,7 +110,7 @@ if os.environ.get("LECTURELENS_PORTABLE_WORKER"):
                     route.continue_() if route.request.url.startswith(origin + "/") else route.abort()
                 ),
             )
-            page.goto(origin + "/?backend")
+            page.goto(origin + "/?backend=updates")
             area = page.locator(".backend-update")
 
             def button(name):

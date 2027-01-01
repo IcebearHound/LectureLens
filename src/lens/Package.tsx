@@ -1,10 +1,13 @@
 import { Inline } from '../Prose'
 import { ServiceDownload } from './Media'
+import { UploadBook } from './CloudBooks'
+import { useAccount } from '../sync/identity'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  CloudUpload,
   ChevronRight,
   Download,
   FileArchive,
@@ -40,6 +43,8 @@ type Job = {
 }
 
 export function ExportDialog({ course, book, close }: { course?: Course; book?: Book; close: () => void }) {
+  const account = useAccount()
+  const [syncing, prepareSync] = useState(false)
   const [personal, toggle] = useState(false)
   const root = 'course/' + course?.id + '/lens'
   const key = 'lens:export:' + course?.id
@@ -77,11 +82,12 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
       clearTimeout(id)
     }
   }, [root, token])
-  async function begin() {
+  async function begin(sync = false) {
+    prepareSync(sync)
     wait(true)
     report('')
     try {
-      const result = await api<Job>(root, { personal })
+      const result = await api<Job>(root, { personal: !sync && personal })
       update(result)
       track(result.token)
       tab.set(key, result.token)
@@ -119,7 +125,9 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
         </section>
         {course && book && docs.length > 0 ? (
           <>
-            <h3>导出《{course.name}》</h3>
+            <h3>
+              {syncing && token ? '同步' : '导出'}《{course.name}》
+            </h3>
             <div className="lens-totals">
               <span>
                 <b>{docs.length}</b> 份资料
@@ -158,10 +166,23 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
                     包内有完整原件。分享前请确认资料可以转发。密钥、对话、已归档资料和已隐藏精讲不导出。
                   </span>
                 </div>
-                <button className="primary-btn" onClick={() => void begin()}>
-                  <FileArchive size={17} />
-                  导出 .lens 课程包
-                </button>
+                <div className="lens-buttons">
+                  <button className="primary-btn" onClick={() => void begin()}>
+                    <FileArchive size={17} />
+                    导出 .lens 课程包
+                  </button>
+                  {account && (
+                    <button className="outline-btn" onClick={() => void begin(true)}>
+                      <CloudUpload size={17} />
+                      同步到云书架
+                    </button>
+                  )}
+                </div>
+                <p className="subtle">
+                  {account
+                    ? '云书架单独打包课程内容，确认后才上传。笔记与进度通过账号同步。'
+                    : '登录后可将整门课加密同步到私人云书架。'}
+                </p>
               </>
             )}
             {(requesting || (token && !job)) && <Spinner>正在准备导出…</Spinner>}
@@ -189,12 +210,12 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
                 </h3>
                 <p>
                   已校验完成
-                  {job.counts.frames ? '，含 ' + job.counts.frames.toLocaleString() + ' 帧分步画面' : ''}
-                  。请在 30 分钟内下载。
+                  {job.counts.frames ? '，含 ' + job.counts.frames.toLocaleString() + ' 帧分步画面' : ''}。
+                  {syncing ? '请在 30 分钟内确认同步。' : '请在 30 分钟内下载。'}
                 </p>
                 <div className="lens-buttons">
                   <ServiceDownload
-                    className="primary-btn"
+                    className={syncing ? 'outline-btn' : 'primary-btn'}
                     href={'/api/' + root + '/' + token + '/download'}
                     download={job.filename}
                   >
@@ -205,6 +226,17 @@ export function ExportDialog({ course, book, close }: { course?: Course; book?: 
                     重新导出
                   </button>
                 </div>
+                {account && !job.personal && (
+                  <UploadBook
+                    key={account.salt}
+                    account={account}
+                    course={course}
+                    path={'/api/' + root + '/' + token + '/download'}
+                    size={job.size}
+                    preview={syncing}
+                    onSynced={() => tab.set(key, null)}
+                  />
+                )}
               </div>
             )}
             {job && !running && !success && (

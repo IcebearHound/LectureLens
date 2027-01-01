@@ -1,4 +1,4 @@
-"""One local process for the UI, course library and model bridge."""
+"""Run the loopback API and open the published LectureLens reader."""
 
 from argparse import ArgumentParser
 from http.client import HTTPConnection, HTTPException
@@ -6,7 +6,6 @@ from importlib.metadata import PackageNotFoundError, version
 import json
 import os
 from pathlib import Path
-import shutil
 import socket
 import subprocess
 import sys
@@ -63,35 +62,6 @@ def prepare():
         command(PYTHON, "-m", "pip", "install", "-r", "requirements.txt")
         break
 
-    page = ROOT / "dist/index.html"
-    if (ROOT / "PREBUILT").is_file():
-        if not page.is_file():
-            raise RuntimeError("后端压缩包缺少网页文件，请重新完整解压。")
-        return
-    sources = [
-        ROOT / name
-        for name in (
-            "package.json",
-            "package-lock.json",
-            "index.html",
-            "vite.config.ts",
-            "server/web_course.py",
-            "tsconfig.json",
-            "scripts/pdf-assets.ts",
-        )
-    ]
-    sources += [
-        p for d in ("src", "site", "public", "materials") for p in (ROOT / d).rglob("*") if p.is_file()
-    ]
-    if not page.exists() or any(p.stat().st_mtime > page.stat().st_mtime for p in sources):
-        npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
-        if not npm:
-            raise RuntimeError("需要 Node.js 和 npm 来构建界面。安装后请重新启动。")
-        lock = ROOT / "node_modules/.package-lock.json"
-        if not lock.is_file() or lock.stat().st_mtime < (ROOT / "package-lock.json").stat().st_mtime:
-            command(npm, "ci")
-        command(npm, "run", "build")
-
 
 def main():
     parser = ArgumentParser(description="LectureLens · 本机学习平台")
@@ -100,12 +70,11 @@ def main():
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("端口需在 1 到 65535 之间。")
-    url = f"http://{HOST}:{args.port}/?backend"
-    launch_url = url + "&launch"
+    url = f"https://icebearhound.github.io/LectureLens/?backend#local={args.port}"
     if running(args.port):
         print("LectureLens 正在运行：", url)
         if not args.no_open:
-            webbrowser.open(launch_url)
+            webbrowser.open(url)
         return
     if sys.version_info < (3, 11):
         raise RuntimeError("请使用 Python 3.11 或更高版本启动。")
@@ -124,6 +93,7 @@ def main():
     import uvicorn
     from server.api import app
     from server.config import ASSETS, DB
+    app.state.pages_first = True
 
     if not DB.exists() and (ASSETS / "compiler-01/raw.json.gz").is_file():
         from server.bootstrap import bootstrap
@@ -134,7 +104,7 @@ def main():
         for _ in range(80):
             try:
                 if running(args.port):
-                    webbrowser.open(launch_url)
+                    webbrowser.open(url)
                     return
             except RuntimeError:
                 pass

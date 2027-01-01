@@ -3,7 +3,7 @@ import { BookOpenText, Highlighter, Image, MessageSquare, Sparkles, Square } fro
 import { Floating, type Position } from './Floating'
 import { api, useRoom, type Answer, type ReadingRequest, type Region, type Room } from './model'
 import { reader } from './lens/portable'
-import { hosted } from './service'
+import { needsLink } from './service'
 import { modelLabel } from './studio/Connection'
 import type { Ink, Pin, Stroke } from './slideInk'
 import { dragBox, limit, readBox, textAt, textRows, textSweep, type Point } from './sourceText'
@@ -34,7 +34,7 @@ function position([x, y, r, b]: Region) {
 
 export function regionAssistance(room: Room, region: Region, image: HTMLImageElement | null) {
   const { config, course, deck, page } = room
-  if ((reader && hosted) || !config.enabled || config.provider === 'mcp') return
+  if ((reader && needsLink()) || !config.enabled || config.provider === 'mcp') return
   return {
     label: modelLabel(config),
     request: (question: string, { chatQuestion }: ReadingRequest = {}) =>

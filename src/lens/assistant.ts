@@ -7,7 +7,7 @@ import {
   type Room,
   type Usage,
 } from '../model'
-import { hosted } from '../service'
+import { needsLink } from '../service'
 import { modelLabel } from '../studio/Connection'
 
 type Context = Pick<Room, 'page' | 'guide' | 'deck' | 'guided' | 'article' | 'place'>
@@ -23,7 +23,7 @@ export async function askLens(
   model?: ModelConfig,
   history: Turn[] = [],
 ): Promise<Answer> {
-  if (hosted) throw Error('请在本机版提问。')
+  if (needsLink()) throw Error('请先连接本机服务。')
   // A scanned table may only have its title in the native text. Preserve
   // the actual content and distinguish it from verified Office readings.
   const labels = new Map(page.diagram?.nodes.map((node) => [node.id, node.label]))
@@ -82,7 +82,7 @@ export async function askLens(
 }
 
 export function lensSelection(room: Room) {
-  if (hosted || !room.config.enabled) return
+  if (needsLink() || !room.config.enabled) return
   return {
     label: modelLabel(room.config),
     request: async (question: string, { chatQuestion }: ReadingRequest = {}) => {

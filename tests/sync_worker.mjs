@@ -43,6 +43,7 @@ assert.equal((await send('PUT', { 'If-Match': tag }, data)).status, 404)
 console.log('Course vault: CORS, isolation, size, concurrent updates and deletion passed.')
 
 import { authenticate, revoke } from '../src/sync/account.ts'
+import { bookshelf } from '../src/sync/books.ts'
 import { Expired, Removed, openVault } from '../src/sync/vault.ts'
 const base = url.origin
 const name = randomBytes(12).toString('hex')
@@ -55,6 +56,54 @@ try {
   await assert.rejects(authenticate('register', name, password, base), /已注册/)
   await assert.rejects(authenticate('login', name, password + 'wrong', base), /不正确/)
   const phone = await authenticate('login', name.toUpperCase(), password, base)
+  const shelf = (owner) => bookshelf(owner, new AbortController().signal, base)
+  const writer = await shelf(device)
+  const reader = await shelf(phone)
+  const course = { id: 'demo', name: '加密课件', pages: 2 }
+  const large = new Blob([randomBytes(4 * 1024 * 1024 + 562)])
+  const progress = []
+  await writer.upload(course, large, (n) => progress.push(n))
+  assert.deepEqual(progress, [99, 100])
+  const [book] = await reader.list()
+  assert.equal(book.name, course.name)
+  assert.deepEqual(await (await reader.download(book, () => {})).arrayBuffer(), await large.arrayBuffer())
+  const stranger = await authenticate('register', randomBytes(12).toString('hex'), password, base)
+  try {
+    const other = await shelf(stranger)
+    assert.deepEqual(await other.list(), [])
+    await assert.rejects(
+      other.download(book, () => {}),
+      /已更改/,
+    )
+    await assert.rejects(other.remove(book), /已更改/)
+  } finally {
+    await revoke(stranger, password, base)
+  }
+  await assert.rejects(
+    writer.upload(course, large, () => {}),
+    /已更改/,
+  )
+  await assert.rejects(
+    writer.upload(
+      course,
+      large,
+      () => {
+        throw Error('interrupt')
+      },
+      book.version,
+    ),
+    /interrupt/,
+  )
+  assert.deepEqual(await reader.list(), [book])
+  await writer.upload(course, new Blob(['updated']), () => {}, book.version)
+  await assert.rejects(reader.remove(book), /已更改/)
+  const [newer] = await reader.list()
+  assert.equal(await (await reader.download(newer, () => {})).text(), 'updated')
+  await reader.remove(newer)
+  assert.deepEqual(await writer.list(), [])
+  console.log(
+    'Private books: encrypted multipart, owner isolation, interruption, replacement and removal passed.',
+  )
   const vault = await open(device)
   const other = await open(phone)
   const first = await vault.sync({ before: {}, after: note }, true)
@@ -72,6 +121,7 @@ try {
   await assert.rejects(other.sync(empty, true), Removed)
   await other.sync(empty, true, undefined, true)
   await revoke(phone, undefined, base)
+  await assert.rejects(reader.list(), /登录已过期/)
   await assert.rejects(other.sync(empty), Expired)
   await assert.rejects(revoke(device, password + 'wrong', base), /不正确/)
   assert.deepEqual((await vault.sync(empty)).records, {})

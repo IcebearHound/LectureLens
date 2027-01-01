@@ -1,4 +1,4 @@
-// Both origins run the same bundle. Only the local origin can issue a link.
+// The API can grant access only after local confirmation.
 // Access is tab-scoped: no query-string credentials, cookies or storage.
 export const hosted =
   typeof location !== 'undefined' &&
@@ -12,6 +12,7 @@ export const launchPort = hint && address(hint[1]) ? hint[1] : ''
 export const downloadKit = publicBase + 'LectureLens-Backend.zip'
 export const downloadLauncher = downloadKit.replace('Backend.zip', 'Launcher.exe')
 export const launcherOrigin = 'http://127.0.0.1:7314'
+export const managedPort = '7316'
 export function localPanel(port?: number) {
   return !hosted && port && location.origin === address(String(port + 2)) ? address(String(port)) : ''
 }
@@ -27,7 +28,7 @@ async function probe(base: string) {
     const body = await res.json()
     if (res.ok && body.app === 'LectureLens') return body
   } catch {
-    // A user can decline local network permission and use the panel directly.
+    // Reading without the local service remains available.
   }
 }
 export async function probeLauncher(base = launcherOrigin) {
@@ -36,7 +37,27 @@ export async function probeLauncher(base = launcherOrigin) {
 }
 export async function probeReader(port = '7315') {
   const base = address(port)
-  if (base && (await probe(base))?.reader === true) return base
+  const info = base && (await probe(base))
+  if (info?.reader === true)
+    return info.pairing === 'desktop' || info.pairing === 'terminal'
+      ? (info.pairing as 'desktop' | 'terminal')
+      : 'legacy'
+}
+export async function wakeReader(signal: AbortSignal) {
+  try {
+    const res = await fetch(launcherOrigin + '/wake', {
+      method: 'POST',
+      headers: { 'X-LectureLens': '1' },
+      credentials: 'omit',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(24000)]),
+    })
+    if (res.ok && (await res.json()).ready) return
+  } catch {
+    // An older launcher may support wake only from its own origin.
+  }
+  throw Error('请在 Windows 托盘中启动服务，再点连接。')
 }
 export async function enableWake(port: number) {
   if (!localPanel(port) || !navigator.serviceWorker) return false
@@ -53,12 +74,17 @@ export function address(port: string) {
   return 'http://127.0.0.1:' + Number(port)
 }
 export const linked = () => Boolean(link)
+export const needsLink = () => hosted && !link
 export const serviceAddress = () => link?.base || (!hosted ? location.origin : '')
 
-export async function pair(port: string, code: string) {
+export async function pair(
+  port: string,
+  body: { code: string } | { confirm: string } | { terminal: true },
+  signal: AbortSignal,
+) {
   const base = address(port)
   if (!base) throw Error('端口应在 1–65535 之间。')
-  if (!/^\d{8}$/.test(code)) throw Error('请填写本机面板生成的 8 位连接码。')
+  if ('code' in body && !/^\d{8}$/.test(body.code)) throw Error('请填写 8 位连接码。')
   let res: Response
   try {
     res = await fetch(base + '/api/control/join', {
@@ -68,17 +94,20 @@ export async function pair(port: string, code: string) {
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout('confirm' in body ? 100000 : 12000)]),
       headers: { 'Content-Type': 'application/json', 'X-LectureLens': '1' },
-      body: JSON.stringify({ code }),
+      body: JSON.stringify(body),
     })
   } catch {
-    throw Error('无法连接。请检查本机服务和端口，允许浏览器访问本地网络，或直接在本机面板使用。')
+    throw Error('无法连接。请启动本机服务，允许浏览器访问本地网络后重试。')
   }
-  const body = await res.json().catch(() => ({}))
-  if (!res.ok || typeof body.token !== 'string' || !body.token)
-    throw Error(body.error || '请使用新版后端重新连接。')
-  link = { base, key: body.token }
+  const result = await res.json().catch(() => ({}))
+  signal.throwIfAborted()
+  if ('terminal' in body && res.ok && result.terminal === true) return false
+  if (!res.ok || typeof result.token !== 'string' || !result.token)
+    throw Error(result.error || '请更新本机后端后重新连接。')
+  link = { base, key: result.token }
+  return true
 }
 
 export function serviceFetch(path: string, options: RequestInit = {}) {

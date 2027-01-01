@@ -23,7 +23,7 @@ def check(dist, output=None, live=False):
         port = str(urlsplit(local).port)
         with patch.object(sys, "argv", ["start.py", "--port", port]), patch("webbrowser.open") as visit:
             start.main()
-            visit.assert_called_once_with(local + "/?backend&launch")
+            visit.assert_called_once_with(SITE + "?backend#local=" + port)
             sys.argv.append("--no-open")
             start.main()
             visit.assert_called_once()
@@ -44,6 +44,8 @@ def check(dist, output=None, live=False):
 
         def intercept(route):
             req = route.request
+            if req.url == "http://127.0.0.1:7314/probe" and mode == "ok":
+                return route.abort()
             if mode == "missing" and req.url.startswith("http://127.0.0.1:") and req.url.endswith("/probe"):
                 return route.abort()
             if mode == "launcher":
@@ -130,9 +132,11 @@ def check(dist, output=None, live=False):
         assert api.app.state.links.count() == 0
         shot("from-desktop")
         button("连接本机课程").click()
+        expect(button("连接本机服务")).to_be_enabled()
+        page.locator(".pair-options summary").click()
         expect(page.get_by_label("本机端口")).to_have_value(port)
-        expect(page.get_by_label("一次性连接码")).to_have_value("")
-        expect(page.get_by_role("link", name="直接打开本机版")).to_have_attribute("href", local + "/?backend")
+        expect(page.get_by_label("一次性连接码")).to_have_count(0)
+        assert page.url.startswith(SITE)
         shot("pair")
         page.keyboard.press("Escape")
         page.keyboard.press("ArrowRight")

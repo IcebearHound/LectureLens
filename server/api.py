@@ -11,7 +11,7 @@ from starlette.middleware import Middleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.requests import Request
-from starlette.responses import JSONResponse, FileResponse, Response
+from starlette.responses import JSONResponse, FileResponse, RedirectResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
@@ -77,13 +77,13 @@ class LocalOnly:
                 }
                 if request.method == "OPTIONS":
                     return await Response(status_code=204, headers=cors)(scope, receive, send)
-                if request.url.path != control.JOIN and not links.valid(
-                    request.headers.get("x-lecturelens-link", "")
-                ):
+                permission = links.permission(request.headers.get("x-lecturelens-link", ""))
+                if request.url.path != control.JOIN and not permission:
                     return await JSONResponse(
                         {"error": "本机授权已失效，请重新连接。"}, status_code=401, headers=cors
                     )(scope, receive, send)
                 scope["lens.remote"] = True
+                scope["lens.permission"] = permission
             elif (
                 request.headers.get("sec-fetch-site") == "cross-site"
                 or origin
@@ -359,7 +359,7 @@ def active_deck(did):
 async def copy_slide(req):
     from .slide_clipboard import copy, MAX_BYTES
 
-    if req.scope.get("lens.remote"):
+    if req.scope.get("lens.remote") and req.scope.get("lens.permission") != "desktop":
         return Response(status_code=403)
     n = req.path_params["n"]
     if not 1 <= n <= 100000:
@@ -422,7 +422,7 @@ async def ask(req):
 async def lens_ask(req):
     from .lens_tutor import ask, ask_region
 
-    if req.scope.get("lens.remote"):
+    if req.scope.get("lens.remote") and req.scope.get("lens.permission") not in ("desktop", "terminal"):
         return Response(status_code=403)
     crop = req.url.path == "/api/lens/region"
     limit = 20 * 1024 * 1024 if crop else 128 * 1024
@@ -449,6 +449,17 @@ async def approve(req):
 
 
 def home(req):
+    # Old shortcuts and launchers may still visit loopback. Never forward arbitrary
+    # local parameters, file names, codes or fragments to the public site.
+    q = req.query_params
+    if (getattr(req.app.state, "pages_first", False) and "offline" not in q
+            and "draft" not in q and q.get("backend") not in ("updates", "access")):
+        target = "backend"
+        if "new" in q:
+            target = "new=ppt" if q["new"] == "ppt" else "new"
+        elif "lens" in q:
+            target = "lens"
+        return RedirectResponse(f"{READER}?{target}#local={req.url.port or 80}")
     if not (STATIC / "index.html").is_file():
         return Response("Run npm run build to prepare the web interface.", status_code=503)
     return FileResponse(STATIC / "index.html")
@@ -456,7 +467,7 @@ def home(req):
 
 app = Starlette(
     routes=[
-        Route("/probe", lambda req: JSONResponse({"app": "LectureLens", "reader": True})),
+        Route("/probe", lambda req: JSONResponse({"app": "LectureLens", "reader": True, "pairing": control.PAIRING})),
         Route("/api/lens/ask", lens_ask, methods=["POST"]),
         Route("/api/lens/region", lens_ask, methods=["POST"]),
         Route("/api/lens/usage", lambda req: JSONResponse(tutor.usage())),
@@ -481,6 +492,7 @@ app = Starlette(
         Route("/api/clipboard/slides/{n:int}", copy_slide, methods=["POST"]),
         Route("/api/files/{did}/{file}", asset),
         Route("/", home),
+        Route("/index.html", home),
         Mount("/", app=StaticFiles(directory=STATIC, check_dir=False)),
     ],
     lifespan=lifespan,

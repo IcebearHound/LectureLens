@@ -95,7 +95,9 @@ function visit(state, query) {
   show('loading')
   id('progress').hidden = true
   say('notice', '')
-  location.replace(state.site + '/' + (query || '?launch'))
+  const reader = 'https://icebearhound.github.io/LectureLens/'
+  const target = query && query.startsWith('?') ? query.split('#')[0] : '?backend'
+  location.replace(reader + target + '#local=' + new URL(state.site).port)
 }
 function render(s) {
   current = s
@@ -255,7 +257,7 @@ id('cancel').onclick = () => {
   show('translation')
 }
 id('open').onclick = () => enter('')
-id('direct').onclick = () => enter('?backend')
+id('direct').onclick = () => enter('?new')
 id('options').onclick = () => enter('?setup=ai')
 id('power').onclick = () => (current.running ? send('stop') : enter(''))
 id('update').onclick = () => send(current.canCancel ? 'cancel' : 'check')

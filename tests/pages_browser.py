@@ -231,7 +231,7 @@ def verify(base, output=None, sweep=False):
         )
         context = text_menu(page, heading)
         context.get_by_role("menuitem", name="询问 AI").click()
-        expect(element(".selection-source")).to_contain_text("公开阅读版不调用 AI")
+        expect(element(".selection-source")).to_contain_text("连接本机服务后")
         expect(button("发送给 AI")).to_have_count(0)
         page.keyboard.press("Escape")
         term = element(".lesson .inline-term").filter(has_text=re.compile("^编译器$")).first

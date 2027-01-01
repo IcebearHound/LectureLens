@@ -43,6 +43,7 @@ namespace LectureLens
         public const int Port = 7314, Service = 7316;
 #endif
         const string Web = "https://icebearhound.github.io";
+        static readonly string Reader = Web + "/LectureLens/?backend#local=" + Service;
         const string Loop = "http://127.0.0.1:";
         static readonly string Address = Loop + Port;
         static readonly string Site = Loop + Service;
@@ -86,7 +87,7 @@ namespace LectureLens
             if (!interactive && args[0] != "--background" && args[0] != "--wake") return;
             bool owns;
             using (var once = new Mutex(true, @"Local\LectureLens.Control." + Port, out owns)) {
-                if (!owns) { if (interactive) Browse(Address + "/open"); return; }
+                if (!owns) { if (interactive) Browse(Installation.Load().Installed ? Reader : Address + "/"); return; }
                 try {
                     if (!Environment.Is64BitOperatingSystem) throw new PlatformNotSupportedException();
                     var host = new Host();
@@ -98,7 +99,7 @@ namespace LectureLens
 #endif
                         Application.EnableVisualStyles();
                         Application.SetCompatibleTextRenderingDefault(false);
-                        using (var desktop = new Desktop(host.State, host.Begin, Address + "/", Site + "/")) {
+                        using (var desktop = new Desktop(host.State, host.Begin, Address + "/", Reader)) {
                             var http = new Thread(() => {
                                 try { host.Listen(); }
                                 finally { desktop.Finish(); }
@@ -107,7 +108,10 @@ namespace LectureLens
 #if SANDBOX_TEST
                             desktop.ShowPanel();
 #else
-                            if (interactive) Browse(Address + (host.installation.Installed ? "/open" : "/"));
+                            if (interactive) {
+                                if (host.installation.Installed) host.Begin(new Command { action = "start", openReader = true });
+                                else Browse(Address + "/");
+                            }
 #endif
                             Application.Run(desktop);
                         }
@@ -198,10 +202,10 @@ namespace LectureLens
                 Json(res, new { app = "LectureLens", installed = installation.Installed, ready = worker.Ready });
                 return;
             }
-            // Only our own managed reader can wake a sleeping process. No CORS
+            // Readers can wake an idle (never manually stopped) service. No CORS
             // for paths, settings, installation, update, shutdown or removal.
-            if (path == "/wake" && origin == Site) {
-                res.Headers["Access-Control-Allow-Origin"] = Site;
+            if (path == "/wake" && (origin == Site || origin == Web)) {
+                res.Headers["Access-Control-Allow-Origin"] = origin;
                 res.Headers["Access-Control-Allow-Methods"] = "POST";
                 res.Headers["Access-Control-Allow-Headers"] = "X-LectureLens";
                 if (req.HttpMethod == "OPTIONS") { res.StatusCode = 204; return; }
@@ -374,7 +378,7 @@ namespace LectureLens
                 case "resume":
                     Progress(0, "正在启动本机服务");
                     worker.Start(cmd.action == "start");
-                    if (cmd.openReader && worker.Ready) Browse(Site + "/?launch");
+                    if (cmd.openReader && worker.Ready) Browse(Reader);
                     break;
                 case "stop":
                     Progress(0, "正在保存并退出");

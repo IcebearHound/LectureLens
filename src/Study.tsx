@@ -15,7 +15,7 @@ import { Inline } from './Prose'
 import { outlineTitle, sectionIdentity } from './outlineTitles'
 import { PageImage, SourceLink } from './lens/Media'
 import { reader, preload } from './lens/portable'
-import { hosted } from './service'
+import { needsLink } from './service'
 import { readingAssistance } from './readingAssistance'
 import { preferences as settings } from './preferences'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -1558,7 +1558,7 @@ export function StudyView() {
                 <BookOpen size={16} />
                 术语{page.terms.length > 0 ? '解析' : ''}
               </button>
-              <button onClick={() => (reader && hosted ? open('settings') : showPanel('chat'))}>
+              <button onClick={() => (reader && needsLink() ? open('settings') : showPanel('chat'))}>
                 <Sparkles size={16} />
                 AI 助教
               </button>

@@ -104,6 +104,7 @@ async def run(options):
     from .api import app
 
     activity = Activity(options.idle, options.launcher)
+    app.state.pages_first = True
     app.state.activity = activity
     server = uvicorn.Server(
         uvicorn.Config(app, host="127.0.0.1", port=options.port, access_log=False, log_level="warning")

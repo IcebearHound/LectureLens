@@ -42,7 +42,7 @@ import { firstVisit, Tour } from '../src/control/Tour'
 import { ReadingLookup } from '../src/ReadingLookup'
 import { ReadingArea, useSelectionTools } from '../src/SelectionTools'
 import { preferences } from '../src/preferences'
-import { hosted, launchPort } from '../src/service'
+import { hosted, launchPort, needsLink } from '../src/service'
 import { Brand, Marked, Modal, Spinner, Toggle } from '../src/common'
 import {
   RoomContext,
@@ -254,7 +254,7 @@ function Controls({
   )
 }
 
-type ReaderProps = { connect?: () => void; cloudButton?: ReactNode }
+type ReaderProps = { connect?: (target?: string) => void; cloudButton?: ReactNode }
 function Reader({ connect, cloudButton }: ReaderProps) {
   const { course, items, paths, terms } = useCatalog()
   const room = useContext(RoomContext)
@@ -278,8 +278,8 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   const [sheet, open] = useState<Sheet>(() => {
     if (room) return 'study'
     const query = new URLSearchParams(location.search)
-    if (query.has('backend')) return 'about'
     if (query.has('new')) return 'new'
+    if (query.has('backend') || query.has('setup') || query.has('library')) return 'about'
     if (launchPort) return 'study'
     return firstVisit(preferences.get(storage) || '') ? 'tour' : 'study'
   })
@@ -355,8 +355,9 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     else location.assign(target)
   }
   const chat = () => {
-    if (!room || hosted) return connectAI()
+    if (!room) return connectAI()
     choose('chat')
+    if (needsLink()) return connectAI()
     if (mobile) open('pane')
     else pane(true)
   }
@@ -372,8 +373,8 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     definition: (quote) => terms.get(quote)?.meaning,
     ai: room ? lensSelection(room) : undefined,
     connect: connectAI,
-    unavailable: hosted
-      ? '公开阅读版不调用 AI。打开服务设置以在本机继续本讲。'
+    unavailable: needsLink()
+      ? '连接本机服务后，可在当前页使用 AI。'
       : '在本机连接模型后即可询问 AI 或生成释义。',
   })
   const visiblePlace = { ...place, summary: reading.summary }
@@ -452,7 +453,8 @@ function Reader({ connect, cloudButton }: ReaderProps) {
       course.name +
       ' | LectureLens'
     const hash = address(reading)
-    if (!room && location.hash !== hash) window.history.replaceState(null, '', hash)
+    if (!room && !new URLSearchParams(location.search).has('library') && location.hash !== hash)
+      window.history.replaceState(null, '', hash)
     if (extra) {
       const section = document.getElementById('note-' + extra.anchor)
       if (section instanceof HTMLDetailsElement) {
@@ -631,7 +633,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
             <WorkspaceTools
               account={room ? cloudButton : cloud.button}
               service={!room && <ServiceButton onClick={hosted ? () => open('about') : undefined} />}
-              settings={room && !hosted ? () => room.open('settings') : undefined}
+              settings={room && !needsLink() ? () => room.open('settings') : undefined}
               model={connectAI}
               tour={() => open('tour')}
               marks={{ on: !state.noMarks, toggle: () => save({ noMarks: !state.noMarks }) }}
@@ -840,14 +842,25 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           </Suspense>
         )}
         {sheet === 'tour' && <Tour close={close} create={create} />}
-        {sheet === 'ai' && <Gateway aiTarget={target} close={close} />}
+        {sheet === 'ai' && connect && <Gateway purpose="ai" connect={() => connect(target)} close={close} />}
         {connect && (sheet === 'about' || sheet === 'new') && (
           <Gateway
             creating={sheet === 'new'}
-            connect={connect}
+            connect={() => {
+              const url = new URL(location.href)
+              const resume = url.searchParams.has('library')
+              if (!resume) url.hash = ''
+              if (sheet === 'new') {
+                if (!url.searchParams.has('new')) url.searchParams.set('new', '')
+              } else if (!url.searchParams.has('setup') && !resume) {
+                url.searchParams.set('backend', '')
+              }
+              url.searchParams.set('library', '')
+              history.replaceState(null, '', url)
+              connect()
+            }}
             close={() => {
-              if (new URLSearchParams(location.search).has('backend') || sheet === 'new')
-                history.replaceState(null, '', location.pathname + location.hash)
+              history.replaceState(null, '', location.pathname + location.hash)
               close()
             }}
           />

@@ -8,18 +8,19 @@ https://icebearhound.github.io/LectureLens/?new 下载一次启动器，改用�
 2. 安装 Python 3.11 或更高版本。Windows 双击「启动学习平台.cmd」；
    macOS / Linux 在解压出的 LectureLens 文件夹内运行 python3 start.py。
    首次启动会联网，将 Python 依赖装进文件夹内独立的 .venv 环境。
-3. 启动默认打开 https://icebearhound.github.io/LectureLens/ ，断网或连接失败时回到本机。
-   等待时可点「直接打开本机版」。也能随时打开 http://127.0.0.1:7315/?backend 操作。
-   网页右上角点「本机课程」，可选择直接打开本机版，或为当前网页授权。
-   若要让网页直接读写本机资料库，打开 https://icebearhound.github.io/LectureLens/?backend=pair
-   在本机「网页连接」生成一次性连接码，只填到这个网页。账号同步不需要连接码。
+3. 启动默认打开 https://icebearhound.github.io/LectureLens/?backend ，允许本站访问本地网络。
+   点「连接本机服务」，核对网页和 Windows 确认框中的 6 位数字，一致才选「是」。
+   macOS / Linux 请填写启动终端里的一次性连接码。刷新网页后需重新连接。
+   课程在当前网页中打开，原稿存放在这台电脑。账号登录不代表授权访问本机。
+   断网时，下载版也可以打开 http://127.0.0.1:7315/?offline 。
    使用期间保留启动窗口；按 Ctrl+C 安全退出。
 4. 在「导入资料」中选择课程和文件。Office 文档需要桌面版 Office 或 LibreOffice，
    也可以先转成 PDF。用「精讲工坊」选择 Codex、API 或 MCP，预览后再开始生成。
    界面已编译，普通启动与 API 调用不需要 Node.js。使用 MCP 需另外安装 Node.js 24。
    Codex 使用本机已登录的 Codex CLI。模型调用与在线翻译可能产生费用。
-5. 在「课程包」导出 .lens；打开 https://icebearhound.github.io/LectureLens/?lens
-   或从本机版「课程包 → 打开书架」选择这个文件。两个书架都能下载公开课。
+5. 登录后，点「课程包 → 同步到云书架 → 确认加密同步」。资料更新后需重新同步。
+   换设备打开 https://icebearhound.github.io/LectureLens/?lens ，选「我的云书架」里的课。
+   也可以导出 .lens 文件并在课程书架打开。
    登录同一账号后打开同一门课即可同步进度、笔记和批注。临时阅读不参与同步。
    本机打开 .lens 后，点「AI 助教」连接模型并保存，即可提问或选中文字右键「询问 AI」。
 

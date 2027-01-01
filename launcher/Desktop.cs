@@ -39,7 +39,7 @@ namespace LectureLens
             trayPower = new ToolStripMenuItem("启动服务", null, (s, e) => Power());
             EventHandler openCourse = (sender, e) => {
                 var s = state();
-                if (s.running) Host.Browse(site + "?launch");
+                if (s.running) Host.Browse(site);
                 else if (CanPower(s)) Run("start");
             };
             trayCourse = new ToolStripMenuItem("打开课程", null, openCourse);
