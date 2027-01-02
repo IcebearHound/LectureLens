@@ -10,6 +10,7 @@ import { buildTable, ruleText } from '../src/practice/grammar.ts'
 import { readGoals } from '../src/exam/goals.ts'
 import { mlReview } from '../src/exam/mlPriorities.ts'
 import {
+  exerciseTarget,
   levels,
   lessonPriorities,
   mainPriority,
@@ -457,7 +458,12 @@ test('compiler revision labels cover the teaching guides and key exercises but n
       .slice(1)
       .flatMap((block) => {
         const section = block.split(/\r?\n/, 1)[0]
-        return [...block.matchAll(/^(\d+)-(\d+):/gm)].map(([, a, b]) => ({ section, start: +a, end: +b }))
+        return [...block.matchAll(/^(\d+)-(\d+):(\d+):/gm)].map(([, a, b, anchor]) => ({
+          section,
+          start: +a,
+          end: +b,
+          anchor: +anchor,
+        }))
       })
     return { id: 'compiler-' + code, kind: 'lecture', code, count: pages, guides }
   })
@@ -481,11 +487,29 @@ test('compiler revision labels cover the teaching guides and key exercises but n
     '02': [31, 39, 61, 63],
     '03': [4, 40, 78, 82, 87],
     '04': [2, 12, 25, 57, 116, 143, 151, 160, 173],
-    '07': [63, 103, 135, 146, 208],
-    '08': [85, 93],
-    11: [19, 25, 44, 52],
+    '07': [46, 53, 61, 137, 145],
+    '08': [70, 87, 93],
+    11: [19, 25, 44],
   }))
     for (const n of pages) assert.equal(at(code, n), '重点', code + ':' + n)
+  for (const [code, pages] of Object.entries({
+    '07': [63, 66, 102, 103, 104, 132, 135, 139, 140, 142, 144, 146],
+    '08': [73, 75, 77, 82, 83, 84, 85],
+    11: [52],
+  }))
+    for (const n of pages) assert.equal(at(code, n), '核心', code + ':' + n)
+  const coreGuides = (code) =>
+    book.decks
+      .find((d) => d.code === code)
+      .guides.filter((g) => mainPriority(lessonPriorities(code, g), g)?.[2] === '核心')
+      .map((g) => g.anchor)
+  assert.deepEqual(coreGuides('07'), [63, 102, 135, 142])
+  assert.deepEqual(coreGuides('08'), [73])
+  assert.deepEqual(coreGuides('11'), [])
+  assert.equal(at('07', 208), '了解')
+  assert.equal(at('07', 95), '可跳过')
+  assert.equal(at('08', 91), '可跳过')
+  assert.equal(at('08', 80), '了解')
   assert.equal(at('08', 98), '可跳过')
   assert.equal(at('07', 112), '了解')
   assert.equal(at('04', 153), '可跳过')
@@ -497,6 +521,18 @@ test('compiler revision labels cover the teaching guides and key exercises but n
   assert.equal(pagePriority('04', { n: 148, outline: true }), undefined)
   assert.equal(reviewCode({ ...book, id: 'other' }, '04'), '')
   assert.equal(reviewCode(book, 'exam'), '')
+  assert.equal(exerciseTarget('07', book), undefined)
+  const task = { label: '作业6', title: '翻译模式：符号表与中间代码' }
+  book.decks.push({ id: 'upload', kind: 'homework', count: 1, tasks: [task] })
+  assert.deepEqual(exerciseTarget('07', book), { deck: 'upload', n: 1 })
+  assert.equal(at(reviewCode(book, 'upload'), 1), '核心')
+  assert.deepEqual(exerciseTarget('08', book), { deck: 'compiler-11', n: 52 })
+  assert.equal(exerciseTarget('07', { ...book, id: 'other' }), undefined)
+  task.title = '同名作业'
+  assert.equal(reviewCode(book, 'upload'), '')
+  assert.equal(exerciseTarget('07', book), undefined)
+  book.decks.find((d) => d.code === '11').count--
+  assert.equal(exerciseTarget('08', book), undefined)
   book.decks.find((d) => d.code === '04').count--
   assert.equal(reviewCode(book, '04'), '')
 })

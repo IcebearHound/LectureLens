@@ -2,6 +2,7 @@ import { HomeworkAnswer } from './HomeworkAnswer'
 import { Inline, Prose } from './Prose'
 import { PageImage, SourceLink } from './lens/Media'
 import { mlEdition, mlOverview, mlPapers } from './exam/paperIndex'
+import { pagePriority, reviewCode } from './exam/priorities'
 import { compilerEdition } from './lens/compiler'
 import { reader } from './lens/portable'
 import { useState, useMemo, useDeferredValue } from 'react'
@@ -217,7 +218,9 @@ function Complete({ d, t }: { d: Deck; t: Task }) {
 }
 
 function Assignment({ d, t }: { d: Deck; t: Task }) {
-  const { go, state } = useRoom()
+  const { book, go, state } = useRoom()
+  const span = pagePriority(reviewCode(book, d.id), d.pages[t.n - 1])
+  const core = span?.[4] === '作业' && span[2] === '核心'
   const done = !!state[taskKey(d, t)]
   const pages = '第 ' + t.n + (t.end > t.n ? '–' + t.end : '') + ' 页'
   return (
@@ -229,8 +232,9 @@ function Assignment({ d, t }: { d: Deck; t: Task }) {
         onClick={() => go({ deck: d.id, n: t.n, mode: 'page' })}
       >
         {t.title !== t.label && (
-          <span>
+          <span className={core ? 'review-tag' : undefined} data-priority={core ? span[2] : undefined}>
             <Inline text={t.label} />
+            {core && ' · 核心'}
           </span>
         )}
         <strong>

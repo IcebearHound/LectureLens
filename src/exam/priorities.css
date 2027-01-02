@@ -110,11 +110,25 @@
 .review-hint details > .review-line {
   margin-top: 7px;
 }
-.ppt-card .review-hint {
+.ppt-card .review-hint,
+.review-hint:has(> .review-exercise) {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   gap: 6px 14px;
+}
+.review-hint > .review-exercise {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-ink);
+  font-weight: 590;
+  white-space: nowrap;
+}
+.review-hint > .review-exercise:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .review-hint .ml-review-entry {
   flex: none;
@@ -132,10 +146,12 @@
   .recap-bar:has(.ml-review-entry) button + button:not(.back-to-lesson)::before {
     display: none;
   }
-  .ppt-card .review-hint {
+  .ppt-card .review-hint,
+  .review-hint:has(> .review-exercise) {
     flex-wrap: wrap;
   }
-  .review-hint .ml-review-entry {
+  .review-hint .ml-review-entry,
+  .review-hint > .review-exercise {
     margin-left: auto;
   }
 }

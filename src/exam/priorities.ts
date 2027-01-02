@@ -1,4 +1,4 @@
-import type { Book, Guide, Page } from '../model'
+import type { Book, Deck, Guide, Page } from '../model'
 import { compilerEdition } from '../lens/compiler.ts'
 import { mlEdition } from './paperIndex.ts'
 import { mlFocus, mlReview } from './mlPriorities.ts'
@@ -65,37 +65,89 @@ export const priorities: Record<string, Span[]> = {
     [173, 173, '重点', '作业 4-2：构造 LR(1) 分析表，处理冲突后识别句子。'],
   ],
   '07': [
-    [3, 14, '了解', '分清综合属性和继承属性从哪里取值。'],
+    [3, 14, '了解', '分清属性从哪里取值。考前先练作业 6：P66 填符号表，P146 翻译嵌套语句。'],
     [16, 28, '可跳过', '题目给出翻译模式，先练执行语义动作，不必专练依赖图和树遍历。'],
-    [30, 44, '了解', '看懂归约时怎样计算属性，不必从零构造全部规则。'],
-    [46, 49, '重点', '综合 2.4：按给出的翻译模式，找准每个语义动作的执行时机。'],
-    [51, 61, '可跳过', '先按顺序执行给定的翻译模式，不必专练改写属性文法。'],
-    [63, 66, '重点', '综合 2.4：按声明填符号表，核对类型、字宽、偏移量和入表顺序。'],
+    [30, 38, '了解', '看懂归约时怎样计算属性，不必从零构造全部规则。'],
+    [40, 42, '可跳过', '先练给定翻译模式的执行过程，自动机构造可略读。'],
+    [44, 44, '了解', '能读懂属性之间的依赖即可。'],
+    [46, 49, '重点', '先看语义动作写在哪里。写在产生式末尾的动作，等右部归约时再执行。'],
+    [51, 51, '可跳过', '题目已给出翻译模式，首轮不必练习改写左递归。'],
+    [53, 54, '重点', '空产生式也会执行动作。作业 6 中，Q 初始化偏移量，M 记录下一条四元式的编号。'],
+    [55, 59, '可跳过', '分析栈中继承属性的存放位置可略读。'],
+    [61, 61, '重点', '看清右递归的名字列表怎样把类型传回每个标识符，再到 P66 核对入表顺序。'],
+    [
+      63,
+      66,
+      '核心',
+      '按本题的归约顺序，同组名字从右往左填入符号表。先记 offset，再按 real 加 8、integer 加 4。',
+    ],
     [68, 74, '可跳过', '先做 P66 的普通声明，再看嵌套过程的建表细节。'],
-    [76, 84, '了解', '会算数组占用空间和行优先偏移量。'],
-    [86, 88, '可跳过', '先算普通变量和数组的偏移量，再看结构体声明。'],
-    [90, 94, '了解', '看懂 C 风格声明和作用域。'],
-    [95, 97, '重点', '综合 2.4：按类型宽度填变量和数组的偏移量。'],
-    [98, 100, '了解', '对照示例检查符号表。'],
-    [102, 104, '重点', '综合 2.4：按顺序生成临时变量、运算和赋值四元式。'],
-    [106, 114, '了解', '配合作业 7-3，练一次二维数组下标到字节偏移的换算。'],
-    [116, 121, '可跳过', '先练数组下标换算，再看结构体成员引用。'],
-    [123, 126, '重点', '区分布尔表达式求值和条件跳转。'],
-    [128, 130, '可跳过', '先略过指针引用，P123–126 的布尔表达式仍要练。'],
-    [132, 140, '重点', '综合 2.4：跟踪真假出口链，练习合并和回填。'],
-    [142, 146, '重点', '综合 2.4：翻译嵌套的 if 和 while，检查回跳和退出地址。'],
-    [148, 156, '了解', '能跟踪 for 的初始化、测试、循环体和步进。'],
+    [76, 84, '了解', '数组宽度留作扩展。作业 6 先算 integer 和 real 的偏移量。'],
+    [86, 88, '可跳过', '普通变量的声明看 P63–66，结构体声明可略读。'],
+    [90, 100, '可跳过', '作业 6 的类型写在名字列表之后，按 P64 的规则练习，先略过 C 风格声明。'],
+    [102, 104, '核心', '四元式从 nxq=100 开始编号。先把加法结果存入临时量，再生成赋值，每生成一条就加 1。'],
+    [106, 114, '了解', '做扩展题 7-3 时再练二维数组下标到字节偏移的换算。'],
+    [116, 121, '可跳过', '结构体成员引用可略读，先练普通变量的赋值。'],
+    [123, 126, '了解', '区分求布尔值和控制跳转。作业 6 的条件直接生成跳转，见 P139。'],
+    [128, 130, '可跳过', '先略过指针引用，直接看 P132 的真假出口。'],
+    [
+      132,
+      135,
+      '核心',
+      '每次比较生成一条条件跳转和一条无条件跳转。真假链里先记待填的指令号，目标确定后再回填。',
+    ],
+    [136, 137, '重点', '会用 merge 合并同一去向的链，用 backpatch 填目标地址即可，不必背链表实现。'],
+    [139, 140, '核心', '用 M.quad 记录当前 nxq。按关系式的规则建真链和假链，逐条核对跳转目标。'],
+    [
+      142,
+      144,
+      '核心',
+      '回填时区分两个假出口：内层 if 为假，回到循环测试；外层 while 为假，转到循环后的语句。',
+    ],
+    [145, 145, '重点', '对照有 else 的写法，找出 N 生成的跳转。没有 else 时不需要跳过假分支。'],
+    [
+      146,
+      146,
+      '核心',
+      '作业 6 同型例题：先圈出循环体。题中没有用 begin/end 包住两条赋值，分号后的赋值在循环外。',
+    ],
+    [148, 156, '可跳过', '先做 P146 的 while 嵌套 if，首轮可略过各类 for 循环。'],
     [158, 184, '可跳过', '先练熟 if 和 while，再看其他控制语句。'],
     [186, 192, '可跳过', '先练控制流的跳转和回填，再看过程调用和返回。'],
-    [194, 207, '了解', '能跟踪混合运算的类型转换，不必背类型检查规则。'],
-    [208, 208, '重点', '作业 7-3：填符号表，翻译含数组引用的嵌套循环。'],
+    [194, 205, '了解', '能跟踪混合运算的类型转换，不必背类型检查规则。'],
+    [207, 207, '可跳过', '作业 7-1、7-2 侧重设计属性文法，先练执行给定的翻译模式。', '作业'],
+    [208, 208, '了解', '作业 7-3 是含数组的扩展题。先做单独的作业 6，核对符号表和循环回填。', '作业'],
   ],
   '08': [
-    [2, 16, '了解', '能划分基本块、看懂流图。综合 2.5 通常直接给出基本块。'],
+    [2, 16, '了解', '作业 11-1 已给出基本块。考前先练 8.3 的 DAG 优化，再做第 11 章 P52 的完整题。'],
     [18, 45, '可跳过', '给定单个基本块时，无需构造支配树或识别循环。'],
-    [47, 68, '了解', '理解公共子表达式、复写传播、常量合并和无用赋值。'],
-    [70, 92, '重点', '综合 2.5：画 DAG，合并公共子表达式，更新变量标记并重写中间代码。'],
-    [93, 93, '重点', '先做作业 8-2，再接第 11 章 P52 的完整题。'],
+    [47, 57, '了解', '理解公共子表达式、复写传播和无用赋值。手算时用 P82–85 的 DAG。'],
+    [59, 68, '可跳过', '先做单个基本块的 DAG，代码外提、强度削弱和归纳变量留到第二轮。'],
+    [70, 71, '重点', '分清消除重复计算和交换语句顺序。作业 11-1 要分别写出优化和调度后的代码。'],
+    [73, 75, '核心', '画 DAG 时用 x、y 的入口值建叶结点。每次读 T₁、T₂，都要找它们当前指向的结点。'],
+    [77, 77, '核心', '先找两个操作数当前的值，再处理左侧的赋值。特别检查 T₁ 同时出现在等号两边的那一行。'],
+    [78, 81, '了解', '作业 11-1 没有常量运算，了解常量合并的条件即可。'],
+    [
+      82,
+      83,
+      '核心',
+      '运算符和左右子结点都相同，就复用已有结点。临时量被重定义时移动名字，保留仍被引用的旧值。',
+    ],
+    [
+      84,
+      85,
+      '核心',
+      '重写代码时，每个共享结点只算一次。再按依赖调整顺序，用 R₀、R₁ 生成目标代码，完整题见第 11 章 P52。',
+    ],
+    [87, 89, '重点', '区分变量的入口值和新值，检查附加名字移走后哪些旧值仍有用。'],
+    [91, 92, '可跳过', '作业 11-1 只涉及普通变量，首轮可略过数组读写对复用的影响。'],
+    [
+      93,
+      93,
+      '重点',
+      '作业 8-2 可单练画图和改写代码。完整四问做第 11 章 P52 的作业 11-1，8-1 的流图可后补。',
+      '作业',
+    ],
     [95, 154, '可跳过', '可略过跨基本块的数据流方程。块内活跃性仍要练，见第 11 章 P17–20。'],
     [156, 175, '可跳过', '先练 8.3 的局部优化，再看跨基本块的优化。'],
     [177, 201, '可跳过', '单个基本块的 DAG 题不要求识别循环或消除归纳变量。'],
@@ -109,8 +161,32 @@ export const priorities: Record<string, Span[]> = {
     [33, 40, '可跳过', '先略过循环内固定分配的代价公式，块内寄存器选择仍要会。'],
     [42, 46, '重点', '综合 2.5：按 DAG 依赖重排结点，单独写出调整后的中间代码。'],
     [48, 51, '可跳过', '先略过窥孔优化，别跳过 P52 的综合题。'],
-    [52, 52, '重点', '作业 11-1：画 DAG、写优化代码、调整计算顺序，再用两个寄存器生成目标代码。', '作业'],
+    [
+      52,
+      52,
+      '核心',
+      '作业 11-1：按第 8 章 P73–85 画 DAG、写优化代码。再调度中间代码，用 R₀、R₁ 生成目标代码，检查出口活跃值是否写回。',
+      '作业',
+    ],
   ],
+  hw6: [
+    [
+      1,
+      1,
+      '核心',
+      '作业 6：按归约顺序填符号表，从 nxq=100 写四元式。对照第 7 章 P66、P140、P146 检查偏移量和跳转目标。',
+      '作业',
+    ],
+  ],
+}
+
+// The first exercise is a separate document, not the array problem on Ch7 P208.
+function translationHomework(d: Deck) {
+  return (
+    d.kind === 'homework' &&
+    d.count === 1 &&
+    d.tasks.some((t) => t.label === '作业6' && t.title === '翻译模式：符号表与中间代码')
+  )
 }
 
 // Imported lectures can have empty or repeated chapter codes. Match the document
@@ -123,10 +199,23 @@ export function reviewCode(book: Book | undefined, id: string) {
     const deck = book.decks.find((d) => d.id === id)
     return deck?.kind === 'lecture' && deck.count === chapter.spans.at(-1)?.[1] ? id : ''
   }
+  if (!compilerEdition(book)) return ''
+  if (book.decks.some((d) => d.id === id && translationHomework(d))) return 'hw6'
   const original = originals[code as keyof typeof originals]
-  if (!Object.hasOwn(priorities, code) || !original || !compilerEdition(book)) return ''
+  if (!Object.hasOwn(priorities, code) || !original) return ''
   const deck = book.decks.find((d) => d.id === 'compiler-' + code)
   return deck?.kind === 'lecture' && deck.count === original.pages ? code : ''
+}
+
+// The built-in reader opens the published copy. In a course package use its own
+// document IDs, and don't offer a link if the exercise is missing.
+export function exerciseTarget(code: '07' | '08', book?: Book) {
+  if (code === '08') {
+    if (reviewCode(book, '11') === '11') return { deck: 'compiler-11', n: 52 }
+  } else {
+    const deck = book ? book.decks.find(translationHomework)?.id : '7459e52e3d73412db9f4'
+    if (deck && (!book || compilerEdition(book))) return { deck, n: 1 }
+  }
 }
 
 export function pagePriority(code: string, page: Pick<Page, 'n' | 'outline'>) {
@@ -149,10 +238,17 @@ export function lessonPriorities(code: string, { start, end, pages }: Lesson) {
   )
 }
 
+// In these mixed lessons the worked exercise is shorter than the extension.
+const compilerFocus: Record<string, number> = {
+  e6b490b8386245de8f17: 66, // Reverse-order declarations before nested procedures
+  a48be31566dd4bf4a1d3: 146, // while / if before for / continue
+  '54e1b4d2251746758949': 75, // DAG reuse before leaf and array special cases
+}
+
 // A guide's anchor identifies its topic: the SLR guide starts with a recap of
 // LR(0), for example. For in-depth lessons use the pages actually taught.
 export function mainPriority(spans: Span[], lesson?: Lesson): Span | undefined {
-  const anchor = lesson?.anchor ?? (lesson?.id && mlFocus[lesson.id])
+  const anchor = lesson?.anchor ?? (lesson?.id && (mlFocus[lesson.id] ?? compilerFocus[lesson.id]))
   if (anchor) {
     const match = spans.find(([a, b]) => a <= anchor && anchor <= b)
     if (match) return match
@@ -165,7 +261,7 @@ export function mainPriority(spans: Span[], lesson?: Lesson): Span | undefined {
   }
   // A separate exercise at the end (e.g. Ch11 P52) doesn't upgrade the preceding section.
   return (
-    spans.find((s) => s[2] === '核心') ??
+    spans.find((s) => s[2] === '核心' && !s[4]) ??
     spans.find((s) => s[2] === '重点' && !s[4]) ??
     spans.find((s) => s[2] === '了解') ??
     spans[0]

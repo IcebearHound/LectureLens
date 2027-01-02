@@ -28,7 +28,8 @@
 - 单击讲义里的公式，查看每个字母、希腊字母和上下标的含义。浮窗会标出哪些来自上下文、哪些是推断。连接本机模型后，可以点「AI 逐项讲解」。
 - 点「深入讲」优先看与当前页码相关的推导，也可按章选择。点「精讲」回到主线。比如在 [DFA 最小化](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-03/guide/7/note/71)中，可以先看四状态例题，再展开标有「原题」的八状态例题，对照第 71 页课件。「课程资料」里还有实验、作业、复习室和题库。
 - 点「PPT 模式」按原页顺序阅读。已有 AI 精讲会从当前步骤引用的原页打开；点「精讲」或「深入讲」可切回去。从文字上拖动可按阅读顺序跨行选字，按 Ctrl+C 即可复制。点「框选」或从空白处拖动可框选文字、图片或公式（触屏先点「框选」），松手就能高亮、加框、评论、生成释义或让 AI 讲解。单击已保存的释义区域或编号即可查看。点缩略图上方的「已标记」筛选，或到「收藏与笔记 → PPT 批注」按文字找回原页。
-- 编译原理的目录和原页按《题型说明》标出「重点」「了解」「可跳过」。在 [PPT 模式](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-04/ppt/143)用缩略图上方的下拉框筛选本章原页。同一讲有不同建议时，展开标题下的复习建议查看具体页码。「可跳过」表示第一轮可以略读，不等于老师划掉了考点，也不影响个人标记。
+- 编译原理第 7、8 章先练老师提示的两道同型题：[作业 6](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/7459e52e3d73412db9f4/page/1)填符号表、写四元式、回填跳转；[作业 11-1](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-11/page/52)画基本块 DAG，分别写优化、调度后的代码，再用两个寄存器生成目标代码。两章的复习建议都能直接打开对应原题。
+- 编译原理的目录和原页按《题型说明》和老师的复习提示分级。在 [PPT 模式](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-07/ppt/146)用缩略图上方的下拉框筛选「核心」「重点」「了解」「可跳过」。同一讲有不同建议时，展开标题下的复习建议查看具体页码。「可跳过」表示第一轮可以略读，不等于老师划掉了考点，也不影响个人标记。
 - 标为「不讲」的原页和缩略图默认模糊显示。[试一下第 4 章第 59 页](https://icebearhound.github.io/LectureLens/?lens=public-compiler#/compiler/study/compiler-04/ppt/59)：点「确认查看」只打开这一页，点「全部确认查看」打开本课程的全部不讲内容。可随时恢复遮罩。
 - PDF 课件在 PPT 模式默认适应宽度。点「整页」查看全貌，点放大或缩小按钮以 25% 为一档调整，翻页保留倍率。放大后按住 Alt 拖动平移，触屏可直接滑动。点「适应宽度」恢复默认视图。
 - [机器学习](https://icebearhound.github.io/LectureLens/?lens=public-machine-learning#/a177df17f08945969f43/study/da4b601de99c4224bb90/ppt/2)的 10 讲课件、3 份讲义和支持向量机附录在 PPT 模式默认显示中文。点「原文」核对英文，点「中文」切回原地译文。可选中译文复制或批注。译文由本机模型翻译并校订部分术语，复杂公式附近的断句和图片小字请对照原文。复制整页图片、复制选区图片和下载原件仍取原稿。

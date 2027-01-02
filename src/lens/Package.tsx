@@ -425,7 +425,7 @@ export function Contents({ close }: { close: () => void }) {
                 <b>
                   <Inline text={a.title} />
                 </b>
-                {chapter && <LessonTag code={code} lesson={a} />}
+                {(chapter || code === '07' || code === '08') && <LessonTag code={code} lesson={a} />}
                 <small>{a.steps.length} 步</small>
                 <ChevronRight size={15} />
               </button>

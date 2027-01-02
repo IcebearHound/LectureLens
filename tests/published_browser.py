@@ -11,6 +11,33 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "site/published-courses.json").read_bytes())
 
 
+def check_compiler_priorities(page, url):
+    study = url + "#/compiler/study/"
+    hint = page.locator(".review-hint")
+    for chapter, guide, slide, other, target in [
+        ("07", 14, 146, 208, "7459e52e3d73412db9f4/page/1"),
+        ("08", 6, 85, 92, "compiler-11/page/52"),
+    ]:
+        deck = study + f"compiler-{chapter}/"
+        page.goto(deck + f"guide/{guide}")
+        expect(page.locator(".side-nav .sections .active + .review-tag")).to_have_text("核心")
+        expect(hint.locator("summary .review-tag")).to_have_text("核心")
+        page.locator(".web-deep").click()
+        dialog = page.locator(".web-deep-dialog")
+        expect(dialog.locator('[data-priority="核心"]').first).to_be_visible()
+        page.keyboard.press("Escape")
+        page.goto(deck + f"ppt/{slide}")
+        page.get_by_label("按复习建议筛选原页").select_option("核心")
+        expect(page.locator(f'.thumb[title^="第 {slide} 页"]')).to_be_visible()
+        expect(page.locator(f'.thumb[title^="第 {other} 页"]')).to_have_count(0)
+        hint.locator(".review-exercise").click()
+        expect(page).to_have_url(study + target)
+        expect(hint.locator(".review-tag")).to_have_text("核心")
+        expect(page.locator(".original img").first).to_have_attribute("src", re.compile("^blob:"), timeout=90000)
+    page.goto(url + "#/compiler/materials/homework")
+    expect(page.locator(".assignment .review-tag")).to_have_text(["作业11-1 · 核心", "作业6 · 核心"])
+
+
 def check_ml_priorities(page, url, course):
     overview = url + f"#/{course['id']}/study/da4b601de99c4224bb90/"
     page.goto(overview + "lesson/be6cb770299c45e897de", wait_until="domcontentloaded")
@@ -230,6 +257,7 @@ def check(base):
                 page.locator(".web-deep").click()
                 expect(page.locator(".web-resume")).to_contain_text("最小 DFA 的状态数验证")
                 page.keyboard.press("Escape")
+                check_compiler_priorities(page, url)
             assert not any(path.endswith(".lens") for path in resources)
             print("Public course verified:", slug, course["decks"], "documents", flush=True)
             page.get_by_role("link", name="课程书架").click()

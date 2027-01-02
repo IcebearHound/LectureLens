@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from 'react'
 import { ChevronRight, CheckCircle2 } from 'lucide-react'
 import { Modal, Spinner } from '../src/common'
+import { LessonTag } from '../src/exam/ReviewPriority'
+import { reviewCode } from '../src/exam/priorities'
 import { Inline } from '../src/Prose'
 import { RoomContext, lessonPlace, placeKey, type Book } from '../src/model'
 import { withOutlineTitles } from '../src/outlineTitles'
@@ -42,6 +44,7 @@ export default function DeepLessons({ current, close }: { current: Item; close: 
   const { guide, chapter } = current
   const count = book?.decks.reduce((total, d) => total + (d.lessons?.length || 0), 0)
   const deck = book?.decks.find((d) => d.code === code)
+  const review = deck && reviewCode(book, deck.id)
   const last = room?.state.lastDeep
   const resume =
     last?.mode === 'lesson' &&
@@ -116,6 +119,7 @@ export default function DeepLessons({ current, close }: { current: Item; close: 
                       <span>
                         <Inline text={lesson.title} />
                       </span>
+                      {(review === '07' || review === '08') && <LessonTag code={review} lesson={lesson} />}
                       {!!room?.state['done:' + placeKey(place)] && <CheckCircle2 size={15} className="ok" />}
                       <small>
                         第 {lesson.start}

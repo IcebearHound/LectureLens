@@ -1,9 +1,11 @@
 import { useContext } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ArrowRight, ChevronDown } from 'lucide-react'
+import { visit } from '../../site/visit'
 import { RoomContext, useTeaching, type Page } from '../model'
 import { mlReview } from './mlPriorities'
 import { MlReviewEntry } from './MlReview'
 import {
+  exerciseTarget,
   lessonPriorities,
   mainPriority,
   pagePriority,
@@ -33,6 +35,27 @@ export function ChapterTag({ chapter }: { chapter: (typeof mlReview)[string] }) 
 export function LessonTag({ code, lesson }: { code: string; lesson: Lesson }) {
   if (code && lesson.section?.includes('（不讲）')) return <b className="review-tag">不讲</b>
   return <ReviewTag span={mainPriority(lessonPriorities(code, lesson), lesson)} />
+}
+
+export function ExerciseLink({ code, inline = false }: { code: '07' | '08'; inline?: boolean }) {
+  const room = useContext(RoomContext)
+  const target = exerciseTarget(code, room?.book)
+  const title = code === '07' ? '作业 6' : '作业 11-1'
+  if (!target) return inline ? title : null
+  return (
+    <button
+      className="review-exercise"
+      onClick={() => visit(room, { stage: 'study', place: { ...target, mode: 'page' } })}
+    >
+      {title}
+      {!inline && (
+        <>
+          {' '}
+          原题 <ArrowRight size={14} />
+        </>
+      )}
+    </button>
+  )
 }
 
 export function ReviewHint({ page, lesson }: { page?: Page; lesson?: Lesson }) {
@@ -76,6 +99,7 @@ export function ReviewHint({ page, lesson }: { page?: Page; lesson?: Lesson }) {
       ) : (
         line(primary)
       )}
+      {(code === '07' || code === '08') && <ExerciseLink code={code} />}
       {place.ppt && mlReview[code] && <MlReviewEntry />}
     </aside>
   )

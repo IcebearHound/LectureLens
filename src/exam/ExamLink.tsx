@@ -4,6 +4,7 @@ import { ArrowRight, PencilLine, Pin, ChevronDown } from 'lucide-react'
 import { compilerEdition } from '../lens/compiler'
 import { RoomContext, useTeaching, type Place } from '../model'
 import { originalPdf } from '../../site/OriginalLinks'
+import { ExerciseLink } from './ReviewPriority'
 import { chapterOne, chapterFocus } from './topics'
 import './exam.css'
 
@@ -68,6 +69,15 @@ export function ExamNotice({ place }: { place: Place }) {
           除<b>编译过程、词法分析过程和语法分析过程</b>外，不出文字题。其余都是有固定答案的计算大题。
         </li>
         <li>考题会比作业简单。有些作业题步骤太长，考试时间内很难写完。</li>
+        {(code === '07' || code === '08' || code === 'exam') && (
+          <li>
+            <b>第 7、8 章先练两道作业，考试题型相近：</b>
+            <ExerciseLink code="07" inline />
+            （符号表与四元式回填）和
+            <ExerciseLink code="08" inline />
+            （DAG 优化与双寄存器目标代码）。
+          </li>
+        )}
         <li>
           <b>不用背诵，不考性质。</b>复习重点是按步骤算出答案。
         </li>
