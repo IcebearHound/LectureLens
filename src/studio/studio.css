@@ -253,6 +253,10 @@
 .depth-options.two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.engine-tabs.with-local {
+  grid-template-columns: 1fr 1.4fr 1fr 0.8fr;
+  gap: 7px;
+}
 .depth-options button,
 .engine-tabs button {
   display: flex;
@@ -305,14 +309,34 @@
 .connection-grid label {
   min-width: 0;
 }
-.generation-extra label {
-  display: block;
-  margin: 7px 0;
+.connection-field .spread {
+  margin-bottom: 7px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-.connection-grid .generation-extra summary {
+.connection-field .link-btn {
   font-size: 13px;
-  color: var(--accent-ink);
-  cursor: pointer;
+}
+.generation-extra {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 0 13px;
+}
+.generation-extra > summary {
+  min-height: 44px;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.generation-extra .connection-grid {
+  padding: 3px 0 10px;
+}
+.generation-extra > .subtle {
+  padding-bottom: 12px;
+}
+@media (min-width: 621px) {
+  .generation-extra .connection-grid:has(label:nth-child(3)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .model-switch {
   max-width: 100%;
@@ -1502,6 +1526,23 @@
   .engine-tabs {
     grid-template-columns: 1.3fr 1fr 0.7fr;
     gap: 4px;
+  }
+  .engine-tabs.with-local {
+    grid-template-columns: 1fr 1fr;
+  }
+  .generation-extra > summary {
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  .generation-extra > summary small {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .generation-extra > summary svg:last-child {
+    margin-left: auto;
   }
   .engine-tabs button {
     font-size: 13px;

@@ -571,13 +571,13 @@ export default function App() {
     if (dialog === 'setup') resetRequest(setupRequest())
     setEdit(editTerm)
     setExercise(undefined)
-    if (reader && dialog === 'settings') {
+    if (reader && (dialog === 'settings' || dialog === 'preferences')) {
       if (!needsLink()) {
         void api<Library['usage']>('lens/usage')
           .then((usage) => setLib((old) => old && { ...old, usage }))
           .catch(() => {})
       }
-      return setModal('settings')
+      return setModal(dialog)
     }
     if (
       reader &&
@@ -663,6 +663,9 @@ export default function App() {
     if (!reader) preferences.set('ll:mark', marked ? 'off' : 'on')
     setMarked(!marked)
   }
+  const marks = classic
+    ? { on: !state.noMarks, toggle: () => save({ noMarks: !state.noMarks }) }
+    : { on: marked, toggle: toggleMarked }
   const term = terms.get(selected) || terms.get(here?.names[0] || '')
   const thread = cid + ':' + key
   const chat = chats[thread] || []
@@ -1109,11 +1112,9 @@ export default function App() {
             <WorkspaceTools
               account={cloud.button}
               service={!reader && <ServiceButton onClick={() => open('backend')} online={!!lib && !error} />}
-              settings={lib && !(reader && needsLink()) ? () => open('settings') : undefined}
+              settings={lib && !(reader && needsLink()) ? () => open('preferences') : undefined}
               model={reader && needsLink() ? () => open('settings') : undefined}
-              marks={
-                reader ? { on: !state.noMarks, toggle: () => save({ noMarks: !state.noMarks }) } : undefined
-              }
+              marks={reader ? marks : undefined}
             />
           </div>
         </header>
@@ -1160,7 +1161,7 @@ export default function App() {
       )}
       {lib && modal === 'manage' && activeBook && <ManageDecks {...globals} book={activeBook} />}
       {lib &&
-        modal === 'settings' &&
+        (modal === 'settings' || modal === 'preferences') &&
         (reader && needsLink() ? (
           <Gateway
             close={close}
@@ -1173,7 +1174,7 @@ export default function App() {
             }}
           />
         ) : (
-          <Settings {...globals} config={config} apply={apply} />
+          <Settings {...globals} config={config} apply={apply} marks={marks} direct={modal === 'settings'} />
         ))}
       {!reader && modal === 'backend' && (
         <Suspense

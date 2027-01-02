@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ExternalLink, Monitor, RefreshCw, Server } from 'lucide-react'
 import { checkReader, installed } from '../landing'
 import { hosted, launchPort, localPanel, serviceAddress } from '../service'
+import { Disclosure } from './Disclosure'
 
 export function WebVersion({ source = false, check = false }: { source?: boolean; check?: boolean }) {
   const [result, set] = useState('')
@@ -83,9 +84,11 @@ export function BackendLink({ launcher }: { launcher?: number }) {
 
 export function Versions({ launcher }: { launcher?: number }) {
   return (
-    <section className="version-list" aria-label="版本与更新">
-      {hosted && <WebVersion />}
-      <BackendLink launcher={launcher} />
-    </section>
+    <Disclosure icon={RefreshCw} title="版本与更新" hint={hosted ? '网页版与本机后端' : '本机后端'}>
+      <section className="version-list" aria-label="版本与更新">
+        {hosted && <WebVersion />}
+        <BackendLink launcher={launcher} />
+      </section>
+    </Disclosure>
   )
 }

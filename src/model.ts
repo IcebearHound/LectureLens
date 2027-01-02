@@ -184,6 +184,7 @@ export type DialogName =
   | 'library'
   | 'import'
   | 'bookImport'
+  | 'preferences'
   | 'settings'
   | 'search'
   | 'custom'

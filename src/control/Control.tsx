@@ -51,6 +51,7 @@ import { preferences } from '../preferences'
 import { PairForm } from './Connect'
 import { BackendUpdate, type UpdateStatus } from './BackendUpdate'
 import { BackendLink } from './Version'
+import { Disclosure } from './Disclosure'
 import './control.css'
 
 const sections = [
@@ -106,32 +107,34 @@ function Offline({ info }: { info: Overview }) {
       <p className="panel-note">
         英译中只用 CPU。选择模型后，点「下载模型」才会联网下载。切换引擎不会改动已有译文。
       </p>
-      <div className="control-engines">
-        {info.engines.map((m) => (
-          <button
-            aria-pressed={engine === m.id}
-            key={m.id}
-            onClick={() => {
-              preferences.set('ll:cpu-engine', m.id)
-              set(m.id)
-            }}
-          >
-            <Cpu size={22} />
-            <strong>{m.label}</strong>
-            <span>
-              {size(m.bytes)} ·{' '}
-              {m.ready
-                ? '已就绪'
-                : m.state === 'downloaded'
-                  ? '还需依赖'
-                  : m.state === 'downloading'
-                    ? '下载中'
-                    : '待下载'}
-            </span>
-          </button>
-        ))}
-      </div>
       <OfflineModels engine={engine} choose={set} availability={available} />
+      <Disclosure title="比较翻译引擎" icon={Cpu} hint={info.engines.length + ' 款引擎'}>
+        <div className="control-engines">
+          {info.engines.map((m) => (
+            <button
+              aria-pressed={engine === m.id}
+              key={m.id}
+              onClick={() => {
+                preferences.set('ll:cpu-engine', m.id)
+                set(m.id)
+              }}
+            >
+              <Cpu size={22} />
+              <strong>{m.label}</strong>
+              <span>
+                {size(m.bytes)} ·{' '}
+                {m.ready
+                  ? '已就绪'
+                  : m.state === 'downloaded'
+                    ? '还需依赖'
+                    : m.state === 'downloading'
+                      ? '下载中'
+                      : '待下载'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Disclosure>
       <p className="panel-note">
         {ready ? '打开精讲工坊，选「全文翻译」可预览本次范围。' : '模型和运行依赖只需准备一次。'}下载版后端及
         .lens 均不含模型权重。
@@ -615,14 +618,18 @@ export default function Control({
                       <FileUp size={16} />
                       导入资料
                     </button>
-                    <button className="outline-btn" disabled={!ready} onClick={() => open('studio')}>
-                      <Sparkles size={16} />
-                      制作精讲
-                    </button>
-                    <button className="outline-btn" disabled={!ready} onClick={() => open('translate')}>
-                      <Languages size={16} />
-                      全文翻译
-                    </button>
+                    {ready && (
+                      <>
+                        <button className="outline-btn" onClick={() => open('studio')}>
+                          <Sparkles size={16} />
+                          制作精讲
+                        </button>
+                        <button className="outline-btn" onClick={() => open('translate')}>
+                          <Languages size={16} />
+                          全文翻译
+                        </button>
+                      </>
+                    )}
                     <button className="outline-btn" disabled={!lib} onClick={() => open('package')}>
                       <FileArchive size={16} />
                       课程包
@@ -644,45 +651,46 @@ export default function Control({
                       <ArrowRight size={16} />
                     </a>
                   )}
-                  <h3>运行环境</h3>
-                  <div className="control-tools">
-                    <div>
-                      <Power />
-                      <span>运行时</span>
-                      <strong>Python {info.python}</strong>
+                  <Disclosure title="运行环境" icon={Server} hint={'可用空间 ' + size(info.free)}>
+                    <div className="control-tools">
+                      <div>
+                        <Power />
+                        <span>运行时</span>
+                        <strong>Python {info.python}</strong>
+                      </div>
+                      <div>
+                        <BookOpen />
+                        <span>文档转换</span>
+                        <strong>{info.office || '未检测到 Office 或 LibreOffice'}</strong>
+                      </div>
+                      <div>
+                        <Workflow />
+                        <span>MCP 桥接</span>
+                        <strong>{info.node ? '已检测到 Node.js' : '需要 Node.js 24'}</strong>
+                      </div>
+                      <button onClick={() => choose('model')}>
+                        <Bot />
+                        <span>生成模型</span>
+                        <strong>{modelLabel(config)}</strong>
+                        <ArrowRight />
+                      </button>
+                      <button onClick={() => choose('offline')}>
+                        <Cpu />
+                        <span>离线翻译</span>
+                        <strong>
+                          {info.engines.filter((m) => m.ready).length} / {info.engines.length} 已就绪
+                        </strong>
+                        <ArrowRight />
+                      </button>
+                      <div>
+                        <HardDrive />
+                        <span>磁盘空间</span>
+                        <strong>
+                          可用 {size(info.free)} / {size(info.capacity)}
+                        </strong>
+                      </div>
                     </div>
-                    <div>
-                      <BookOpen />
-                      <span>文档转换</span>
-                      <strong>{info.office || '未检测到 Office 或 LibreOffice'}</strong>
-                    </div>
-                    <div>
-                      <Workflow />
-                      <span>MCP 桥接</span>
-                      <strong>{info.node ? '已检测到 Node.js' : '需要 Node.js 24'}</strong>
-                    </div>
-                    <button onClick={() => choose('model')}>
-                      <Bot />
-                      <span>生成模型</span>
-                      <strong>{modelLabel(config)}</strong>
-                      <ArrowRight />
-                    </button>
-                    <button onClick={() => choose('offline')}>
-                      <Cpu />
-                      <span>离线翻译</span>
-                      <strong>
-                        {info.engines.filter((m) => m.ready).length} / {info.engines.length} 已就绪
-                      </strong>
-                      <ArrowRight />
-                    </button>
-                    <div>
-                      <HardDrive />
-                      <span>磁盘空间</span>
-                      <strong>
-                        可用 {size(info.free)} / {size(info.capacity)}
-                      </strong>
-                    </div>
-                  </div>
+                  </Disclosure>
                   <div className="control-bottom">
                     <DownloadLink
                       className="link-quiet"
@@ -692,7 +700,7 @@ export default function Control({
                       <Download size={15} />
                       下载后端
                     </DownloadLink>
-                    <button className="link-quiet" disabled={!lib} onClick={() => open('settings')}>
+                    <button className="link-quiet" disabled={!lib} onClick={() => open('preferences')}>
                       <Settings2 size={16} />
                       学习设置
                     </button>

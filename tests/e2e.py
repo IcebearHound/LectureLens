@@ -530,7 +530,17 @@ def run(page, base, model, home, *, atlas_only=False):
     expect(page.get_by_label("本页笔记")).to_have_value(re.compile("NFA"))
     assert not Stub.requests
     click("学习设置")
-    loc(".model-choices button").last.click()
+    expect(button("模型 API")).to_be_hidden()
+    expect(button("清除本课缓存")).to_be_hidden()
+    usage = page.get_by_text("用量与缓存", exact=True)
+    usage.click()
+    click("清除本课缓存")
+    expect(button("确认清除本课缓存")).to_be_visible()
+    usage.click()
+    usage.click()
+    expect(button("清除本课缓存")).to_be_visible()
+    click("AI 与模型连接")
+    click("模型 API")
     for label, value in [
         ("接口地址", model),
         ("模型名称", "fixture"),
@@ -567,6 +577,8 @@ def run(page, base, model, home, *, atlas_only=False):
     expect(loc(".reply-label").last).to_contain_text("本地查阅")
     assert len(Stub.requests) == 2
     click("学习设置")
+    expect(button("AI 与模型连接")).to_contain_text("fixture")
+    click("AI 与模型连接")
     page.get_by_label("模型名称", exact=True).fill("no-quota")
     page.get_by_label("每日调用上限").fill("4")
     click("保存设置")
@@ -716,7 +728,7 @@ def run(page, base, model, home, *, atlas_only=False):
     page.get_by_label("选择 编译器", exact=True).check()
     page.get_by_label("选择 源程序", exact=True).check()
     click("接入 AI 模型")
-    loc(".model-choices button").last.click()
+    click("模型 API")
     for label, value in [
         ("接口地址", model),
         ("模型名称", "batch"),
@@ -863,7 +875,8 @@ def run(page, base, model, home, *, atlas_only=False):
     task("select one line on the slide, verify local lookup and opt-in cropped model input")
     goto("study/compiler-03/page/6")
     click("学习设置")
-    loc(".model-choices button").last.click()
+    click("AI 与模型连接")
+    click("模型 API")
     for label, value in [
         ("接口地址", model),
         ("模型名称", "vision"),
@@ -1184,7 +1197,8 @@ def check_map(page, base, model, goto, click, button, capture, task):
     click("撤销本页校正")
     expect(loc(".atlas-paper h1")).to_have_text("同一规范族改填 SLR 表")
     click("学习设置")
-    loc(".model-choices button").last.click()
+    click("AI 与模型连接")
+    click("模型 API")
     for label, value in [
         ("接口地址", model),
         ("模型名称", "atlas-test"),

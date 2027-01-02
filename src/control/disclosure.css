@@ -1,0 +1,48 @@
+.disclosure > summary,
+.preference-link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 49px;
+  gap: 11px;
+  padding-block: 9px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+  white-space: nowrap;
+  list-style: none;
+}
+.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+:is(.disclosure > summary, .preference-link) small {
+  margin-left: auto;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 460;
+}
+:is(.disclosure > summary, .preference-link) svg:last-child {
+  color: var(--muted);
+}
+:is(.disclosure > summary, .preference-link) span + svg {
+  margin-left: auto;
+}
+.disclosure[open] > summary,
+.disclosure > summary:hover,
+.preference-link:hover {
+  color: var(--accent-ink);
+}
+.disclosure[open] > summary svg:last-child {
+  transform: rotate(180deg);
+  color: inherit;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .disclosure > summary svg:last-child {
+    transition: transform 0.16s;
+  }
+}

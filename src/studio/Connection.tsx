@@ -9,6 +9,7 @@ import {
   TerminalSquare,
 } from 'lucide-react'
 import { Modal } from '../common'
+import { Disclosure } from '../control/Disclosure'
 import { api, errorText, useRoom, type ModelConfig } from '../model'
 import type { Engine } from './types'
 import { withReasoning } from './reasoning'
@@ -117,7 +118,13 @@ export function ProfileSelect({ value, change }: Props) {
   )
 }
 
-export function Connection({ value, change, onCodex }: Props) {
+export function Connection({
+  value,
+  change,
+  onCodex,
+  allowLocal,
+  showReasoning,
+}: Props & { allowLocal?: boolean; showReasoning?: boolean }) {
   const [busy, setBusy] = useState('')
   const [warning, report] = useState('')
   const [tools, list] = useState<Tool[]>()
@@ -143,20 +150,23 @@ export function Connection({ value, change, onCodex }: Props) {
     change(withReasoning({ ...value, ...fields, enabled: true }))
   }
   const choose = (provider: Engine) => {
-    if (kind === provider && value.enabled) return
+    if (kind === provider) {
+      if (!value.enabled) patch({ provider })
+      return
+    }
     list(undefined)
     showModels([])
     patch({
       provider,
-      capabilities: kind === provider ? value.capabilities : undefined,
-      reasoningEffort: kind === provider ? value.reasoningEffort : undefined,
-      maxCompletionTokens: kind === provider ? value.maxCompletionTokens : undefined,
-      temperature: kind === provider ? value.temperature : undefined,
+      capabilities: undefined,
+      reasoningEffort: undefined,
+      maxCompletionTokens: undefined,
+      temperature: undefined,
       key: '',
-      url: kind === provider ? value.url : '',
-      name: kind === provider && provider !== 'codex' ? value.name : '',
-      mcpModel: kind === provider ? value.mcpModel : '',
-      mcpRequired: kind === provider && value.mcpRequired,
+      url: '',
+      name: '',
+      mcpModel: '',
+      mcpRequired: false,
     })
   }
   const connect = async () => {
@@ -237,6 +247,35 @@ export function Connection({ value, change, onCodex }: Props) {
     }
   }
   const tool = tools?.find((t) => t.name === value.name)
+  const effort = value.reasoningEffort
+  const params = [
+    !showReasoning && effort && (labels[effort] || effort) + '推理',
+    value.maxCompletionTokens != null && value.maxCompletionTokens + ' token',
+    value.temperature != null && '温度 ' + value.temperature,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const reasoning = (
+    <label>
+      推理等级{cap?.effortRequired ? '（必填）' : ''}
+      <select
+        aria-label="推理等级"
+        value={effort || ''}
+        onChange={(e) => patch({ reasoningEffort: e.target.value })}
+      >
+        <option value="">
+          {cap?.effortRequired
+            ? '请选择'
+            : '服务默认' + (kind === 'codex' && current?.default ? ' · ' + current.default : '')}
+        </option>
+        {levels.map((k) => (
+          <option key={k} value={k}>
+            {labels[k] ? labels[k] + ' · ' + k : k}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
   return (
     <div className="connect-fields">
       {profiles().length > 0 && (
@@ -252,7 +291,21 @@ export function Connection({ value, change, onCodex }: Props) {
           />
         </fieldset>
       )}
-      <div className="engine-tabs">
+      <div className={'engine-tabs' + (allowLocal ? ' with-local' : '')} role="group" aria-label="连接方式">
+        {allowLocal && (
+          <button
+            type="button"
+            disabled={!!busy}
+            aria-pressed={!value.enabled}
+            onClick={() => {
+              report('')
+              change({ ...value, enabled: false })
+            }}
+          >
+            <Cpu size={16} />
+            本地查阅
+          </button>
+        )}
         <button
           type="button"
           disabled={!!busy}
@@ -286,7 +339,7 @@ export function Connection({ value, change, onCodex }: Props) {
           {warning}
         </p>
       )}
-      {kind === 'codex' || !value.enabled ? (
+      {!value.enabled && allowLocal ? null : kind === 'codex' || !value.enabled ? (
         <p className="connect-note">
           {value.enabled && value.name ? <CheckCircle2 size={16} /> : <Cpu size={16} />}
           {value.enabled && value.name
@@ -295,9 +348,26 @@ export function Connection({ value, change, onCodex }: Props) {
         </p>
       ) : (
         <fieldset disabled={!!busy} className="connection-grid">
-          <label>
-            {kind === 'mcp' ? 'MCP 服务地址 · Streamable HTTP' : '接口地址'}
+          <div className="connection-field">
+            <div className="spread">
+              <label htmlFor={modelsId + '-url'}>
+                {kind === 'mcp' ? 'MCP 服务地址 · Streamable HTTP' : '接口地址'}
+              </label>
+              {kind === 'api' && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => {
+                    showModels([])
+                    patch({ url: 'http://127.0.0.1:11434/v1', key: '' })
+                  }}
+                >
+                  填入本机 Ollama 地址
+                </button>
+              )}
+            </div>
             <input
+              id={modelsId + '-url'}
               type="url"
               required
               autoComplete="off"
@@ -313,7 +383,7 @@ export function Connection({ value, change, onCodex }: Props) {
                 })
               }}
             />
-          </label>
+          </div>
           <label>
             {kind === 'mcp' ? 'Bearer 令牌' : 'API 密钥'}
             <input
@@ -325,53 +395,51 @@ export function Connection({ value, change, onCodex }: Props) {
             />
           </label>
           {kind === 'api' ? (
-            <>
-              <label>
-                模型名称
+            <div className="connection-field span-all">
+              <div className="spread">
+                <label htmlFor={modelsId + '-model'}>{models.length ? '可用模型' : '模型名称'}</label>
+                {models.length ? (
+                  <button type="button" className="link-btn" onClick={() => showModels([])}>
+                    手动填写
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="link-btn"
+                    onClick={apiModels}
+                    disabled={!value.url.trim() || !!busy}
+                  >
+                    {busy === 'api' && <LoaderCircle size={15} className="spin" />}
+                    {busy === 'api' ? '读取中…' : '读取模型列表'}
+                  </button>
+                )}
+              </div>
+              {models.length ? (
+                <select
+                  id={modelsId + '-model'}
+                  required
+                  value={value.name}
+                  onChange={(e) => patch({ name: e.target.value })}
+                >
+                  <option value="">选择模型</option>
+                  {value.name && !models.includes(value.name) && (
+                    <option value={value.name}>{value.name}（手动填写）</option>
+                  )}
+                  {models.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              ) : (
                 <input
+                  id={modelsId + '-model'}
                   required
                   autoComplete="off"
-                  list={modelsId}
                   placeholder="服务中可用的模型 ID"
                   value={value.name}
                   onChange={(e) => patch({ name: e.target.value })}
                 />
-              </label>
-              <p className="subtle">
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={apiModels}
-                  disabled={!value.url.trim() || !!busy}
-                >
-                  {busy === 'api' && <LoaderCircle size={15} className="spin" />}
-                  {busy === 'api' ? '读取中…' : '读取模型列表'}
-                </button>
-                {models.length > 0 && (
-                  <select
-                    aria-label="可用模型"
-                    value={value.name}
-                    onChange={(e) => patch({ name: e.target.value })}
-                  >
-                    <option value="">选择模型</option>
-                    {models.map((m) => (
-                      <option key={m}>{m}</option>
-                    ))}
-                  </select>
-                )}
-                <br />
-                <button
-                  type="button"
-                  className="link-btn"
-                  onClick={() => {
-                    showModels([])
-                    patch({ url: 'http://127.0.0.1:11434/v1', key: '' })
-                  }}
-                >
-                  填入本机 Ollama 地址
-                </button>
-              </p>
-            </>
+              )}
+            </div>
           ) : (
             <>
               <button className="outline-btn" type="button" onClick={discover}>
@@ -417,16 +485,13 @@ export function Connection({ value, change, onCodex }: Props) {
       )}
       {value.enabled && (
         <fieldset disabled={!!busy} className="connection-grid generation-options">
-          <datalist id={modelsId}>
-            {(kind === 'codex'
-              ? value.codexModels?.map((m) => m.name)
-              : kind === 'mcp'
-                ? cap?.models
-                : models
-            )?.map((id) => (
-              <option value={id} key={id} />
-            ))}
-          </datalist>
+          {kind !== 'api' && (
+            <datalist id={modelsId}>
+              {(kind === 'codex' ? value.codexModels?.map((m) => m.name) : cap?.models)?.map((id) => (
+                <option value={id} key={id} />
+              ))}
+            </datalist>
+          )}
           {kind === 'codex' && (
             <label>
               Codex 模型
@@ -444,64 +509,52 @@ export function Connection({ value, change, onCodex }: Props) {
           {kind === 'mcp' && cap && !cap.effort ? (
             <p className="subtle">该工具不接受推理等级，沿用工具配置。</p>
           ) : (
-            (kind !== 'mcp' || value.name) && (
-              <label>
-                推理等级{cap?.effortRequired ? '（必填）' : ''}
-                <select
-                  aria-label="推理等级"
-                  value={value.reasoningEffort || ''}
-                  onChange={(e) => patch({ reasoningEffort: e.target.value })}
-                >
-                  <option value="">
-                    {cap?.effortRequired
-                      ? '请选择'
-                      : '服务默认' + (kind === 'codex' && current?.default ? ' · ' + current.default : '')}
-                  </option>
-                  {levels.map((k) => (
-                    <option key={k} value={k}>
-                      {labels[k] ? labels[k] + ' · ' + k : k}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )
+            (kind === 'codex' || (kind === 'mcp' && value.name) || (kind === 'api' && showReasoning)) &&
+            reasoning
           )}
           {kind === 'api' && (
-            <details className="generation-extra">
-              <summary>更多生成参数</summary>
-              <label>
-                输出上限（token）
-                <input
-                  type="number"
-                  step="1"
-                  min="1"
-                  placeholder="服务默认"
-                  value={value.maxCompletionTokens ?? ''}
-                  onChange={(e) =>
-                    patch({ maxCompletionTokens: e.target.value === '' ? undefined : Number(e.target.value) })
-                  }
-                />
-              </label>
-              <label>
-                温度（0–2）
-                <input
-                  type="number"
-                  step="any"
-                  min="0"
-                  max="2"
-                  placeholder="服务默认"
-                  value={value.temperature ?? ''}
-                  onChange={(e) =>
-                    patch({ temperature: e.target.value === '' ? undefined : Number(e.target.value) })
-                  }
-                />
-              </label>
-            </details>
-          )}
-          {kind === 'api' && (
-            <p className="subtle span-all">
-              兼容 Chat Completions。如果模型不支持推理等级，请选「服务默认」。
-            </p>
+            <Disclosure
+              icon={SlidersHorizontal}
+              className="generation-extra span-all"
+              title={showReasoning ? '更多生成参数' : '推理与生成参数'}
+              hint={params || '服务默认'}
+            >
+              <div className="connection-grid">
+                {!showReasoning && reasoning}
+                <label>
+                  输出上限（token）
+                  <input
+                    type="number"
+                    step="1"
+                    min="1"
+                    placeholder="服务默认"
+                    value={value.maxCompletionTokens ?? ''}
+                    onChange={(e) =>
+                      patch({
+                        maxCompletionTokens: e.target.value === '' ? undefined : Number(e.target.value),
+                      })
+                    }
+                  />
+                </label>
+                <label>
+                  温度（0–2）
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    max="2"
+                    placeholder="服务默认"
+                    value={value.temperature ?? ''}
+                    onChange={(e) =>
+                      patch({ temperature: e.target.value === '' ? undefined : Number(e.target.value) })
+                    }
+                  />
+                </label>
+              </div>
+              <p className="subtle span-all">
+                兼容 Chat Completions。如果模型不支持推理等级，请选「服务默认」。
+              </p>
+            </Disclosure>
           )}
           {kind === 'codex' && (
             <p className="subtle span-all">候选来自本机 CLI，实际权限取决于账号。留空不指定模型。</p>
@@ -576,7 +629,7 @@ export function ModelSwitch({
           className="settings-modal model-selector"
         >
           <div className="modal-content">
-            <Connection value={draft} change={edit} />
+            <Connection value={draft} change={edit} showReasoning />
             {warning && <p className="form-error">{warning}</p>}
             <div className="form-actions">
               <button type="button" className="primary-btn" disabled={!draft.enabled} onClick={confirm}>

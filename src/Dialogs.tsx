@@ -1,6 +1,6 @@
 import { ServiceDownload } from './lens/Media'
-import { Versions } from './control/Version'
-import { Appearance } from './control/WorkspaceTools'
+import { Disclosure } from './control/Disclosure'
+import { PreferenceLink, Preferences } from './control/WorkspaceTools'
 import { BackgroundDownload } from './studio/OfflineModels'
 import { ImportProgress } from './ImportProgress'
 import { jobPercent } from './importTotals'
@@ -15,7 +15,7 @@ import {
   Check,
   CheckCircle2,
   ChevronRight,
-  Cpu,
+  ChartNoAxesColumn,
   Download,
   File,
   FileUp,
@@ -26,7 +26,6 @@ import {
   Pencil,
   Plus,
   Presentation,
-  Sparkles,
   TriangleAlert,
   UploadCloud,
   X,
@@ -48,9 +47,8 @@ import {
   type Term,
 } from './model'
 import { Modal, Spinner } from './common'
-import { Connection, validateConnection } from './studio/Connection'
+import { Connection, modelLabel, validateConnection } from './studio/Connection'
 import { reader } from './lens/portable'
-import { withReasoning } from './studio/reasoning'
 import type { Topic } from './studio/types'
 import type { GlobalProps } from './main'
 import {
@@ -1338,22 +1336,115 @@ function FileTextIcon() {
   )
 }
 
-export function Settings({
-  close,
+function UsageSettings({
   lib,
+  course,
+  config,
+}: Pick<GlobalProps, 'lib' | 'course'> & { config: ModelConfig }) {
+  const [confirm, ask] = useState(false)
+  const [busy, wait] = useState(false)
+  const [message, status] = useState('')
+  const [err, error] = useState('')
+  const { calls, hits } = lib.usage
+  const limit = config.budget
+  const clear = async () => {
+    if (!course || busy) return
+    if (!confirm) {
+      status('')
+      error('')
+      ask(true)
+      return
+    }
+    wait(true)
+    try {
+      await api('manage/clear-answers', { course: course.id })
+      status('本课回答缓存已清除')
+    } catch (e) {
+      error(errorText(e))
+    } finally {
+      ask(false)
+      wait(false)
+    }
+  }
+  return (
+    <Disclosure
+      icon={ChartNoAxesColumn}
+      title={reader ? '模型用量' : '用量与缓存'}
+      hint={`今日 ${calls}${limit == null ? '' : ' / ' + limit} 次`}
+      onClose={() => ask(false)}
+    >
+      <div className="usage">
+        <p className="subtle">
+          今日请求 {calls} 次，复用缓存 {hits} 次。
+          {limit == null ? '未设每日上限。' : '所有课程共享每日上限。'}
+          {reader ? '课程包只发送文字，不缓存问题或回答。' : '命中缓存不计次数，已发出的失败请求也计入上限。'}
+        </p>
+        {course && !reader && (
+          <>
+            <button className="link-quiet" type="button" disabled={busy} onClick={clear}>
+              {busy ? '正在清除…' : confirm ? '确认清除本课缓存' : '清除本课缓存'}
+            </button>
+            {confirm && !busy && (
+              <button type="button" className="link-quiet" onClick={() => ask(false)}>
+                取消
+              </button>
+            )}
+            {message && (
+              <p role="status" className="subtle">
+                {message}
+              </p>
+            )}
+            <ErrorBox message={err} />
+          </>
+        )}
+      </div>
+    </Disclosure>
+  )
+}
+
+type SettingsProps = GlobalProps & {
+  config: ModelConfig
+  apply: (v: ModelConfig) => void
+  marks: { on: boolean; toggle: () => void }
+  direct: boolean
+}
+
+export function Settings(props: SettingsProps) {
+  const { lib, course, config, marks, direct, open, close } = props
+  const [view, show] = useState<'overview' | 'model' | 'back'>('overview')
+  if (direct || view === 'model')
+    return <ModelSettings {...props} cancel={direct ? close : () => show('back')} />
+  return (
+    <Modal title="学习设置" close={close} className="workspace-dialog settings-modal">
+      <Preferences
+        marks={marks}
+        launcher={lib.launcher}
+        modelName={config.enabled ? modelLabel(config) : '本地查阅'}
+        model={() => show('model')}
+        focusModel={view === 'back'}
+        tour={reader ? undefined : () => open('tour')}
+      >
+        <UsageSettings lib={lib} course={course} config={config} />
+        <PreferenceLink
+          label={reader ? '课程包目录' : '管理课程'}
+          icon={LibraryBig}
+          onClick={() => open('library')}
+        />
+      </Preferences>
+    </Modal>
+  )
+}
+
+function ModelSettings({
   config,
   apply,
-  open,
-  course,
   notice,
-}: GlobalProps & { config: ModelConfig; apply: (v: ModelConfig) => void }) {
-  const [value, set] = useState(config),
-    [err, error] = useState('')
-  const [clear, confirm] = useState(false)
-  const patch = (d: Partial<ModelConfig>) => {
-    set(withReasoning({ ...value, ...d }))
-    error('')
-  }
+  close,
+  cancel,
+  direct,
+}: SettingsProps & { cancel: () => void }) {
+  const [value, set] = useState(config)
+  const [err, error] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (value.enabled) {
@@ -1364,107 +1455,45 @@ export function Settings({
         return
       }
     }
-    apply({
-      ...value,
-      key: value.enabled ? value.key : '',
-      url: value.enabled ? value.url.trim() : config.url,
-      name: value.name.trim(),
-    })
+    apply(
+      value.enabled
+        ? { ...value, url: value.url.trim(), name: value.name.trim() }
+        : { ...config, enabled: false, key: '' },
+    )
     notice(value.enabled ? '模型设置已保存，确认发送后才会调用' : '当前使用本地查阅')
     close()
   }
   return (
-    <Modal title="学习设置" close={close} className="settings-modal">
-      <form className="modal-content" onSubmit={submit}>
-        <Appearance />
-        <Versions launcher={lib.launcher} />
-        <h3>问答方式</h3>
-        <div className="model-choices">
-          <button type="button" aria-pressed={!value.enabled} onClick={() => patch({ enabled: false })}>
-            <Cpu size={20} />
-            <div>
-              本地查阅<small>查词与原文检索，零调用</small>
-            </div>
-          </button>
-          <button
-            type="button"
-            aria-pressed={value.enabled}
-            onClick={() =>
-              patch(
-                value.provider === 'codex'
-                  ? { enabled: true, provider: 'api', name: '', reasoningEffort: undefined }
-                  : { enabled: true },
-              )
-            }
-          >
-            <Sparkles size={20} />
-            <div>
-              接入 AI 模型<small>使用自选模型追问</small>
-            </div>
-          </button>
-        </div>
-        <Connection
-          value={value}
-          change={patch}
-          onCodex={(v) => {
-            apply(v)
-            notice('已连接 Codex · 未发送课件')
-          }}
-        />
-        {value.enabled ? (
-          <p className="subtle">
-            刷新后回到本地查阅。提问可以附相关段落、词条和最近两轮对话；图片与整课生成需另行选择。生成费用或额度按所选服务计算。
-          </p>
-        ) : (
+    <Modal title="AI 与模型连接" close={cancel} className="settings-modal model-settings">
+      <form onSubmit={submit}>
+        <div className="modal-content">
+          <Connection
+            allowLocal
+            value={value}
+            change={(v) => {
+              set(v)
+              error('')
+            }}
+          />
           <div className="settings-explain">
-            <LockKeyhole size={18} />
-            <p>资料处理、查词和复习都在本机进行。制作精讲时可先预览发送范围。</p>
+            <LockKeyhole size={17} />
+            <p>
+              {value.enabled
+                ? '密钥只留在当前标签页，刷新后回到本地查阅。提问可附相关段落、词条和最近两轮对话。图片和整课生成需另选，费用按所选服务计算。'
+                : config.enabled
+                  ? '保存后停用 AI，清除本次会话的模型连接。查词和检索原文仍可用。'
+                  : '查词和检索原文都在本机完成，不调用模型。连接 Codex 只检查本机登录状态，不发送课件。'}
+            </p>
           </div>
-        )}
-        <div className="usage">
-          <span>
-            今日请求 <b>{lib.usage.calls}</b> 次
-          </span>
-          <span>
-            复用缓存 <b>{lib.usage.hits}</b> 次
-          </span>
-          {course && !reader && (
-            <button
-              className="link-quiet"
-              type="button"
-              onClick={async () => {
-                if (!clear) {
-                  confirm(true)
-                  return
-                }
-                try {
-                  await api('manage/clear-answers', { course: course.id })
-                  confirm(false)
-                  notice('本课回答缓存已清除')
-                } catch (e) {
-                  error(errorText(e))
-                }
-              }}
-            >
-              {clear ? '确认清除本课缓存' : '清除本课缓存'}
-            </button>
-          )}
         </div>
-        <p className="subtle">
-          {reader
-            ? '课程包使用文字问答，不缓存提问或回答。与本机课程共享每日调用上限。'
-            : '本机各课程共享每日预算。相同上下文的缓存回答不计次数，已发出的失败请求也计入上限。'}
-        </p>
-        <ErrorBox message={err} />
-        <div className="form-actions">
-          <button className="link-quiet start" type="button" onClick={() => open('library')}>
-            <LibraryBig size={15} />
-            {reader ? '课程包目录' : '管理课程'}
-          </button>
-          <button className="outline-btn" type="button" onClick={close}>
-            取消
-          </button>
-          <button className="primary-btn">保存设置</button>
+        <div className="settings-footer">
+          <ErrorBox message={err} />
+          <div className="form-actions">
+            <button className="outline-btn" type="button" onClick={cancel}>
+              {value.enabled || config.enabled ? '取消' : direct ? '关闭' : '返回设置'}
+            </button>
+            {(value.enabled || config.enabled) && <button className="primary-btn">保存设置</button>}
+          </div>
         </div>
       </form>
     </Modal>

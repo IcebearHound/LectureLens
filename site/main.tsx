@@ -633,7 +633,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
             <WorkspaceTools
               account={room ? cloudButton : cloud.button}
               service={!room && <ServiceButton onClick={hosted ? () => open('about') : undefined} />}
-              settings={room && !needsLink() ? () => room.open('settings') : undefined}
+              settings={room && !needsLink() ? () => room.open('preferences') : undefined}
               model={connectAI}
               tour={() => open('tour')}
               marks={{ on: !state.noMarks, toggle: () => save({ noMarks: !state.noMarks }) }}

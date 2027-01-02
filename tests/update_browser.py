@@ -131,6 +131,8 @@ if os.environ.get("LECTURELENS_PORTABLE_WORKER"):
             checks = []
             page.context.on("request", lambda r: checks.append(r.post_data_json)
                             if r.url == origin + "/api/control/update" else None)
+            page.locator(".settings-modal summary").filter(has_text="版本与更新").click()
+            assert not checks
             with page.context.expect_page() as opened:
                 page.locator(".settings-modal").get_by_role("button", name="检查更新").click()
             settings = page

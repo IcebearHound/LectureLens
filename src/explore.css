@@ -1434,46 +1434,53 @@
 .manage-decks > .subtle {
   margin: 18px 0 6px;
 }
-.model-choices {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 11px;
-  margin-bottom: 19px;
+.model-settings[open],
+.model-settings form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.model-choices button {
-  border: 1px solid var(--edge);
-  border-radius: 11px;
-  padding: 14px;
-  gap: 10px;
-  justify-content: flex-start;
-  text-align: left;
-  color: var(--text);
-  font-weight: 580;
+.model-settings > header,
+.settings-footer {
+  flex: none;
 }
-.model-choices button[aria-pressed='true'] {
-  background: var(--wash);
-  border-color: var(--accent-edge);
-  color: var(--accent-ink);
+.model-settings .modal-content {
+  overflow: auto;
+  min-height: 0;
+  padding-block: 18px;
+  overscroll-behavior: contain;
 }
-.model-choices button div {
-  display: grid;
-  gap: 3px;
-}
-.model-choices button small {
-  font-weight: 460;
+.model-settings .connect-fields {
+  margin: 0;
 }
 .settings-explain {
-  background: var(--paper);
-  border-radius: 12px;
+  margin-top: 16px;
+  background: var(--soft);
+  border-radius: 11px;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 15px 18px;
-  font-size: 13.5px;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.settings-explain p {
+  font-size: 13px;
+  color: var(--dim);
 }
 .settings-explain svg {
   margin-top: 3px;
   color: var(--accent);
+}
+.settings-footer {
+  padding: 14px 26px;
+  border-top: 1px solid var(--line);
+}
+.settings-footer .form-actions {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.settings-footer .form-error {
+  margin: 0 0 12px;
 }
 .model-fields {
   display: grid;
@@ -1485,27 +1492,6 @@
 }
 .model-fields .form-actions {
   margin-top: 1px;
-}
-.usage {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin: 19px 0 10px;
-  border-top: 1px solid var(--line);
-  padding-top: 19px;
-  font-size: 13px;
-  color: var(--dim);
-  flex-wrap: wrap;
-}
-.usage .link-quiet {
-  margin-left: auto;
-  font-size: 12.5px;
-}
-.usage b {
-  color: var(--ink);
-}
-.settings-modal .usage + .subtle {
-  font-size: 12px;
 }
 .term-inputs label {
   flex: 1;
@@ -1952,28 +1938,14 @@
     gap: 9px;
     padding: 11px;
   }
-  .model-choices {
-    gap: 7px;
-  }
-  .model-choices button {
-    padding: 11px;
-    gap: 6px;
-    font-size: 13px;
-  }
-  .model-choices svg {
-    display: none;
-  }
-  .model-choices button small {
-    font-size: 11px;
+  .settings-footer {
+    padding: 12px 18px;
   }
   .manage-row .doc-icon {
     display: none;
   }
   .manage-row {
     gap: 2px;
-  }
-  .usage {
-    gap: 8px;
   }
   .inline-form .row {
     flex-wrap: wrap;

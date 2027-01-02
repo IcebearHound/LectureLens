@@ -470,6 +470,16 @@
 .control-courses {
   display: grid;
 }
+.control-body > .disclosure {
+  margin: 15px 0;
+  border-block: 1px solid var(--line);
+}
+.control-body .disclosure > summary {
+  padding-inline: 4px;
+}
+.control-tools > :last-child {
+  border-bottom: 0;
+}
 .control-tools > * {
   display: grid;
   align-items: center;

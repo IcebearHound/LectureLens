@@ -40,7 +40,7 @@ def use_selected_text(page, endpoint):
     page.wait_for_function("CSS.highlights.get('lecture-comment')?.size === 1 && CSS.highlights.get('lecture-selection')?.size === 1")
     choose("询问 AI")
     button("打开服务设置").click()
-    page.get_by_role("button", name="接入 AI 模型").click()
+    expect(page.get_by_role("dialog", name="AI 与模型连接")).to_be_visible()
     button("模型 API").click()
     for label, value in [
         ("接口地址", endpoint), ("模型名称", "test-only"), ("API 密钥", "temporary-key"), ("每日调用上限", "10"),
@@ -114,6 +114,7 @@ def check_local_reader(page, work, endpoint):
 
     page.keyboard.press("Escape")
     button("学习设置").click()
+    button("AI 与模型连接").click()
     button("模型 API").click()
     for label, value in [("接口地址", endpoint), ("模型名称", "test-only"), ("API 密钥", "temporary-key")]:
         page.get_by_label(label, exact=True).fill(value)

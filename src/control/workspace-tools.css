@@ -116,32 +116,23 @@
 .modal.desktop-pair {
   width: min(478px, 94vw);
 }
-.workspace-dialog .modal-content {
-  padding-top: 10px;
-  padding-bottom: 16px;
+.workspace-dialog .preferences {
+  padding-block: 8px;
+}
+.preferences > * + * {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.preferences > .preference-option {
+  padding-block: 14px;
 }
 .preference-option,
-.preference-link,
 .version-row {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 48px;
   padding-block: 10px;
-}
-.preference-link {
-  width: 100%;
-  color: var(--text);
-  font-size: 14px;
-  justify-content: flex-start;
-  font-weight: 540;
-}
-.preference-link:hover {
-  color: var(--accent-ink);
-}
-.preference-link svg:last-child {
-  margin-left: auto;
-  color: var(--dim);
 }
 .preference-option .toggle {
   margin-left: auto;
@@ -222,18 +213,27 @@
   color: var(--dim);
   overflow-wrap: anywhere;
 }
-.workspace-dialog .version-list {
+.preferences .version-list,
+.preferences .usage {
+  background: var(--soft);
+  border-radius: 11px;
+  padding: 4px 14px;
+  margin: 0 0 12px;
+}
+.version-list .version-row + .version-row {
   border-top: 1px solid var(--line);
-  padding-top: 7px;
-  margin-top: 6px;
 }
-.settings-modal .version-list {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 10px;
-  margin-bottom: 18px;
+.preferences .usage {
+  padding-block: 12px;
 }
-.settings-modal .version-list .version-row:first-child {
-  padding-top: 0;
+.usage .link-quiet {
+  font-size: 13px;
+  margin-top: 9px;
+  color: var(--danger);
+}
+.usage .link-quiet + button {
+  margin-left: 14px;
+  color: var(--text);
 }
 .version-row > svg {
   color: var(--dim);

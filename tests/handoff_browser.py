@@ -52,6 +52,7 @@ def check(base, dist, output, live):
         page.goto(base + "#/01/2")
         page.evaluate("port=>localStorage.setItem('ll:manual-port',port)", str(urlsplit(local).port))
         button("设置").click()
+        page.locator("summary").filter(has_text="版本与更新").click()
         with page.context.expect_page() as opened:
             button("检查后端更新").click()
         update = opened.value

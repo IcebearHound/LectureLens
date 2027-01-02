@@ -106,6 +106,8 @@ def verify(build, output=None):
         state.update(installed=True, running=True, operation="")
         join()
         expect(page.get_by_role("dialog", name="确认 AI 连接")).to_be_visible()
+        expect(page.locator(".generation-extra summary")).to_contain_text("中推理")
+        page.locator(".generation-extra summary").click()
         expect(page.get_by_label("推理等级", exact=True)).to_have_value("medium")
         expect(page.locator(".setup-steps")).to_have_count(0)
         page.get_by_label("接口地址", exact=True).fill("http://127.0.0.1:11434/v1")
