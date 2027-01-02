@@ -1,15 +1,428 @@
-.web-app .course-choice {
-  align-items: center;
+/* Course navigation, the reading surface and the assistant share one baseline. */
+.web-app {
+  --toolbar: 70px;
 }
-.web-app .web-deep {
+.web-app .topbar {
+  flex-basis: 60px;
+}
+.web-app .brand {
+  font-size: 20px;
+  gap: 9px;
+}
+.web-app .brand img {
+  width: 31px;
+  height: 31px;
+}
+.web-app .main-tabs button {
+  color: var(--dim);
+}
+.web-app .main-tabs button:is(:hover, [aria-current]) {
+  color: var(--accent-ink);
+}
+.web-app .top-actions :is(.web-open-lens, .web-create) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding-inline: 10px;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 550;
+}
+.web-app .top-actions .web-create {
   background: var(--light);
   color: var(--accent-ink);
+}
+.web-app .top-actions .search-btn {
+  height: 35px;
+  border-radius: 8px;
+}
+.web-app .top-actions :is(.web-open-lens, .web-create, .search-btn):hover {
+  background: var(--track);
+  color: var(--heading);
+}
+@media (min-width: 761px) {
+  .web-app .main-tabs {
+    align-items: center;
+    gap: clamp(1px, 0.5vw, 10px);
+    padding-left: var(--pad);
+  }
+  .web-app .main-tabs button {
+    height: 36px;
+    padding-inline: clamp(8px, 1vw, 17px);
+    border-radius: 9px;
+    font-size: 14px;
+  }
+  .web-app .main-tabs button[aria-current] {
+    background: var(--light);
+  }
+  .web-app .main-tabs button[aria-current]::after,
+  .web-app .main-tabs button:not([aria-current]) svg {
+    display: none;
+  }
+}
+
+/* Course-level destinations live with the outline, including in the drawer. */
+.web-app .course-block {
+  padding: 0 10px;
+  height: var(--toolbar);
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.web-app .course-choice {
+  align-items: center;
+  border: 0;
+  background: none;
+  padding: 7px 9px;
   border-radius: 9px;
-  font-weight: 600;
-  padding: 7px 11px;
+}
+.web-app .course-choice > span:nth-child(2) {
+  flex: 1;
+}
+.web-app .course-choice strong,
+.package-link {
+  display: flex;
+  align-items: center;
+}
+.package-link {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dim);
+}
+.web-app .course-choice .course-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--light);
+  color: var(--accent-ink);
+  box-shadow: none;
+}
+.web-app button.course-choice:hover {
+  background: var(--soft);
+}
+.web-app button.course-choice:hover .package-link {
+  color: var(--accent);
+}
+.course-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.course-shortcuts button {
+  padding-block: 8px;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text);
+  border-radius: 8px;
+}
+.course-shortcuts svg {
+  color: var(--dim);
+}
+.course-shortcuts button:hover,
+.course-shortcuts button:hover svg,
+.web-app .side-label .here:hover {
+  background: var(--wash);
+  color: var(--accent-ink);
+}
+.web-app .side-label {
+  padding: 12px 14px 8px 20px;
+  color: var(--heading);
+  font-weight: 650;
+}
+.web-app .side-label .here {
+  width: auto;
+  height: 30px;
+  padding-inline: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  gap: 5px;
+  color: var(--dim);
+  border-radius: 6px;
+}
+
+/* Keep location and reading controls within reach when the lesson scrolls. */
+.web-app .reading {
+  scroll-padding-top: var(--toolbar);
+}
+.reading-focus .topbar {
+  display: none;
+}
+.reading-focus .reading-wrap {
+  max-width: 1024px;
+}
+.lesson-toolbar,
+.lesson-location,
+.lesson-actions,
+.lesson-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lesson-toolbar {
+  position: sticky;
+  top: 0;
+  height: var(--toolbar);
+  margin-inline: -6px;
+  z-index: 7;
+  background: var(--paper);
+  justify-content: space-between;
   white-space: nowrap;
 }
-.web-deep:hover,
+.lesson-location,
+.lesson-jump {
+  min-width: 0;
+  color: var(--dim);
+}
+.lesson-jump:has(svg:first-child) {
+  padding-left: 6px;
+}
+.lesson-jump {
+  height: 38px;
+  gap: 8px;
+  font-size: 13px;
+}
+.lesson-jump span {
+  flex: none;
+}
+.lesson-jump span::after {
+  content: '/';
+  margin-left: 9px;
+  color: var(--muted);
+}
+.lesson-jump b {
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lesson-jump:hover,
+.lesson-jump:hover b {
+  color: var(--accent-ink);
+}
+.lesson-actions {
+  flex: none;
+}
+.lesson-actions .icon-btn,
+.lesson-location .icon-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.lesson-actions .focus-toggle {
+  margin-left: 5px;
+}
+.exit-focus {
+  font-size: 13px;
+  height: 35px;
+  padding-inline: 10px;
+  color: var(--text);
+  border-radius: 8px;
+}
+.exit-focus:hover {
+  background: var(--track);
+}
+.courseware {
+  display: flex;
+}
+.web-deep,
+.courseware-toggle {
+  height: 35px;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 550;
+  border-radius: 9px;
+  padding: 0 12px;
+  color: var(--text);
+}
+.courseware-toggle {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+}
+.web-deep {
+  color: var(--accent-ink);
+  background: var(--light);
+}
+.web-deep:hover {
+  background: var(--accent-hover);
+}
+.courseware-toggle:hover,
+.courseware-toggle:has(+ :popover-open) {
+  color: var(--accent-ink);
+  border-color: var(--accent-edge);
+}
+.courseware-toggle:has(+ :popover-open) svg:last-child {
+  transform: rotate(180deg);
+}
+.web-originals {
+  --menu-width: min(244px, 100vw - 20px);
+  position: fixed;
+  inset: auto;
+  top: calc(var(--bottom) + 7px);
+  left: max(10px, var(--right) - var(--menu-width));
+  margin: 0;
+  width: var(--menu-width);
+  max-height: calc(100dvh - 136px);
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow:
+    0 12px 34px #12112a24,
+    0 3px 6px #12112a0c;
+}
+@supports (top: anchor(bottom)) {
+  .web-originals {
+    top: calc(anchor(bottom) + 7px);
+    left: max(10px, anchor(right) - var(--menu-width));
+  }
+}
+.web-originals :is(button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  border-radius: 7px;
+  padding: 7px 10px;
+  font-size: 14px;
+  font-weight: 530;
+  color: var(--ink);
+  outline-offset: -2px;
+}
+.web-originals svg {
+  color: var(--dim);
+}
+.web-originals small {
+  margin-left: auto;
+}
+.web-originals :is(button, a):hover {
+  color: var(--accent-ink);
+  background: var(--wash);
+}
+
+/* The current view is always explicit, including the route back to the lesson. */
+.web-app .slide-card {
+  overflow: clip;
+}
+.web-app .exam-notice {
+  top: var(--toolbar);
+  margin: 12px 12px 0;
+}
+.lesson-views {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(20px, 4.4cqw, 42px);
+  padding-inline: clamp(21px, 5.4cqw, 65px);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.lesson-views button {
+  position: relative;
+  height: 50px;
+  font-size: 14px;
+  font-weight: 520;
+  white-space: nowrap;
+  color: var(--dim);
+  outline-offset: -3px;
+}
+.lesson-views button:not(:first-child) svg {
+  display: none;
+}
+.lesson-views button:hover {
+  color: var(--ink);
+}
+.lesson-views button[aria-pressed='true'] {
+  color: var(--accent-ink);
+  font-weight: 660;
+}
+.lesson-views button[aria-pressed='true']::after {
+  position: absolute;
+  content: '';
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--accent);
+  border-radius: 4px 4px 0 0;
+}
+.web-app .lesson {
+  padding-top: clamp(20px, 3.4cqw, 38px);
+}
+.web-app .slide-kicker {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lesson-meta {
+  margin-left: auto;
+  color: var(--dim);
+  gap: 14px;
+  white-space: nowrap;
+}
+.web-more {
+  gap: 4px;
+  font-size: 13px;
+  color: var(--accent-ink);
+  border-radius: 6px;
+  padding: 4px 7px;
+  margin-block: -5px;
+}
+.web-more:hover {
+  background: var(--light);
+}
+
+/* The assistant is an independent switcher, not a second site navigation. */
+.study-assist {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: var(--toolbar);
+  padding: 0 12px;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.study-assist > button:not(.icon-btn) {
+  flex: 1 0 auto;
+  font-size: 13.5px;
+  height: 36px;
+  gap: 5px;
+  white-space: nowrap;
+  border-radius: 8px;
+  color: var(--dim);
+}
+.study-assist button:not(.icon-btn):hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+.study-assist button[aria-pressed='true'] {
+  background: var(--light);
+  color: var(--accent-ink);
+  font-weight: 640;
+}
+.study-assist .icon-btn {
+  margin-left: 4px;
+}
+.web-app .term-selector {
+  padding-block: 17px;
+}
+.web-app .term-chips {
+  gap: 7px;
+  margin-top: 12px;
+}
+.web-app .term-chips button {
+  border-radius: 7px;
+  padding: 5px 10px;
+  border-color: transparent;
+}
+.web-app .term-chips button[aria-pressed='true'] {
+  border-color: var(--accent-edge);
+}
+
 .web-material-actions button:hover {
   background: var(--primary);
   color: white;
@@ -95,30 +508,6 @@
   color: var(--dim);
   white-space: nowrap;
 }
-@media (max-width: 550px) {
-  .web-app .web-originals span,
-  .web-app .web-resource-bar .link-quiet svg {
-    display: none;
-  }
-  .web-app .web-resource-bar .link-quiet {
-    font-size: 13px;
-    gap: 4px;
-  }
-  .web-app .web-deep {
-    padding: 6px 9px;
-    font-size: 13px;
-  }
-  .web-app .web-deep svg {
-    display: none;
-  }
-  .web-resource-bar {
-    column-gap: 10px;
-  }
-}
-.web-app .side-label .here {
-  width: auto;
-  font-size: 12.5px;
-}
 .web-app .side-footer {
   padding-bottom: 19px;
 }
@@ -135,32 +524,9 @@
 .web-app .section-top .row {
   gap: 10px;
 }
-.web-resource-bar,
-.web-originals {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 14px;
-}
-.web-resource-bar {
-  padding: 0 2px 8px;
-}
-.web-resource-bar .link-quiet {
-  min-height: 36px;
-  white-space: nowrap;
-  color: var(--accent-ink);
-}
-.web-resource-bar .link-quiet:hover,
 .web-materials .link-quiet:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.web-materials-trigger {
-  margin-left: auto;
-}
-.web-originals span {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .modal.web-materials {
   width: min(490px, 94vw);
@@ -218,18 +584,6 @@
   line-height: 1.65;
   text-align: left;
 }
-.web-app .pane-tabs {
-  justify-content: flex-start;
-  gap: 12px;
-}
-.web-app .pane-tabs button {
-  white-space: nowrap;
-}
-.web-app .pane-tabs > .icon-btn {
-  margin-left: auto;
-  align-self: center;
-  margin-right: -6px;
-}
 .web-notes {
   padding: 24px var(--rail-pad);
   min-height: 0;
@@ -252,9 +606,6 @@
   height: min(800px, 89dvh);
   overflow: hidden;
 }
-.web-drawer .course-block {
-  padding: 12px 15px;
-}
 .web-drawer .side-footer {
   display: none;
 }
@@ -268,7 +619,12 @@
   scroll-margin: 15px;
 }
 .web-extras h3 {
+  display: flex;
   margin-bottom: 12px;
+}
+.web-extras h3 button {
+  margin-left: auto;
+  min-height: 32px;
 }
 .web-extras h3 svg,
 .web-extras h3 small {
@@ -461,48 +817,70 @@
 .lab-picker .link-quiet {
   margin-left: 29px;
 }
+@media (max-width: 1140px) {
+  .web-app .course-block {
+    padding: 0 6px;
+  }
+  .web-app .course-choice {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  .web-app .course-choice .course-mark {
+    width: 30px;
+    height: 32px;
+  }
+  .course-shortcuts {
+    padding-inline: 5px;
+  }
+  .study-assist {
+    padding-inline: 7px;
+    gap: 1px;
+  }
+  .study-assist > button:not(.icon-btn) {
+    font-size: 13px;
+  }
+}
 @media (max-width: 980px) {
-  .web-app .top-actions {
-    gap: 7px;
-  }
-  .web-app .main-tabs {
-    gap: 15px;
-  }
-  .web-app .main-tabs button {
-    gap: 5px;
+  .web-app {
+    --toolbar: 60px;
   }
   .web-app .brand-zone {
     width: auto;
-    padding-right: 20px;
   }
-}
-@media (max-width: 840px) and (min-width: 761px) {
-  .web-app .main-tabs button svg {
+  .web-app .brand {
+    font-size: 18px;
+  }
+  .web-app .topbar {
+    flex-basis: 54px;
+  }
+  .web-app .main-tabs button[aria-current] svg {
     display: none;
   }
 }
 @media (max-width: 760px) {
-  .web-app .brand-zone {
-    padding-left: 14px;
-    padding-right: 4px;
+  /* The package host already reserves the bottom navigation's height. */
+  .app > .app.web-app {
+    padding-bottom: 0;
   }
-  .web-app .reader-header {
-    height: 54px;
+  .web-app .main-tabs button[aria-current] svg {
+    display: block;
   }
-  .web-app .top-actions .primary-btn {
-    font-size: 13px;
+  .web-app .top-actions :is(.web-open-lens, .web-create) {
+    padding-inline: 6px;
   }
-  .web-app .crumb {
-    overflow: hidden;
+  .web-app .top-actions .search-btn {
+    background: none;
+    border: none;
   }
-  .web-app .crumb span {
-    flex-shrink: 0;
+  .web-app .brand {
+    gap: 6px;
   }
-  .web-app .main-tabs {
-    gap: 1px;
+  .web-app .brand img {
+    width: 27px;
+    height: 27px;
   }
-  .web-app .main-tabs button {
-    font-size: 12px;
+  .web-app {
+    --toolbar: 56px;
   }
   .web-app .term-ref {
     padding-bottom: 15px;
@@ -530,16 +908,92 @@
   .think {
     margin-left: 0;
   }
-  .web-app .web-more {
-    font-size: 12px;
-    gap: 4px;
-    white-space: nowrap;
-  }
   .lab-picker {
     padding: 6px 10px;
   }
   .web-section {
     font-size: 11px;
+  }
+}
+@media (min-width: 396px) and (max-width: 480px) {
+  .app.web-app .topbar:has(.cloud-trigger) .brand span {
+    display: inline;
+  }
+}
+@media (min-width: 350px) and (max-width: 395px) {
+  .app.web-app .topbar:not(:has(.web-create)) .brand span {
+    display: inline;
+  }
+}
+@container (max-width: 560px) {
+  .lesson-views {
+    padding-inline: 18px;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .lesson-views button {
+    height: 46px;
+    font-size: 13px;
+  }
+  .lesson-location,
+  .lesson-actions,
+  .lesson-toolbar,
+  .lesson-jump {
+    gap: 5px;
+  }
+  .lesson-jump b {
+    font-size: 15px;
+  }
+  .lesson-jump span::after {
+    margin-left: 6px;
+  }
+  .lesson-actions .focus-toggle {
+    margin-left: 0;
+  }
+  .web-deep,
+  .courseware-toggle {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .lesson-meta {
+    gap: 6px;
+  }
+}
+@container (max-width: 435px) {
+  .lesson-views button:first-child svg,
+  .web-deep svg,
+  .courseware-toggle svg:first-child {
+    display: none;
+  }
+  .lesson-location {
+    gap: 2px;
+  }
+  .courseware-toggle {
+    gap: 3px;
+  }
+  .web-more {
+    font-size: 12px;
+  }
+}
+@container (max-width: 344px) {
+  .lesson-jump span {
+    display: none;
+  }
+}
+@container (max-width: 330px) {
+  .lesson-views {
+    padding-inline: 12px;
+  }
+  .lesson-views button {
+    font-size: 12px;
+  }
+  .lesson-actions,
+  .lesson-toolbar {
+    gap: 2px;
+  }
+  .web-deep,
+  .courseware-toggle {
+    padding-inline: 6px;
   }
 }
 @media (max-width: 380px) {
@@ -549,8 +1003,25 @@
   .web-app .brand img {
     width: 26px;
   }
-  .web-app .web-more,
   .web-app .section-top .row svg {
+    display: none;
+  }
+}
+@media (max-height: 560px) {
+  .web-app .side-footer {
+    display: none;
+  }
+  .web-app .side-label {
+    padding-block: 4px;
+  }
+  .web-app .course-shortcuts {
+    padding-bottom: 5px;
+  }
+  .web-app .course-shortcuts button {
+    padding-block: 5px;
+    min-height: 34px;
+  }
+  .web-app .course-shortcuts svg {
     display: none;
   }
 }

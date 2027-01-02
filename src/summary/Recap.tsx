@@ -38,19 +38,34 @@ import type { Article } from '../studio/types'
 import './recap.css'
 
 type Go = (p: Place) => void
-export function RecapBar({ place, go }: { place: Place; go: Go }) {
+export function RecapBar({ place, go, withLesson = false }: { place: Place; go: Go; withLesson?: boolean }) {
   const { available, compiler, room } = useExam()
   const firstPaper = compiler ? 'papers' : room && mlEdition(room.book) ? mlPapers[0].key : undefined
+  const chapter = (
+    <button aria-pressed={place.summary === 'chapter'} onClick={() => go({ ...place, summary: 'chapter' })}>
+      <Layers3 size={15} />
+      本章总结
+    </button>
+  )
   return (
-    <nav className="recap-bar" aria-label="学习脉络">
-      <button aria-pressed={place.summary === 'chapter'} onClick={() => go({ ...place, summary: 'chapter' })}>
-        <Layers3 size={15} />
-        本章总结
-      </button>
+    <nav className={withLesson ? 'lesson-views' : 'recap-bar'} aria-label="学习脉络">
+      {withLesson ? (
+        <button
+          aria-label={place.summary ? '回到正文' : '正文'}
+          aria-pressed={!place.summary}
+          onClick={() => go({ ...place, summary: undefined })}
+        >
+          <BookOpen size={16} />
+          正文
+        </button>
+      ) : (
+        chapter
+      )}
       <button aria-pressed={place.summary === 'section'} onClick={() => go({ ...place, summary: 'section' })}>
         <ListTree size={15} />
         本节总结
       </button>
+      {withLesson && chapter}
       {available && (
         <button
           className="exam-trigger"
@@ -72,7 +87,7 @@ export function RecapBar({ place, go }: { place: Place; go: Go }) {
           往年原题
         </button>
       )}
-      {place.summary && (
+      {!withLesson && place.summary && (
         <button className="back-to-lesson" onClick={() => go({ ...place, summary: undefined })}>
           <ArrowLeft size={14} />
           回到正文

@@ -1,6 +1,6 @@
 import { isPaper } from '../src/exam/paperIndex'
 import { Inline, Prose, Markdown } from '../src/Prose'
-import { useState } from 'react'
+import { useContext, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   Bookmark,
@@ -10,12 +10,16 @@ import {
   ChevronDown,
   ChevronRight,
   CircleAlert,
+  ClipboardList,
   Code2,
   Download,
   FlaskConical,
+  FolderOpen,
   GraduationCap,
   Lightbulb,
   Link2,
+  LocateFixed,
+  Map as MapIcon,
   NotebookPen,
   Search,
   Star,
@@ -26,7 +30,9 @@ import { OutlineMarks, OutlineRow, outlineMarkKey } from '../src/OutlineMarks'
 import { LessonTag } from '../src/exam/ReviewPriority'
 import { DefinitionText } from '../src/DefinitionText'
 import { exportAnnotations } from '../src/selectionRecords'
-import { download, useTeaching, type Activity } from '../src/model'
+import { RoomContext, download, useTeaching, type Activity } from '../src/model'
+import { CourseMaterials } from './CourseMaterials'
+import { visit } from './visit'
 import { norm, termMatch } from '../src/termTokens'
 import { paths as routes } from '../src/practice/Paths'
 import {
@@ -44,41 +50,105 @@ import {
 type ListProps = { current: Item; jump: Jump }
 type Close = { close: () => void }
 
-export function Outline({ current, jump, history }: { history: () => void } & ListProps) {
+export function Outline({ current, jump, history, close }: { history: () => void } & ListProps & Close) {
   const { course, items, groups } = useCatalog()
+  const room = useContext(RoomContext)
   const { state, save } = useTeaching()
   const [expanded, set] = useState(current.chapter.code)
+  const [materials, showMaterials] = useState(false)
+  const list = useRef<HTMLElement>(null)
+  const locate = () => list.current?.querySelector('.active')?.scrollIntoView({ block: 'center' })
+  useLayoutEffect(() => {
+    // A dialog is still closed until the parent Modal runs its layout effect.
+    set(current.chapter.code)
+    const frame = requestAnimationFrame(locate)
+    return () => cancelAnimationFrame(frame)
+  }, [current])
   const done = items.filter((t) => state['done:' + t.id]).length
+  const identity = (
+    <>
+      <span className="course-mark">
+        <Code2 size={21} />
+      </span>
+      <span>
+        <strong>
+          {course.name}
+          {room && (
+            <span className="package-link">
+              课程包目录
+              <ChevronRight size={13} />
+            </span>
+          )}
+        </strong>
+        <small>
+          {items.length} 讲 · {course.terms.length} 个术语
+        </small>
+      </span>
+    </>
+  )
   return (
     <OutlineMarks state={state} save={save}>
       <div className="course-block">
-        <div className="course-choice">
-          <span className="course-mark">
-            <Code2 size={21} />
-          </span>
-          <span>
-            <strong>{course.name}</strong>
-            <small>
-              {items.length} 讲 · {course.terms.length} 个术语
-            </small>
-          </span>
-        </div>
+        {room ? (
+          <button
+            className="course-choice lens-index-btn"
+            aria-label="课程包目录"
+            aria-haspopup="dialog"
+            title="打开课程包目录"
+            onClick={() => {
+              close()
+              room.open('package')
+            }}
+          >
+            {identity}
+          </button>
+        ) : (
+          <div className="course-choice">{identity}</div>
+        )}
       </div>
+      <nav className="course-shortcuts" aria-label="课程工具">
+        <button
+          onClick={() =>
+            visit(room, {
+              stage: 'map',
+              term: 'compiler-' + current.chapter.code + '/' + current.guide.anchor,
+            })
+          }
+        >
+          <MapIcon size={18} />
+          知识地图
+        </button>
+        <button onClick={() => visit(room, { stage: 'materials', term: 'homework' })}>
+          <ClipboardList size={18} />
+          作业清单
+        </button>
+        <button aria-haspopup="dialog" onClick={() => showMaterials(true)}>
+          <FolderOpen size={18} />
+          课程资料
+        </button>
+      </nav>
+      {materials && (
+        <CourseMaterials
+          showPapers={() => {
+            showMaterials(false)
+            jump(current, undefined, { summary: 'papers' })
+          }}
+          close={() => showMaterials(false)}
+        />
+      )}
       <div className="spread side-label">
         <span>课程目录</span>
         <button
-          className="link-btn here"
+          className="here"
           onClick={() => {
             set(current.chapter.code)
-            requestAnimationFrame(() =>
-              document.querySelector('.side-scroll .active')?.scrollIntoView({ block: 'nearest' }),
-            )
+            requestAnimationFrame(locate)
           }}
         >
-          定位本讲
+          <LocateFixed size={14} /> 定位本讲
         </button>
       </div>
-      <nav className="side-scroll" aria-label="课程目录">
+      <nav ref={list} className="side-scroll" aria-label="课程目录">
         {course.chapters.map((c) => {
           const visible = c.code === expanded
           return (

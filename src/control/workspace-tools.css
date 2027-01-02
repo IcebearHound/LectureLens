@@ -250,26 +250,26 @@
 /* Use the room *left by the navigation*, not the viewport: the personal
    library has six tabs and more actions than the public reader. */
 @container actions (width < 880px) {
-  .app:not(.web-app) .top-actions .search-btn kbd {
+  .app:not(.web-app) > .topbar .search-btn kbd {
     display: none;
   }
 }
 @container actions (width < 810px) {
-  .app:not(.web-app) .top-actions .search-btn {
+  .app:not(.web-app) > .topbar .search-btn {
     width: 36px;
     padding: 0;
     justify-content: center;
   }
-  .app:not(.web-app) .top-actions .search-btn :is(span, kbd) {
+  .app:not(.web-app) > .topbar .search-btn :is(span, kbd) {
     display: none;
   }
 }
 @container actions (width < 730px) {
-  .web-app .top-actions .search-btn kbd {
+  .web-app .top-actions:has(.web-create) .search-btn kbd {
     display: none;
   }
 }
-@container actions (width < 660px) {
+@container actions (width < 565px) {
   .web-app .top-actions .search-btn {
     width: 36px;
     padding: 0;

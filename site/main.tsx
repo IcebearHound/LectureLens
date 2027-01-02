@@ -15,22 +15,25 @@ import {
   Bookmark,
   BookOpen,
   BookOpenCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronsUpDown,
+  ArrowDown,
+  ArrowUp,
   FlaskConical,
-  FileArchive,
   BookOpenText,
-  ClipboardList,
-  Map as MapIcon,
   FolderOpen,
   History,
   Layers,
   Link2,
   List,
+  Maximize,
+  Minimize,
   NotebookPen,
-  PanelLeft,
-  PanelRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Search,
   Sparkles,
@@ -80,7 +83,6 @@ import { Finder, Notes, Outline, Practice, Records, TermPane } from './Lists'
 import Workshop from '../src/practice/Workshop'
 import DeepLessons from './DeepLessons'
 import { OriginalLinks } from './OriginalLinks'
-import { CourseMaterials } from './CourseMaterials'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/noto-sans-sc'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -104,7 +106,6 @@ type Sheet =
   | 'terms'
   | 'practice'
   | 'deep'
-  | 'materials'
   | 'records'
   | 'notes'
   | 'saved'
@@ -117,16 +118,19 @@ type Sheet =
   | Activity
 const mobileQuery = matchMedia('(max-width:980px)')
 
-function Extras({ current }: { current: Item }) {
+function Extras({ current, back }: { current: Item; back: () => void }) {
   const room = useContext(RoomContext)
   const extras = current.guide.extras
   const { notice } = useTeaching()
   if (!extras.length) return null
   return (
     <section className="web-extras raw-extras">
-      <h3>
+      <h3 tabIndex={-1}>
         <Layers size={18} />
         再想一步 <small>{extras.length}</small>
+        <button className="link-quiet" onClick={back}>
+          <ArrowUp size={15} /> 返回讲义
+        </button>
       </h3>
       {extras.map((e) => (
         <details key={e.anchor} id={'note-' + e.anchor}>
@@ -286,9 +290,11 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   const [mobile, setMobile] = useState(mobileQuery.matches)
   const [left, outline] = useState(true)
   const [right, pane] = useState(true)
+  const [focused, focus] = useState(false)
+  const overlay = mobile || focused
   const [tab, choose] = useState<'terms' | 'notes' | 'chat'>(room?.panel === 'chat' ? 'chat' : 'terms')
   useEffect(() => {
-    if (mobile && tab === 'chat' && room?.config.enabled) open('pane')
+    if (overlay && tab === 'chat' && room?.config.enabled) open('pane')
   }, [room?.config.enabled])
   const [trail, setTrail] = useState<string[]>(() =>
     room?.route.term && terms.has(room.route.term) ? [room.route.term] : [],
@@ -296,7 +302,9 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   const [message, show] = useState('')
   const timer = useRef(0)
   const main = useRef<HTMLElement>(null)
-  const materialsTrigger = useRef<HTMLButtonElement>(null)
+  const paneTrigger = useRef<HTMLButtonElement>(null)
+  const assist = useRef<HTMLDivElement>(null)
+  const supplement = useRef<HTMLButtonElement>(null)
   const persist = (patch: Study) => {
     update((old) => ({ ...old, ...patch }))
     void import('../src/lens/shelf')
@@ -358,14 +366,14 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     if (!room) return connectAI()
     choose('chat')
     if (needsLink()) return connectAI()
-    if (mobile) open('pane')
+    if (overlay) open('pane')
     else pane(true)
   }
   const selection = useSelectionTools({
     location: current.id,
     terms,
     context: [guide.summary, ...guide.steps.flat(), guide.tip].join('\n'),
-    follow: !mobile && right && tab === 'terms' ? (name) => selectTerm(name) : undefined,
+    follow: !overlay && right && tab === 'terms' ? (name) => selectTerm(name) : undefined,
     content: main,
     state,
     save,
@@ -402,7 +410,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   }
   const side = (name: 'terms' | 'notes') => {
     choose(name)
-    if (mobile) open('pane')
+    if (overlay) open('pane')
     else {
       pane(true)
       close()
@@ -433,6 +441,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   useEffect(() => {
     const resize = () => {
       setMobile(mobileQuery.matches)
+      focus(false)
       open((prev) => (prev === 'pane' || prev === 'outline' ? 'study' : prev))
     }
     mobileQuery.addEventListener('change', resize)
@@ -465,18 +474,24 @@ function Reader({ connect, cloudButton }: ReaderProps) {
     } else if (main.current) main.current.scrollTop = 0
   }, [reading, course, guide, extra])
   useLayoutEffect(() => {
-    document.querySelector('.side-scroll .active')?.scrollIntoView({ block: 'nearest' })
-  }, [current, left, sheet])
-  useLayoutEffect(() => {
     const follow = () => {
       move(find())
       setTrail([])
       close()
     }
     const key = (e: KeyboardEvent) => {
-      if (sheet !== 'study' || e.isComposing || e.defaultPrevented || document.querySelector('dialog[open]'))
+      if (
+        sheet !== 'study' ||
+        e.isComposing ||
+        e.defaultPrevented ||
+        document.querySelector('dialog[open], .web-originals:popover-open')
+      )
         return
       const c = e.key.toLowerCase()
+      if (c === 'escape' && focused) {
+        focus(false)
+        return
+      }
       if (c === 'k' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
         open('search')
@@ -509,6 +524,9 @@ function Reader({ connect, cloudButton }: ReaderProps) {
         case 'g':
           open('outline')
           break
+        case 'f':
+          if (!mobile && !e.repeat) focus(!focused)
+          break
         case 'h':
           save({ noMarks: !state.noMarks })
           break
@@ -524,12 +542,10 @@ function Reader({ connect, cloudButton }: ReaderProps) {
       window.removeEventListener('keydown', key)
     }
   })
-  const directory = (
-    <Outline key={chapter.code} current={current} jump={jump} history={() => open('records')} />
-  )
+  const directory = <Outline current={current} jump={jump} history={() => open('records')} close={close} />
   const inspector = (
     <ReadingLookup.Provider value={selection.formulas}>
-      <div className="pane-tabs">
+      <div ref={assist} className="study-assist" role="group" aria-label="学习助手">
         <button aria-pressed={tab === 'terms'} onClick={() => choose('terms')}>
           <BookA size={16} />
           术语解析
@@ -546,9 +562,15 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           className="icon-btn"
           title="收起侧栏"
           aria-label="收起侧栏"
-          onClick={() => (mobile ? close() : pane(false))}
+          onClick={() => {
+            if (overlay) close()
+            else {
+              pane(false)
+              requestAnimationFrame(() => paneTrigger.current?.focus({ preventScroll: true }))
+            }
+          }}
         >
-          <X size={17} />
+          {overlay ? <X size={18} /> : <PanelRightClose size={18} />}
         </button>
       </div>
       {tab === 'chat' && room ? (
@@ -572,7 +594,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
   const value = { guide, terms, selectTerm, marked: !state.noMarks, state, save, notice, place }
   return (
     <TeachingContext.Provider value={value}>
-      <div className="app web-app">
+      <div className={'app web-app' + (focused ? ' reading-focus' : '')}>
         <header className="topbar">
           <button className="brand-zone" title="回到第一讲" onClick={() => jump(items[0])}>
             <Brand />
@@ -581,7 +603,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
             {tabs.map(({ id, name, icon: Icon }) => (
               <button
                 key={id}
-                aria-current={sheet === id ? 'page' : undefined}
+                aria-current={id === 'study' ? 'page' : undefined}
                 onClick={() => (id === 'study' ? jump(current) : open(id))}
               >
                 <Icon size={18} />
@@ -601,7 +623,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
               <kbd>Ctrl K</kbd>
             </button>
             <a
-              className="outline-btn web-open-lens"
+              className="web-open-lens"
               href="?lens"
               aria-label={room ? '课程书架' : '公开课程与课程书架'}
               title="浏览全部公开课程或打开 .lens 课程包"
@@ -609,23 +631,8 @@ function Reader({ connect, cloudButton }: ReaderProps) {
               <FolderOpen size={17} />
               <span>课程书架</span>
             </a>
-            {room ? (
-              <button
-                className="primary-btn lens-index-btn web-create"
-                aria-label="课程包目录"
-                title="课程包目录"
-                onClick={() => room.open('package')}
-              >
-                <FileArchive size={17} />
-                <span>课程包目录</span>
-              </button>
-            ) : (
-              <button
-                className="primary-btn web-create"
-                aria-label="新建课程"
-                title="新建课程"
-                onClick={create}
-              >
+            {!room && (
+              <button className="web-create" aria-label="新建课程" title="新建课程" onClick={create}>
                 <Plus size={17} />
                 <span>新建课程</span>
               </button>
@@ -645,99 +652,117 @@ function Reader({ connect, cloudButton }: ReaderProps) {
             当前浏览器无法保存记录。关闭页面前，请从「学习记录」导出。
           </div>
         )}
-        <div className={'study-layout' + (!left ? ' no-left' : '') + (!right ? ' no-right' : '')}>
-          {!mobile && left && <aside className="side-nav">{directory}</aside>}
+        <div
+          className={
+            'study-layout' + (overlay || !left ? ' no-left' : '') + (overlay || !right ? ' no-right' : '')
+          }
+        >
+          {!overlay && left && <aside className="side-nav">{directory}</aside>}
           <ReadingArea {...selection.area}>
             <div className="reading-wrap">
-              <div className="reader-header">
-                <div className="crumb">
-                  <button
-                    aria-label="课程目录"
-                    title="切换目录"
-                    className="icon-btn"
-                    onClick={() => (mobile ? open('outline') : outline(!left))}
-                  >
-                    {mobile ? <List size={19} /> : <PanelLeft size={18} />}
-                  </button>
-                  <div>
-                    <span>{chapterLabel(chapter)}</span>
-                    <ChevronRight size={14} />
-                    <button className="crumb-title" onClick={() => open('outline')}>
-                      <b>
-                        <Inline text={chapter.title} />
-                      </b>
-                      <ChevronsUpDown size={14} />
-                    </button>
-                  </div>
-                </div>
-                <div className="row">
-                  {selection.button}
-                  <button className="link-btn web-deep" onClick={() => open('deep')}>
-                    <BookOpenText size={16} />
-                    深入讲
-                  </button>
-                  {!reading.summary && guide.extras.length > 0 && (
+              <div className="lesson-toolbar">
+                <div className="lesson-location">
+                  {!overlay && (
                     <button
-                      className="link-quiet web-more"
-                      onClick={() =>
-                        main.current?.querySelector('.web-extras')?.scrollIntoView({ block: 'start' })
-                      }
+                      aria-label="课程目录"
+                      title={left ? '收起课程目录' : '展开课程目录'}
+                      aria-expanded={left}
+                      className="icon-btn"
+                      onClick={() => outline(!left)}
                     >
-                      <Layers size={15} />
-                      补讲 {guide.extras.length}
+                      {left ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
                     </button>
                   )}
                   <button
-                    className="icon-btn"
-                    aria-label="术语与笔记"
-                    title="切换术语与笔记"
-                    onClick={() => (mobile ? side('terms') : pane(!right))}
+                    className="lesson-jump"
+                    title="跳转到其他讲 (G)"
+                    aria-label={overlay ? '课程目录' : undefined}
+                    aria-haspopup="dialog"
+                    onClick={() => open('outline')}
                   >
-                    <PanelRight size={18} />
+                    {overlay && <List size={19} />}
+                    <span>{chapterLabel(chapter)}</span>
+                    <b>
+                      <Inline text={chapter.title} />
+                    </b>
+                    <ChevronDown size={15} />
                   </button>
                 </div>
-              </div>
-              <RecapBar place={visiblePlace} go={go} />
-              <ExamNotice place={visiblePlace} />
-              <div className="web-resource-bar">
-                {!reading.summary && <OriginalLinks current={current} />}
-                <button
-                  className="link-quiet"
-                  onClick={() =>
-                    visit(room, { stage: 'map', term: 'compiler-' + chapter.code + '/' + guide.anchor })
-                  }
-                >
-                  <MapIcon size={15} />
-                  知识地图
-                </button>
-                <button
-                  className="link-quiet"
-                  onClick={() => visit(room, { stage: 'materials', term: 'homework' })}
-                >
-                  <ClipboardList size={15} />
-                  作业清单
-                </button>
-                <button
-                  ref={materialsTrigger}
-                  className="link-quiet web-materials-trigger"
-                  aria-haspopup="dialog"
-                  onClick={() => open('materials')}
-                >
-                  <FolderOpen size={15} aria-hidden="true" />
-                  课程资料
-                </button>
-              </div>
-              {reading.summary ? (
-                <div className="slide-card">
-                  <Recap place={visiblePlace} go={go} source={{ ...chapter, id: chapter.code }} />
+                <div className="lesson-actions">
+                  {selection.button}
+                  {!reading.summary && <OriginalLinks key={current.path} current={current} />}
+                  <button className="web-deep" aria-haspopup="dialog" onClick={() => open('deep')}>
+                    <BookOpenText size={17} />
+                    深入讲
+                  </button>
+                  {!mobile && (
+                    <button
+                      className={focused ? 'exit-focus' : 'icon-btn focus-toggle'}
+                      title={focused ? '退出专注阅读 (Esc)' : '专注阅读 (F)'}
+                      aria-label={focused ? '退出专注阅读' : '专注阅读'}
+                      aria-pressed={focused}
+                      onClick={() => focus(!focused)}
+                    >
+                      {focused ? (
+                        <>
+                          <Minimize size={16} />
+                          退出专注
+                        </>
+                      ) : (
+                        <Maximize size={17} />
+                      )}
+                    </button>
+                  )}
+                  {(overlay || !right) && (
+                    <button
+                      ref={paneTrigger}
+                      className="icon-btn"
+                      aria-label="术语与笔记"
+                      title="打开学习助手"
+                      onClick={() => {
+                        if (overlay) return open('pane')
+                        pane(true)
+                        requestAnimationFrame(() =>
+                          assist.current
+                            ?.querySelector<HTMLElement>('[aria-pressed=true]')
+                            ?.focus({ preventScroll: true }),
+                        )
+                      }}
+                    >
+                      <PanelRightOpen size={18} />
+                    </button>
+                  )}
                 </div>
-              ) : (
-                <section key={current.path} className="stage-content">
-                  <div className="slide-card">
+              </div>
+              <div className="slide-card">
+                <RecapBar withLesson place={visiblePlace} go={go} />
+                <ExamNotice place={visiblePlace} />
+                {reading.summary ? (
+                  <Recap place={visiblePlace} go={go} source={{ ...chapter, id: chapter.code }} />
+                ) : (
+                  <div key={current.path} className="stage-content">
                     <LessonSurface go={go}>
-                      <small className="web-section">
-                        第 {place.n} / {chapter.guides.length} 讲
-                      </small>
+                      <div className="lesson-meta">
+                        {guide.extras.length > 0 && (
+                          <button
+                            ref={supplement}
+                            className="web-more"
+                            onClick={() => {
+                              const section = main.current?.querySelector<HTMLElement>('.web-extras')
+                              if (!section) return
+                              if (guide.extras.length === 1) section.querySelector('details')!.open = true
+                              section.querySelector('h3')?.focus({ preventScroll: true })
+                              section.scrollIntoView({ block: 'start' })
+                            }}
+                          >
+                            补讲 {guide.extras.length}
+                            <ArrowDown size={14} />
+                          </button>
+                        )}
+                        <small className="web-section">
+                          第 {place.n} / {chapter.guides.length} 讲
+                        </small>
+                      </div>
                     </LessonSurface>
                     <Controls
                       current={current}
@@ -746,6 +771,10 @@ function Reader({ connect, cloudButton }: ReaderProps) {
                       showNotes={() => side('notes')}
                     />
                   </div>
+                )}
+              </div>
+              {!reading.summary && (
+                <section key={current.path}>
                   <div className="mobile-tools">
                     <button onClick={() => side('terms')}>
                       <BookA size={16} />
@@ -761,7 +790,14 @@ function Reader({ connect, cloudButton }: ReaderProps) {
                     </button>
                   </div>
                   <Checkpoint />
-                  <Extras current={current} />
+                  <Extras
+                    current={current}
+                    back={() => {
+                      if (extra) jump(current)
+                      if (main.current) main.current.scrollTop = 0
+                      supplement.current?.focus({ preventScroll: true })
+                    }}
+                  />
                   <div className="web-next">
                     {next ? (
                       <Handoff
@@ -780,7 +816,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
               )}
             </div>
           </ReadingArea>
-          {!mobile && right && <aside className="inspector">{inspector}</aside>}
+          {!overlay && right && <aside className="inspector">{inspector}</aside>}
         </div>
         {selection.layers}
         {message && (
@@ -793,7 +829,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
             {directory}
           </Modal>
         )}
-        {sheet === 'pane' && mobile && (
+        {sheet === 'pane' && overlay && (
           <Modal title="学习助手" close={close} className="web-drawer web-pane">
             {inspector}
           </Modal>
@@ -810,15 +846,6 @@ function Reader({ connect, cloudButton }: ReaderProps) {
           />
         )}
         {sheet === 'deep' && <DeepLessons current={current} close={close} />}
-        {sheet === 'materials' && (
-          <CourseMaterials
-            showPapers={() => go({ ...visiblePlace, summary: 'papers' })}
-            close={() => {
-              close()
-              requestAnimationFrame(() => materialsTrigger.current?.focus({ preventScroll: true }))
-            }}
-          />
-        )}
         {sheet === 'practice' && <Practice close={close} jump={jump} launch={open} />}
         {(sheet === 'lr' || sheet === 'll' || sheet === 'regex' || sheet === 'block') && (
           <Workshop kind={sheet} close={close} />
