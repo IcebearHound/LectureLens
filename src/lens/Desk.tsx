@@ -13,7 +13,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { Brand, Modal, Spinner } from '../common'
+import { Blank, Brand, Modal, Spinner } from '../common'
 import { fileSize, reader, activatePackage, type Summary } from './portable'
 import { openPackage, openPublished } from './archive'
 import { addFile, catalog, forget, loadFile, type Entry } from './shelf'
@@ -38,17 +38,37 @@ class BookBoundary extends Component<{ children: ReactNode }> {
   static getDerivedStateFromError() {
     return { failed: true }
   }
+  retry = () => this.setState({ failed: false })
+  componentDidCatch() {
+    // The classroom's own Back/Forward listener is gone while the fallback is visible.
+    window.addEventListener('popstate', this.retry, { once: true })
+  }
+  componentWillUnmount() {
+    window.removeEventListener('popstate', this.retry)
+  }
   render() {
-    return this.state.failed ? (
-      <main className="initial">
-        <h2>课程内容无法显示</h2>
-        <p>请返回书架，重新打开课程或换用新导出的 .lens 文件。</p>
-        <a className="primary-btn" href="?lens">
-          返回书架
-        </a>
+    if (!this.state.failed) return this.props.children
+    // A temporary file or cloud book exists only in this tab, with no reopenable URL.
+    const canReload = !!new URLSearchParams(location.search).get('lens')
+    return (
+      <main role="alert">
+        <Blank
+          icon={<BookOpen />}
+          title="暂时无法显示这一页"
+          text={
+            canReload ? '请检查网络连接后重新加载，或返回上一页继续阅读。' : '请重试，或从书架重新打开课程。'
+          }
+        >
+          <div className="row">
+            <button className="primary-btn" onClick={canReload ? () => location.reload() : this.retry}>
+              {canReload ? '重新加载本页' : '重试'}
+            </button>
+            <a className="outline-btn" href="?lens">
+              返回书架
+            </a>
+          </div>
+        </Blank>
       </main>
-    ) : (
-      this.props.children
     )
   }
 }

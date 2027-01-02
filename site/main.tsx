@@ -77,6 +77,8 @@ import {
   type Jump,
 } from './catalog'
 import { Finder, Notes, Outline, Practice, Records, TermPane } from './Lists'
+import Workshop from '../src/practice/Workshop'
+import DeepLessons from './DeepLessons'
 import { OriginalLinks } from './OriginalLinks'
 import { CourseMaterials } from './CourseMaterials'
 import '@fontsource-variable/manrope'
@@ -89,8 +91,6 @@ import '../src/responsive.css'
 import '../src/practice/workshop.css'
 import './reader.css'
 
-const Workshop = lazy(() => import('../src/practice/Workshop'))
-const DeepLessons = lazy(() => import('./DeepLessons'))
 const tabs = [
   { id: 'study', name: '课程学习', icon: BookOpen },
   { id: 'terms', name: '术语库', icon: BookA },
@@ -809,17 +809,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
             select={selectTerm}
           />
         )}
-        {sheet === 'deep' && (
-          <Suspense
-            fallback={
-              <div className="toast">
-                <Spinner>读取深入讲目录…</Spinner>
-              </div>
-            }
-          >
-            <DeepLessons current={current} close={close} />
-          </Suspense>
-        )}
+        {sheet === 'deep' && <DeepLessons current={current} close={close} />}
         {sheet === 'materials' && (
           <CourseMaterials
             showPapers={() => go({ ...visiblePlace, summary: 'papers' })}
@@ -831,15 +821,7 @@ function Reader({ connect, cloudButton }: ReaderProps) {
         )}
         {sheet === 'practice' && <Practice close={close} jump={jump} launch={open} />}
         {(sheet === 'lr' || sheet === 'll' || sheet === 'regex' || sheet === 'block') && (
-          <Suspense
-            fallback={
-              <div className="toast">
-                <Spinner>准备推演</Spinner>
-              </div>
-            }
-          >
-            <Workshop kind={sheet} close={close} />
-          </Suspense>
+          <Workshop kind={sheet} close={close} />
         )}
         {sheet === 'tour' && <Tour close={close} create={create} />}
         {sheet === 'ai' && connect && <Gateway purpose="ai" connect={() => connect(target)} close={close} />}

@@ -6,13 +6,13 @@ import { reviewCode } from '../src/exam/priorities'
 import { Inline } from '../src/Prose'
 import { RoomContext, lessonPlace, placeKey, type Book } from '../src/model'
 import { withOutlineTitles } from '../src/outlineTitles'
-import { openPublished } from '../src/lens/archive'
 import published from './published-courses.json'
 import { publicBase, visit } from './visit'
 import { chapterLabel, type Item } from './catalog'
 
 // The standalone homepage needs no package until the learner opens this list.
 async function loadBook() {
+  const { openPublished } = await import('../src/lens/archive')
   const item = published.courses.find((c) => c.slug === 'compiler')!
   const pack = await openPublished(publicBase + 'courses/' + published.release + '/compiler', item.size)
   if (pack.summary.createdAt !== item.createdAt || pack.summary.personal) throw Error()

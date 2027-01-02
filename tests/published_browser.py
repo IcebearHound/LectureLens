@@ -11,6 +11,39 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "site/published-courses.json").read_bytes())
 
 
+def check_compiler_papers(page, url):
+    chapter = url + "#/compiler/study/compiler-04/"
+    guide = chapter + "guide/14"
+    papers = chapter + "papers-guide/14"
+    page.goto(guide)
+    heading = page.locator(".web-app .lesson h1")
+    expect(heading).to_have_text("LR 分析的移进与归约")
+    # An already open tab must not need a second JS or CSS download to read the papers.
+    page.context.set_offline(True)
+    try:
+        page.get_by_role("button", name="往年原题", exact=True).click()
+        expect(page).to_have_url(papers)
+        expect(page.locator(".past-problem")).to_have_count(12)
+        page.get_by_role("button", name="展开全部答案").click()
+        expect(page.locator(".past-answer").first).to_contain_text("词法分析器")
+        page.keyboard.press("ArrowRight")
+        expect(page.locator(".past-meta")).to_contain_text("2025 年 6 月")
+        page.go_back()
+        expect(page).to_have_url(papers)
+        page.get_by_role("button", name="回到正文", exact=True).click()
+        expect(page).to_have_url(guide)
+        expect(heading).to_be_visible()
+        page.locator(".web-deep").click()
+        expect(page.locator(".web-deep-dialog")).to_contain_text("112 篇")
+        page.keyboard.press("Escape")
+    finally:
+        page.context.set_offline(False)
+    page.goto(papers)
+    page.reload(wait_until="domcontentloaded")
+    expect(page.locator(".past-problem")).to_have_count(12, timeout=90000)
+    expect(page).to_have_url(papers)
+
+
 def check_compiler_priorities(page, url):
     study = url + "#/compiler/study/"
     hint = page.locator(".review-hint")
@@ -257,6 +290,7 @@ def check(base):
                 page.locator(".web-deep").click()
                 expect(page.locator(".web-resume")).to_contain_text("最小 DFA 的状态数验证")
                 page.keyboard.press("Escape")
+                check_compiler_papers(page, url)
                 check_compiler_priorities(page, url)
             assert not any(path.endswith(".lens") for path in resources)
             print("Public course verified:", slug, course["decks"], "documents", flush=True)

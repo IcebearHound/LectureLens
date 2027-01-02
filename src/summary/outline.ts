@@ -355,7 +355,6 @@ export function overview(sections: Section[], title: string): Link[] {
 }
 
 export function turnRecap(source: ChapterSource, place: Place, terms: Map<string, Term>, by: number): Place {
-  const { sections, index } = outline(source, place, terms)
   const back = { ...place, summary: undefined }
   if (isPaper(place.summary)) {
     const papers = paperSet(place.summary)
@@ -366,6 +365,7 @@ export function turnRecap(source: ChapterSource, place: Place, terms: Map<string
     const n = place.n + by
     return place.mode === 'guide' && n > 0 && n <= source.guides.length ? { ...place, n } : back
   }
+  const { sections, index } = outline(source, place, terms)
   if (place.summary === 'chapter') return by > 0 && sections[0] ? sections[0].lead.target : back
   const next = sections[index + by]
   return next ? { ...next.lead.target, summary: 'section' } : { ...place, summary: 'chapter' }

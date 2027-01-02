@@ -71,7 +71,9 @@ import { corrected, withReadings } from './pageMarks'
 import { BrowseTerms, ReviewView, NotesView, SearchDialog } from './Explore'
 import { CourseManager, ImportDialog, Settings, EditTerm, Shortcuts, ManageDecks } from './Dialogs'
 import { StudyPaths } from './practice/Paths'
+import Workshop from './practice/Workshop'
 import { AtlasProvider } from './atlas/model'
+import KnowledgeMap from './atlas/KnowledgeMap'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/noto-sans-sc'
 import '@fontsource/ibm-plex-mono/latin-500.css'
@@ -85,9 +87,7 @@ import './materials.css'
 import './atlas/atlas.css'
 import './studio/studio.css'
 
-const Workshop = lazy(() => import('./practice/Workshop'))
 const CompilerReader = lazy(() => import('../site/main'))
-const KnowledgeMap = lazy(() => import('./atlas/KnowledgeMap'))
 const Control = lazy(() => import('./control/Control'))
 
 const tabs = [
@@ -887,15 +887,7 @@ export default function App() {
           ) : route.stage === 'study' ? (
             <StudyView key={cid} />
           ) : route.stage === 'map' ? (
-            <Suspense
-              fallback={
-                <div className="initial">
-                  <Spinner>打开知识地图…</Spinner>
-                </div>
-              }
-            >
-              <KnowledgeMap key={cid} />
-            </Suspense>
+            <KnowledgeMap key={cid} />
           ) : route.stage === 'materials' ? (
             <Materials key={cid} />
           ) : route.stage === 'terms' ? (
@@ -928,21 +920,13 @@ export default function App() {
             />
           )}
           {(modal === 'regex' || modal === 'll' || modal === 'lr' || modal === 'block') && (
-            <Suspense
-              fallback={
-                <div className="toast">
-                  <Spinner>打开本地推演…</Spinner>
-                </div>
-              }
-            >
-              <Workshop
-                key={modal}
-                kind={modal}
-                original={exercise?.source}
-                reference={exercise?.page}
-                close={close}
-              />
-            </Suspense>
+            <Workshop
+              key={modal}
+              kind={modal}
+              original={exercise?.source}
+              reference={exercise?.page}
+              close={close}
+            />
           )}
         </AtlasProvider>
       </RoomContext.Provider>

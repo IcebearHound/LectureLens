@@ -1,5 +1,5 @@
 import { useTermClick } from './ReadingLookup'
-import { Fragment, Suspense, lazy, createElement, useMemo, type ReactNode } from 'react'
+import { Fragment, Suspense, lazy, memo, createElement, useMemo, type ReactNode } from 'react'
 import type { Token } from 'markdown-it'
 import { useTeaching } from './model'
 import { inlineTerms } from './termTokens'
@@ -7,7 +7,16 @@ import { normalizeScripts, plainFormulas } from './formulaDetection'
 import { parseMarkup } from './markup'
 import './prose.css'
 
-const Formula = lazy(() => import('./Formula'))
+// A missing typesetter must not take the lesson (or the reader) down with it.
+const Formula = lazy(() =>
+  import('./Formula').catch(() => ({
+    default: memo(({ source }: { source: string }) => (
+      <code className="math-fallback" title="公式组件未加载，显示原式">
+        {source}
+      </code>
+    )),
+  })),
+)
 
 export function PlainTerms({
   text,

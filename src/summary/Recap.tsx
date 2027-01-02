@@ -1,5 +1,6 @@
 import { useTermClick } from '../ReadingLookup'
-import { lazy, Suspense, useMemo } from 'react'
+import { useMemo } from 'react'
+import PastPapers from '../exam/PastPapers'
 import { isPaper, mlEdition, mlPapers } from '../exam/paperIndex'
 import {
   ArrowLeft,
@@ -35,8 +36,6 @@ import { reviewCode } from '../exam/priorities'
 import { conclusion } from '../studio/derive'
 import type { Article } from '../studio/types'
 import './recap.css'
-
-const PastPapers = lazy(() => import('../exam/PastPapers'))
 
 type Go = (p: Place) => void
 export function RecapBar({ place, go }: { place: Place; go: Go }) {
@@ -189,25 +188,21 @@ type Source = {
   lessons?: Article[]
   pages?: Parameters<typeof outline>[0]['pages']
 }
-export function Recap({ source, place, go }: { source: Source; place: Place; go: Go }) {
+type RecapProps = { source: Source; place: Place; go: Go }
+export function Recap(props: RecapProps) {
+  const { place, go } = props
+  if (isPaper(place.summary))
+    return <PastPapers key={place.summary} selected={place.summary} place={place} go={go} />
+  if (place.summary === 'exam')
+    return <ExamReview key={place.deck + place.mode + place.n} place={place} go={go} />
+  return <LessonRecap {...props} />
+}
+
+function LessonRecap({ source, place, go }: RecapProps) {
   const { terms } = useTeaching()
   const chapter = place.summary === 'chapter'
   const plan = useMemo(() => outline(source, place, terms), [source, place, terms])
   const { sections, focus, index } = plan
-  if (isPaper(place.summary))
-    return (
-      <Suspense
-        fallback={
-          <p className="exam-sheet" role="status">
-            正在打开往年原题…
-          </p>
-        }
-      >
-        <PastPapers key={place.summary} selected={place.summary} place={place} go={go} />
-      </Suspense>
-    )
-  if (place.summary === 'exam')
-    return <ExamReview key={place.deck + place.mode + place.n} place={place} go={go} />
   if (!focus) return null
   const visible = chapter ? sections : [focus]
   const goals = chapter ? highlights(visible, 3, source.title) : focus.goals
