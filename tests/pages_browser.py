@@ -56,7 +56,8 @@ def check_theme(page, base, shot):
         shelf.emulate_media(color_scheme="light")
         shelf.set_viewport_size({"width": 360, "height": 800})
         shelf.goto(base + "?lens")
-        shelf.get_by_role("button", name="设置", exact=True).click()
+        shelf_settings = shelf.get_by_role("button", name="设置", exact=True)
+        shelf_settings.press("Enter")
         expect(shelf.get_by_label("深色", exact=True)).to_be_checked()
         expect(shelf.locator("html")).to_have_css("color-scheme", "dark")
         assert shelf.get_by_role("dialog").evaluate("el => el.scrollWidth <= el.clientWidth")
@@ -64,9 +65,12 @@ def check_theme(page, base, shot):
         expect(shelf.locator("html")).to_have_css("color-scheme", "light")
         expect(modes.get_by_label("跟随系统")).to_be_checked()
         expect(root).to_have_css("color-scheme", "light")
+        shelf.keyboard.press("Escape")
+        expect(shelf_settings).to_be_focused()
     finally:
         shelf.close()
     page.keyboard.press("Escape")
+    expect(settings).to_be_focused()
     expect(page).to_have_url(base + "#/01/1")
 
 

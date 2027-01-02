@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, X, LoaderCircle, ChevronRight, Star, FileSymlink } from 'lucide-react'
 import { type Deck, useRoom, refLabel, type Place, placeKey } from './model'
 import { Inline, Markdown } from './Prose'
@@ -36,7 +36,8 @@ export function Modal({
   actions?: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  // Close while the dialog is still mounted so the browser restores its opener's focus.
+  useLayoutEffect(() => {
     const node = ref.current!
     node.showModal()
     const field = node.querySelector<HTMLElement>('[data-focus]')
